@@ -19,4 +19,7 @@ int fmkdir(char *path);
 
 u32 fs_shutdown(void);
 
+bool fs_volume_busy(unsigned int volume);
+void fs_volume_invalidate(unsigned int volume);
+
 #endif

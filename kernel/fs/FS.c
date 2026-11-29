@@ -29,6 +29,29 @@ typedef struct {
 
 static fs_native_cache native_cache[LETTERS];
 
+bool fs_volume_busy(unsigned int volume) {
+    if (volume >= LETTERS)
+        return true;
+
+    for (u32 i = 0; i < MAX_OPEN_FILES; ++i) {
+        if (files[i].used && files[i].volume == volume)
+            return true;
+    }
+
+    for (u32 i = 0; i < MAX_OPEN_DIRS; ++i) {
+        if (dir_table[i].used && dir_table[i].volume == volume)
+            return true;
+    }
+
+    return false;
+}
+
+void fs_volume_invalidate(unsigned int volume) {
+    if (volume < LETTERS)
+        memset(&native_cache[volume], 0, sizeof(native_cache[volume]));
+}
+
+
 static int fs_dir_slot_status(const DIR *dir) {
     if (!dir)
         return 1;

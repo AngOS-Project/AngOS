@@ -18,7 +18,7 @@
 #endif
 #include <syscall.h>
 #include <FS.h>
-#include "../fs/FAT.h"
+#include <Volume.h>
 
 #define PRIMARY 0x1F0
 #define SECOND  0x170
@@ -478,63 +478,7 @@ void init_disk(void) {
             disktable[disk].blocks = detected_blocks;
     }
 
-    for (unsigned int disk = 0; disk < DISKS; ++disk) {
-        if (disk != 0 && disktable[disk].blocks == 0)
-            continue;
-
-        u8 mbr[SECTOR_SIZE];
-
-        if (!disk_read_sector(0, mbr, disk) ||
-            mbr[510] != 0x55 || mbr[511] != 0xAA) {
-            continue;
-        }
-
-        u8 partition_type = mbr[450];
-        u32 partition_lba =
-            (u32)mbr[454] |
-            ((u32)mbr[455] << 8) |
-            ((u32)mbr[456] << 16) |
-            ((u32)mbr[457] << 24);
-        u32 partition_sectors =
-            (u32)mbr[458] |
-            ((u32)mbr[459] << 8) |
-            ((u32)mbr[460] << 16) |
-            ((u32)mbr[461] << 24);
-
-        u64 partition_end = (u64)partition_lba + partition_sectors;
-
-        if (partition_type == 0 || partition_lba == 0 ||
-            partition_sectors == 0 ||
-            partition_end > 0x100000000ULL ||
-            (disktable[disk].blocks != 0 &&
-             partition_end > disktable[disk].blocks)) {
-            continue;
-        }
-
-        partinfo *info = &disktable[disk].parts[0];
-        info->loc = partition_lba;
-        info->size = partition_sectors;
-        info->fs = none;
-
-        int type = fat_detect(disk);
-
-        if (type == 8)
-            info->fs = fat8;
-        else if (type == 12)
-            info->fs = fat12;
-        else if (type == 16)
-            info->fs = fat16;
-        else if (type == 32 && fat_setup(disk, 0))
-            info->fs = fat32;
-
-        if (info->fs == none)
-            continue;
-
-        volumes[disk].disk = disk;
-        volumes[disk].partition = 0;
-        diagnostics_log(disk == 0 ?
-            "Disk: primary filesystem mounted." :
-            "Disk: additional filesystem mounted.");
-    }
-
+#ifndef ANGOS_ATA_TEST
+    volume_manager_scan();
+#endif
 }

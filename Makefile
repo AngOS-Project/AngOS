@@ -36,6 +36,7 @@ KERNEL_C := \
     kernel/libc/kernel.c \
     kernel/libc/mem.c \
     kernel/disk/PIO.c \
+    kernel/disk/Volume.c \
     kernel/fs/FATCore.c \
     kernel/fs/FATNode.c \
     kernel/fs/FATWrite.c \
