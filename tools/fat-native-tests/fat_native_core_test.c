@@ -62,6 +62,8 @@ static void make_volume(unsigned int partition, u32 total, u16 reserved, u8 fats
     } else {
         put16(&boot[22], (u16)fat_size);
     }
+    if (bits == FAT_NATIVE_FAT8)
+        memcpy(&boot[3], "ANGFAT8 ", 8);
     boot[510] = 0x55;
     boot[511] = 0xAA;
     disks[0].parts[partition].loc = base;
@@ -118,6 +120,34 @@ int main(void) {
     passed &= require(fat_native_chain_next(&fat16, first, &next) == FAT_NATIVE_CHAIN_NEXT, "FAT16 chain link");
     passed &= require(fat_native_chain_next(&fat16, next, &value) == FAT_NATIVE_CHAIN_END, "FAT16 end-of-chain marker");
     passed &= require(fat_native_release_chain(&fat16, first), "FAT16 chain release");
+
+    make_volume(1, 200, 1, 2, 1, 64, 1, FAT_NATIVE_FAT8);
+    fat_native_volume fat8;
+    passed &= require(fat_native_mount(&fat8, 0, 1) &&
+        fat8.fat_bits == FAT_NATIVE_FAT8 && fat8.root_cluster == 0,
+        "AngOS FAT8 geometry and signature mount");
+    passed &= require(fat_native_fat_write(&fat8, 12, 0xFF),
+        "FAT8 one-byte entry write");
+    passed &= require(fat_native_fat_read(&fat8, 12, &value) && value == 0xFF,
+        "FAT8 one-byte entry read");
+    passed &= require(image[101][12] == 0xFF && image[102][12] == 0xFF,
+        "FAT8 mirrored entry write");
+    passed &= require(fat_native_fat_write(&fat8, 20, 21) &&
+        fat_native_fat_write(&fat8, 21, 0xFF), "FAT8 cluster links write");
+    passed &= require(fat_native_chain_next(&fat8, 20, &next) == FAT_NATIVE_CHAIN_NEXT && next == 21,
+        "FAT8 cluster link traversal");
+    passed &= require(fat_native_chain_next(&fat8, 21, &next) == FAT_NATIVE_CHAIN_END,
+        "FAT8 end-of-chain marker");
+    first = 0;
+    passed &= require(fat_native_allocate_chain(&fat8, 3, &first) && first >= 2,
+        "FAT8 chain allocation");
+    passed &= require(fat_native_release_chain(&fat8, first),
+        "FAT8 chain release");
+
+    make_volume(1, 300, 1, 2, 1, 64, 1, FAT_NATIVE_FAT8);
+    fat_native_volume fat8_too_large;
+    passed &= require(!fat_native_mount(&fat8_too_large, 0, 1),
+        "FAT8 cluster-count limit enforced");
 
     make_volume(2, 70000, 32, 2, 600, 0, 1, FAT_NATIVE_FAT32);
     u64 fat32_start = 100 + 32;

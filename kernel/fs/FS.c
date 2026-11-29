@@ -171,6 +171,8 @@ static bool fs_join_file_path(const FILE *fp, char output[FILENAME_LENGTH]) {
 }
 
 static bool fs_native_type_matches(FS type, u8 bits) {
+    if (type == fat8)
+        return bits == FAT_NATIVE_FAT8;
     if (type == fat12)
         return bits == FAT_NATIVE_FAT12;
     if (type == fat16)
@@ -188,7 +190,7 @@ static fat_node_fs *fs_native_filesystem(u8 volume) {
     if (disk >= 4 || partition >= 4)
         return 0;
     partinfo *part = &disktable[disk].parts[partition];
-    if (part->fs != fat12 && part->fs != fat16 && part->fs != fat32)
+    if (part->fs != fat8 && part->fs != fat12 && part->fs != fat16 && part->fs != fat32)
         return 0;
     fs_native_cache *cache = &native_cache[volume];
     if (cache->valid && cache->disk == disk && cache->partition == partition &&

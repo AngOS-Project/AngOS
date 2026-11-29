@@ -202,7 +202,7 @@ static bool fat_write_extend_directory(fat_node_fs *filesystem, const fat_node *
         return false;
     }
     if (!fat_native_fat_write(volume, last, added)) {
-        u32 eoc = volume->fat_bits == FAT_NATIVE_FAT12 ? 0x0FFFU : volume->fat_bits == FAT_NATIVE_FAT16 ? 0xFFFFU : 0x0FFFFFFFU;
+        u32 eoc = volume->fat_bits == FAT_NATIVE_FAT8 ? 0x00FFU : volume->fat_bits == FAT_NATIVE_FAT12 ? 0x0FFFU : volume->fat_bits == FAT_NATIVE_FAT16 ? 0xFFFFU : 0x0FFFFFFFU;
         fat_native_fat_write(volume, last, eoc);
         fat_native_release_chain(volume, added);
         return false;

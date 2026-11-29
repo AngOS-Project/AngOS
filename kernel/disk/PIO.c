@@ -518,7 +518,9 @@ void init_disk(void) {
 
         int type = fat_detect(disk);
 
-        if (type == 12)
+        if (type == 8)
+            info->fs = fat8;
+        else if (type == 12)
             info->fs = fat12;
         else if (type == 16)
             info->fs = fat16;

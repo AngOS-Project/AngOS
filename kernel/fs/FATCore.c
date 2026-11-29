@@ -19,6 +19,8 @@ static u32 fat_native_last_cluster(const fat_native_volume *volume) {
 }
 
 static u32 fat_native_eoc(const fat_native_volume *volume) {
+    if (volume->fat_bits == FAT_NATIVE_FAT8)
+        return 0x00FF;
     if (volume->fat_bits == FAT_NATIVE_FAT12)
         return 0x0FFF;
     if (volume->fat_bits == FAT_NATIVE_FAT16)
@@ -27,6 +29,8 @@ static u32 fat_native_eoc(const fat_native_volume *volume) {
 }
 
 static u32 fat_native_eoc_floor(const fat_native_volume *volume) {
+    if (volume->fat_bits == FAT_NATIVE_FAT8)
+        return 0x00F8;
     if (volume->fat_bits == FAT_NATIVE_FAT12)
         return 0x0FF8;
     if (volume->fat_bits == FAT_NATIVE_FAT16)
@@ -35,6 +39,8 @@ static u32 fat_native_eoc_floor(const fat_native_volume *volume) {
 }
 
 static u32 fat_native_reserved_floor(const fat_native_volume *volume) {
+    if (volume->fat_bits == FAT_NATIVE_FAT8)
+        return 0x00F0;
     if (volume->fat_bits == FAT_NATIVE_FAT12)
         return 0x0FF0;
     if (volume->fat_bits == FAT_NATIVE_FAT16)
@@ -43,6 +49,8 @@ static u32 fat_native_reserved_floor(const fat_native_volume *volume) {
 }
 
 static u32 fat_native_bad_value(const fat_native_volume *volume) {
+    if (volume->fat_bits == FAT_NATIVE_FAT8)
+        return 0x00F7;
     if (volume->fat_bits == FAT_NATIVE_FAT12)
         return 0x0FF7;
     if (volume->fat_bits == FAT_NATIVE_FAT16)
@@ -202,8 +210,11 @@ bool fat_native_mount(fat_native_volume *volume, unsigned int disk, unsigned int
     if (cluster_count == 0 || cluster_count > 0x0FFFFFF0U)
         return false;
 
+    bool fat8_signature = memcmp(&boot[3], "ANGFAT8 ", 8) == 0;
     u8 fat_bits;
-    if (cluster_count < 4085)
+    if (fat8_signature)
+        fat_bits = FAT_NATIVE_FAT8;
+    else if (cluster_count < 4085)
         fat_bits = FAT_NATIVE_FAT12;
     else if (cluster_count < 65525)
         fat_bits = FAT_NATIVE_FAT16;
@@ -215,21 +226,30 @@ bool fat_native_mount(fat_native_volume *volume, unsigned int disk, unsigned int
         return false;
 
     u32 last_cluster = cluster_count + 1;
-    if ((fat_bits == FAT_NATIVE_FAT12 && last_cluster >= 0x0FF0U) ||
+    if ((fat_bits == FAT_NATIVE_FAT8 && last_cluster >= 0x00F0U) ||
+        (fat_bits == FAT_NATIVE_FAT12 && last_cluster >= 0x0FF0U) ||
         (fat_bits == FAT_NATIVE_FAT16 && last_cluster >= 0xFFF0U) ||
         (fat_bits == FAT_NATIVE_FAT32 && last_cluster >= 0x0FFFFFF0U))
         return false;
 
     u64 fat_bytes = (u64)fat_sectors * bytes_per_sector;
     u64 last_offset;
-    if (fat_bits == FAT_NATIVE_FAT12)
+    u64 last_entry_bytes;
+    if (fat_bits == FAT_NATIVE_FAT8) {
+        last_offset = last_cluster;
+        last_entry_bytes = 1;
+    } else if (fat_bits == FAT_NATIVE_FAT12) {
         last_offset = ((u64)last_cluster * 3) / 2;
-    else if (fat_bits == FAT_NATIVE_FAT16)
+        last_entry_bytes = 2;
+    } else if (fat_bits == FAT_NATIVE_FAT16) {
         last_offset = (u64)last_cluster * 2;
-    else
+        last_entry_bytes = 2;
+    } else {
         last_offset = (u64)last_cluster * 4;
+        last_entry_bytes = 4;
+    }
 
-    if (last_offset + (fat_bits == FAT_NATIVE_FAT32 ? 3 : 1) >= fat_bytes)
+    if (last_offset + last_entry_bytes > fat_bytes)
         return false;
 
     u32 root_cluster = 0;
@@ -301,7 +321,10 @@ bool fat_native_fat_read(const fat_native_volume *volume, u32 cluster, u32 *valu
     u32 offset;
     u8 count;
 
-    if (volume->fat_bits == FAT_NATIVE_FAT12) {
+    if (volume->fat_bits == FAT_NATIVE_FAT8) {
+        offset = cluster;
+        count = 1;
+    } else if (volume->fat_bits == FAT_NATIVE_FAT12) {
         offset = (u32)(((u64)cluster * 3) / 2);
         count = 2;
     } else if (volume->fat_bits == FAT_NATIVE_FAT16) {
@@ -321,7 +344,9 @@ bool fat_native_fat_read(const fat_native_volume *volume, u32 cluster, u32 *valu
     if (count == 4)
         raw |= ((u32)bytes[2] << 16) | ((u32)bytes[3] << 24);
 
-    if (volume->fat_bits == FAT_NATIVE_FAT12)
+    if (volume->fat_bits == FAT_NATIVE_FAT8)
+        *value = raw & 0x00FFU;
+    else if (volume->fat_bits == FAT_NATIVE_FAT12)
         *value = (cluster & 1U) ? (raw >> 4) & 0x0FFFU : raw & 0x0FFFU;
     else if (volume->fat_bits == FAT_NATIVE_FAT16)
         *value = raw & 0xFFFFU;
@@ -343,7 +368,10 @@ bool fat_native_fat_write(const fat_native_volume *volume, u32 cluster, u32 valu
     if (value > max_value)
         return false;
 
-    if (volume->fat_bits == FAT_NATIVE_FAT12) {
+    if (volume->fat_bits == FAT_NATIVE_FAT8) {
+        offset = cluster;
+        count = 1;
+    } else if (volume->fat_bits == FAT_NATIVE_FAT12) {
         offset = (u32)(((u64)cluster * 3) / 2);
         count = 2;
     } else if (volume->fat_bits == FAT_NATIVE_FAT16) {
@@ -379,7 +407,9 @@ bool fat_native_fat_write(const fat_native_volume *volume, u32 cluster, u32 valu
         if (count == 4)
             raw |= ((u32)old_bytes[2] << 16) | ((u32)old_bytes[3] << 24);
 
-        if (volume->fat_bits == FAT_NATIVE_FAT12) {
+        if (volume->fat_bits == FAT_NATIVE_FAT8) {
+            raw = value & 0x00FFU;
+        } else if (volume->fat_bits == FAT_NATIVE_FAT12) {
             if (cluster & 1U)
                 raw = (raw & 0x000FU) | ((value & 0x0FFFU) << 4);
             else

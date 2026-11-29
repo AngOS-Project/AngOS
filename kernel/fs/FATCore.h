@@ -4,6 +4,7 @@
 #include <types.h>
 #include <disk.h>
 
+#define FAT_NATIVE_FAT8 8
 #define FAT_NATIVE_FAT12 12
 #define FAT_NATIVE_FAT16 16
 #define FAT_NATIVE_FAT32 32

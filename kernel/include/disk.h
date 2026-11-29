@@ -10,6 +10,7 @@ typedef u64 LBA;
 
 typedef enum {
     none,
+    fat8,
     fat12,
     fat16,
     fat32
