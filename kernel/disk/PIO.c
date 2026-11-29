@@ -36,8 +36,12 @@
 #define IDENTIFY  0xEC
 
 #define DISKS 4
+#define DISK_FLUSH_CACHE 0x01U
+#define DISK_FLUSH_CACHE_EXT 0x02U
+#define DISK_WRITE_CACHE_ENABLED 0x04U
 
 static u64 disk_capacity[DISKS];
+static u8 disk_flush_flags[DISKS];
 
 diskdata *disktable;
 volume_t *volumes;
@@ -131,6 +135,7 @@ bool disk_probe(unsigned int disk, u64 *blocks) {
 
     *blocks = 0;
     disk_capacity[disk] = 0;
+    disk_flush_flags[disk] = 0;
 
     u16 port = disk >= 2 ? SECOND : PRIMARY;
     u16 id[256];
@@ -172,6 +177,26 @@ bool disk_probe(unsigned int disk, u64 *blocks) {
 
     if (!(id[49] & 0x0200) || !(id[83] & 0x0400))
         return false;
+
+    bool supported_valid = (id[83] & 0xC000U) == 0x4000U;
+    bool enabled_valid = (id[87] & 0xC000U) == 0x4000U;
+    bool write_cache_enabled = enabled_valid
+        ? (id[85] & 0x0020U) != 0
+        : (id[82] & 0x0020U) != 0;
+
+    if (write_cache_enabled) {
+        disk_flush_flags[disk] |= DISK_WRITE_CACHE_ENABLED;
+
+        if (supported_valid) {
+            if ((id[83] & 0x2000U) &&
+                (!enabled_valid || (id[86] & 0x2000U)))
+                disk_flush_flags[disk] |= DISK_FLUSH_CACHE_EXT;
+
+            if ((id[83] & 0x1000U) &&
+                (!enabled_valid || (id[86] & 0x1000U)))
+                disk_flush_flags[disk] |= DISK_FLUSH_CACHE;
+        }
+    }
 
     *blocks = (u64)id[100] |
               ((u64)id[101] << 16) |
@@ -363,6 +388,53 @@ bool writesectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
     }
 
     return true;
+}
+
+
+
+static bool ata_flush_cache_command(unsigned int disk, u8 command) {
+    u16 port = disk >= 2 ? SECOND : PRIMARY;
+    u8 select = disk % 2 ? 0xF0 : 0xE0;
+
+    if (!ata_select_drive(port, select))
+        return false;
+
+    outb(port + CMD, command);
+
+    if (!ata_wait_not_busy(port))
+        return false;
+
+    u8 status = inb(port + STS);
+    return status != 0 && status != 0xFF &&
+        !(status & (BSY | ERROR | DF));
+}
+
+u32 disk_flush_all(void) {
+    u32 failures = 0;
+
+    for (unsigned int disk = 0; disk < DISKS; ++disk) {
+        if (disk_capacity[disk] == 0)
+            continue;
+
+        u8 flags = disk_flush_flags[disk];
+        if (!(flags & DISK_WRITE_CACHE_ENABLED))
+            continue;
+
+        bool flushed = false;
+
+        if (flags & DISK_FLUSH_CACHE_EXT)
+            flushed = ata_flush_cache_command(disk, 0xEA);
+
+        if (!flushed && (flags & DISK_FLUSH_CACHE))
+            flushed = ata_flush_cache_command(disk, 0xE7);
+
+        if (!flushed) {
+            diagnostics_log("Disk: cached writes could not be flushed during shutdown.");
+            ++failures;
+        }
+    }
+
+    return failures;
 }
 
 void init_disk(void) {

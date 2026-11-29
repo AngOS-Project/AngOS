@@ -15,6 +15,8 @@ FILE *files = file_table;
 
 static DIR dir_table[MAX_OPEN_DIRS];
 
+static bool fs_shutdown_active;
+
 typedef struct {
     fat_node_fs filesystem;
     unsigned int disk;
@@ -206,6 +208,8 @@ static fat_node_fs *fs_native_filesystem(u8 volume) {
 }
 
 FILE *fopen(char *path, u8 flags) {
+    if (fs_shutdown_active)
+        return 0;
     u8 mode = flags;
     if (mode == 0)
         mode = FOPEN_READ;
@@ -300,11 +304,16 @@ int fclose(FILE *fp) {
         char node_path[FILENAME_LENGTH];
         fat_node_fs *filesystem = fs_native_filesystem(fp->volume);
         if (!filesystem || !fs_join_file_path(fp, node_path) || fp->size > 0xFFFFFFFFULL) {
+            if (fs_shutdown_active)
+                return -1;
             result = -1;
         } else {
             int write_result = fat_node_write_file(filesystem, node_path, fp->write_buffer, (u32)fp->size);
-            if (write_result != FAT_WRITE_OK)
+            if (write_result != FAT_WRITE_OK) {
+                if (fs_shutdown_active)
+                    return -1;
                 result = -1;
+            }
         }
     }
     if (fp->write_buffer)
@@ -816,4 +825,30 @@ int closedir(DIR *dir) {
     }
     memset(dir, 0, sizeof(*dir));
     return 0;
+}
+
+
+u32 fs_shutdown(void) {
+    if (fs_shutdown_active)
+        return 1U;
+
+    fs_shutdown_active = true;
+    u32 failures = 0;
+
+    for (u32 i = 0; i < MAX_OPEN_DIRS; ++i) {
+        if (dir_table[i].used && closedir(&dir_table[i]) != 0)
+            ++failures;
+    }
+
+    if (files) {
+        for (u32 i = 0; i < MAX_OPEN_FILES; ++i) {
+            if (!files[i].used)
+                continue;
+            if (!fs_file_is_open(&files[i]) || fclose(&files[i]) != 0)
+                ++failures;
+        }
+    }
+
+    fs_shutdown_active = false;
+    return failures;
 }

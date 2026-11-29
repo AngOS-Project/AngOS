@@ -13,6 +13,7 @@
 #include <keyboard.h>
 #include <disk.h>
 #include <diagnostics.h>
+#include <power.h>
 #include <FS.h>
 #include "init.h"
 
@@ -221,6 +222,8 @@ void init(tosaithe_loader_data *loader_data) {
         if (!loader_data || !loader_data->kern_map) {
                 return;
         }
+
+        power_init(loader_data->efi_system_table);
 
         fb_addr = loader_data->framebuffer_addr;
         fb_size = loader_data->framebuffer_size;

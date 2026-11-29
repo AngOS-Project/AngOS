@@ -44,4 +44,6 @@ bool disk_read_sector(u64 LBA, void *buffer, unsigned int disk);
 bool disk_write_sector(u64 LBA, const void *buffer, unsigned int disk);
 bool fat_probe(unsigned int disk);
 
+u32 disk_flush_all(void);
+
 #endif

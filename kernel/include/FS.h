@@ -17,4 +17,6 @@ extern FILE *files;
 
 int fmkdir(char *path);
 
+u32 fs_shutdown(void);
+
 #endif

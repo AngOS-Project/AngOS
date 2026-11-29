@@ -423,6 +423,39 @@ int main(void) {
           memcmp(data, "replacement", 11) == 0,
           "aborted write preserves original file contents");
     check(file && fclose(file) == 0, "aborted file read handle closes");
+    FILE *shutdown_file = fopen("|A/DOC.TXT", FOPEN_WRITE | FOPEN_APPEND);
+    check(shutdown_file != 0, "open writable file before graceful shutdown");
+    check(shutdown_file && fwrite("!", 1, shutdown_file) == 1,
+          "buffer data before graceful shutdown");
+    DIR *shutdown_dir = opendir("|A/FOLDER");
+    check(shutdown_dir != 0, "open directory before graceful shutdown");
+    u32 shutdown_failures = fs_shutdown();
+    check(shutdown_failures == 0,
+          "fs_shutdown closes outstanding writable handles");
+    check(shutdown_file && shutdown_file->used == 0,
+          "fs_shutdown releases the open file handle");
+    check(shutdown_dir && shutdown_dir->used == 0,
+          "fs_shutdown releases the open directory handle");
+    u32 shutdown_size = (u32)image[6][28] |
+        ((u32)image[6][29] << 8) |
+        ((u32)image[6][30] << 16) |
+        ((u32)image[6][31] << 24);
+    u32 shutdown_cluster = (u32)image[6][26] |
+        ((u32)image[6][27] << 8);
+    bool shutdown_data_saved = false;
+    if (shutdown_cluster >= 2 &&
+        shutdown_cluster <= configured_volume.cluster_count + 1) {
+        u64 shutdown_lba = configured_volume.partition_lba +
+            configured_volume.data_start +
+            (u64)(shutdown_cluster - 2) * configured_volume.sectors_per_cluster;
+        if (shutdown_lba < IMAGE_SECTORS)
+            shutdown_data_saved =
+                memcmp(image[shutdown_lba], "replacement!", 12) == 0;
+    }
+    check(shutdown_size == 12,
+          "graceful shutdown commits the updated file size");
+    check(shutdown_data_saved,
+          "graceful shutdown commits buffered file contents");
     printf("%s: %d failed checks\n", failures ? "FAILED" : "ALL FS API TESTS PASSED", failures);
     return failures ? 1 : 0;
 }

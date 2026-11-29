@@ -5,10 +5,12 @@ static const char *shell_normalize_command(const char *command);
 #include <cpu/IO.h>
 #include <disk.h>
 #include <stdio.h>
+#include <FS.h>
 #include <stdlib.h>
 #include <string.h>
 #include <memory.h>
 #include <diagnostics.h>
+#include <power.h>
 #include "../fs/FAT.h"
 
 static int strcmp_local(
@@ -1884,8 +1886,8 @@ static const char *shell_normalize_command(const char *command) {
     u32 end = 0;
     while (input[end] && input[end] != ' ' && input[end] != '\t')
         ++end;
-    static const char *full_names[] = {"help", "clear", "version", "list", "cat", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower"};
-    static const char *aliases[] = {"h", "cls", "ver", "ls", "ct", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt"};
+    static const char *full_names[] = {"help", "clear", "version", "list", "cat", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown"};
+    static const char *aliases[] = {"h", "cls", "ver", "ls", "ct", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd"};
     for (u32 k = 0; k < sizeof(full_names) / sizeof(full_names[0]); ++k) {
         u32 length = 0;
         while (full_names[k][length])
@@ -1950,7 +1952,7 @@ static void shell_help(const char *topic) {
         terminal_write("fat                   fat                          Detect supported FAT type\n");
         terminal_write("fatls                 fatls                        Legacy FAT listing\n");
         terminal_write("fatcat                fatcat <filename>            Legacy FAT reader\n");
-        terminal_write("reboot                reboot                       Restart the machine\n");
+        terminal_write("powerdown       pd    powerdown                    Gracefully flush and power off\n");
         return;
     }
     if (strcmp_local(topic, "h") == 0) {
@@ -2105,7 +2107,7 @@ static void shell_help(const char *topic) {
         terminal_write("Purpose : Diagnose AngOS, inspect recent events and run health checks.\n");
         terminal_write("Usage: watchtower [subcommand] | wt [subcommand]\n");
         terminal_write("Details : Watchtower records up to 32 diagnostic events in memory.\n");
-        terminal_write("          The history is cleared on reboot and does not replace a saved report.\n\n");
+        terminal_write("          The history is cleared whenever AngOS starts.\n\n");
         terminal_write("Notation: <required> must be supplied; [optional] may be omitted.\n");
         terminal_write("          Do not type the brackets themselves.\n\n");
         terminal_write("Subcommands:\n");
@@ -2153,12 +2155,12 @@ static void shell_help(const char *topic) {
         terminal_write("Details : Retained for compatibility and diagnostics. Use cat or ct for\n");
         terminal_write("          ordinary file display.\n");
         terminal_write("Example : fatcat notes.txt\n");
-    } else if (strcmp_local(topic, "reboot") == 0) {
-        terminal_write("Command : reboot\n");
-        terminal_write("Purpose : Request a machine restart.\n");
-        terminal_write("Usage: reboot\n");
-        terminal_write("Details : Save important work first; unsaved volatile state is lost.\n");
-        terminal_write("Example : reboot\n");
+    } else if (strcmp_local(topic, "pd") == 0) {
+        terminal_write("Command : powerdown | pd\n");
+        terminal_write("Purpose : Safely close open files, flush storage and power off.\n");
+        terminal_write("Usage: powerdown | pd\n");
+        terminal_write("Details : Shutdown is cancelled if a file commit or drive flush fails.\n");
+        terminal_write("Example : powerdown\n");
     } else {
         terminal_write("No detailed help is available for that command.\n");
         terminal_write("Usage: help [command] or h [command]\n");
@@ -2627,16 +2629,24 @@ void execute_command(const char *cmd) {
                 "Unable to read file\n"
             );
 
-    } else if (
-        strcmp_local(cmd, "reboot") == 0
-    ) {
-
-        terminal_write(
-            "Rebooting system...\n"
-        );
-
-        outb(0x64, 0xFE);
-
+    } else if (strcmp_local(cmd, "pd") == 0) {
+        if (!power_available()) {
+            terminal_write("powerdown: firmware power-off service is unavailable.\n");
+        } else {
+            terminal_write("Powering down AngOS safely...\n");
+            u32 file_errors = fs_shutdown();
+            if (file_errors != 0) {
+                terminal_write("powerdown: a file could not be saved or closed. Shutdown cancelled.\n");
+            } else {
+                u32 disk_errors = disk_flush_all();
+                if (disk_errors != 0) {
+                    terminal_write("powerdown: a drive could not flush cached writes. Shutdown cancelled.\n");
+                } else {
+                    terminal_write("Powering off AngOS...\n");
+                    system_powerdown();
+                }
+            }
+        }
     } else if (cmd[0] != '\0') {
 
         terminal_write(
