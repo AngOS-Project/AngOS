@@ -3,7 +3,19 @@
 #include <diagnostics.h>
 #include <string.h>
 #include <stdlib.h>
+#ifdef ANGOS_ATA_TEST
+#include <ata_test_io.h>
+#else
+#ifdef ANGOS_ATA_TEST
+#include <ata_test_io.h>
+#else
+#ifdef ANGOS_ATA_TEST
+#include <ata_test_io.h>
+#else
 #include <cpu/IO.h>
+#endif
+#endif
+#endif
 #include <syscall.h>
 #include <FS.h>
 #include "../fs/FAT.h"

@@ -156,3 +156,9 @@ test-fat-write:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -Itools/fat-write-tests/include -Ikernel/fs kernel/fs/FATNode.c kernel/fs/FATWrite.c tools/fat-write-tests/fat_write_test.c -o $(BUILD)/fat_write_test.exe
 	$(BUILD)/fat_write_test.exe
+
+.PHONY: test-ata-flush
+test-ata-flush:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -DANGOS_ATA_TEST -Itools/ata-tests/include -Ikernel/include -Ikernel/fs kernel/disk/PIO.c tools/ata-tests/ata_flush_test.c -o $(BUILD)/ata_flush_test.exe
+	$(BUILD)/ata_flush_test.exe
