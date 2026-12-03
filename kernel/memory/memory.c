@@ -93,8 +93,11 @@ static bool memory_add_free_space(int heap, u64 address, size_t size) {
 	Allocate virtual memory from a heap
 */
 void *malloc_heap(size_t size, int heap) {
-        if (heap < 0 || heap >= HEAPS || size == 0)
+        if (heap < 0 || heap >= HEAPS || size == 0 ||
+            (u64)size > ~(u64)0 - 15U)
                 return 0;
+
+        size = (size + 15U) & ~(size_t)15U;
 
         int allocation = -1;
         for (int i = 0; i < ALLOCATIONS; ++i) {
@@ -136,7 +139,11 @@ void *malloc_heap(size_t size, int heap) {
                         free(addr);
                         return 0;
                 }
-                if (!map_page(phys, virt) || !find_physaddr(virt)) {
+                bool mapped = heap == 1
+                        ? map_user_page(phys, virt)
+                        : map_page(phys, virt);
+
+                if (!mapped || !find_physaddr(virt)) {
                         phys_page_free(phys);
                         diagnostics_log("Memory: virtual page mapping failed during heap allocation.");
                         free(addr);
