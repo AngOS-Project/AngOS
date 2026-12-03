@@ -365,7 +365,7 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
         for (u32 i = 0; i < loader_data->memmap_entries; ++i) {
                 const tsbp_mmap_entry *entry = &loader_data->memmap[i];
 
-                if (entry->type != 0)
+                if (entry->type != TSBP_MMAP_USABLE)
                         continue;
 
                 u64 begin = (u64)entry->base;
@@ -396,8 +396,10 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
 
                 u64 pages = (end - begin) / PAGE_SIZE;
 
-                if (managed_region_count >= MAX_PHYS_REGIONS)
+                if (managed_region_count >= MAX_PHYS_REGIONS) {
+                        diagnostics_log("Memory: usable memory map exceeds the region limit.");
                         break;
+                }
 
                 managed_regions[managed_region_count].base = begin;
                 managed_regions[managed_region_count].pages = pages;
@@ -471,6 +473,18 @@ u64 phys_memory_total_pages(void) {
 
 u64 phys_memory_free_pages(void) {
         return phys_free_pages_count;
+}
+
+bool phys_memory_get_stats(physical_memory_stats *stats) {
+        if (!stats)
+                return false;
+
+        stats->total_pages = phys_total_pages;
+        stats->free_pages = phys_free_pages_count;
+        stats->allocated_pages = phys_total_pages - phys_free_pages_count;
+        stats->managed_regions = managed_region_count;
+        stats->free_regions = free_region_count;
+        return true;
 }
 
 
