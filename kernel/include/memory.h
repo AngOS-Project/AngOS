@@ -25,7 +25,16 @@ typedef struct {
 	size_t blocks;
 } section;
 
+typedef struct {
+    u64 total_pages;
+    u64 free_pages;
+    u64 allocated_pages;
+    u64 managed_regions;
+    u64 free_regions;
+} physical_memory_stats;
+
 bool init_memory(void);
+bool phys_memory_get_stats(physical_memory_stats *stats);
 bool map_page(void *phys, void *virt);
 bool unmap_page(void *virt);
 void *find_physaddr(void *virt);
