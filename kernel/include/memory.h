@@ -38,7 +38,8 @@ bool phys_memory_get_stats(physical_memory_stats *stats);
 bool map_page(void *phys, void *virt);
 bool unmap_page(void *virt);
 void *find_physaddr(void *virt);
-void *phys_page_alloc();
+void *phys_page_alloc(void);
+void *phys_page_alloc_below(u64 address_limit);
 void phys_page_free(void *addr);
 
 void phys_memory_init(const tosaithe_loader_data *loader_data);
