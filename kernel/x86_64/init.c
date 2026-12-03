@@ -15,6 +15,7 @@
 #include <diagnostics.h>
 #include <power.h>
 #include <FS.h>
+#include <task.h>
 #include "init.h"
 
 static void fat_runtime_smoke_test(void) {
@@ -286,6 +287,11 @@ void init(tosaithe_loader_data *loader_data) {
         diagnostics_log("Boot checkpoint: paging and heap initialized.");
         diagnostics_log("Boot: paging initialization returned.");
         terminal_write("PAGING PASS\n");
+
+        if (!task_init()) {
+                diagnostics_panic("Task initialization failed (software)", 0, 0, false, 0, false, 0);
+        }
+        diagnostics_log("Boot checkpoint: cooperative task system initialized.");
 
         keyboard_init();
         diagnostics_log("Boot checkpoint: keyboard initialized.");
