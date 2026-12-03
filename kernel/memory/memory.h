@@ -9,8 +9,8 @@
 
 void *const kernel_heap		= (void *) 0x1800000000;
 void *const kernel_stack	= (void *) 0x2000000000;
-void *const userspace_heap	= (void *) 0x100000;
-void *const userspace_stack	= (void *) 0x1000000000;
+void *const userspace_heap	= (void *) 0x4000000000;
+void *const userspace_stack	= (void *) 0x5000000000;
 
 typedef struct {
 	void *addr;
