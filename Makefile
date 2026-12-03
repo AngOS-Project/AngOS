@@ -40,6 +40,8 @@ KERNEL_C := \
     kernel/fs/FATCore.c \
     kernel/fs/FATNode.c \
     kernel/fs/FATWrite.c \
+    kernel/fs/FATCheck.c \
+    kernel/fs/FATFormat.c \
     kernel/fs/FAT.c \
     kernel/fs/FS.c
 
@@ -57,7 +59,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-fat-core test-fat-node test-fs-api test-fat-write
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2
 
 all: kernel uefi
 
@@ -163,3 +165,8 @@ test-ata-flush:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -DANGOS_ATA_TEST -Itools/ata-tests/include -Ikernel/include -Ikernel/fs kernel/disk/PIO.c tools/ata-tests/ata_flush_test.c -o $(BUILD)/ata_flush_test.exe
 	$(BUILD)/ata_flush_test.exe
+
+test-fat-phase2:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -Itools/fat-phase2-tests/include -Ikernel/include -Ikernel/fs kernel/fs/FATCore.c kernel/fs/FATNode.c kernel/fs/FATCheck.c kernel/fs/FATFormat.c tools/fat-phase2-tests/fat_phase2_test.c -o $(BUILD)/fat_phase2_test.exe
+	$(BUILD)/fat_phase2_test.exe

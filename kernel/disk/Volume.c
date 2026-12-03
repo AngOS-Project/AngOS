@@ -159,17 +159,13 @@ void volume_manager_scan(void) {
             part->fsdata = 0;
 
             fat_native_volume native;
-            if (!fat_native_mount(&native, disk, partition)) {
-                memset(part, 0, sizeof(*part));
+            if (!fat_native_mount(&native, disk, partition))
                 continue;
-            }
 
             part->fs = volume_fs_from_bits(native.fat_bits);
             unsigned int assigned_volume = LETTERS;
-            if (part->fs == none || !volume_mount_partition(disk, partition, &assigned_volume)) {
-                memset(part, 0, sizeof(*part));
-                continue;
-            }
+            if (part->fs != none)
+                volume_mount_partition(disk, partition, &assigned_volume);
         }
     }
 }
