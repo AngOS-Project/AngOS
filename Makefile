@@ -40,6 +40,8 @@ KERNEL_C := \
     kernel/fs/FATCore.c \
     kernel/fs/FATNode.c \
     kernel/fs/FATWrite.c \
+    kernel/fs/FATCheck.c \
+    kernel/fs/FATFormat.c \
     kernel/fs/FAT.c \
     kernel/fs/FS.c
 
@@ -57,7 +59,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-fat-core test-fat-node test-fs-api test-fat-write
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-fat-core test-fat-node test-fs-api test-fat-write 
 
 all: kernel uefi
 
