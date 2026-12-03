@@ -10,10 +10,13 @@
 #define FLAG_US      (1ULL << 2)
 #define FLAG_PS      (1ULL << 7)
 
-#define FLAGS        (FLAG_PRESENT | FLAG_RW | FLAG_US)
+#define KERNEL_PAGE_FLAGS (FLAG_PRESENT | FLAG_RW)
+#define USER_PAGE_FLAGS (FLAG_PRESENT | FLAG_RW | FLAG_US)
 #define ADDR_MASK    0x000FFFFFFFFFF000ULL
 
 bool map_page(void *phys, void *virt);
+bool map_page_flags(void *phys, void *virt, u64 flags);
+bool map_user_page(void *phys, void *virt);
 bool map_2mb_page(void *phys, void *virt);
 void *find_physaddr(void *virt);
 bool unmap_page(void *virt);
