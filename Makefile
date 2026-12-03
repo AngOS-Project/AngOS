@@ -177,7 +177,7 @@ test-fat-phase2:
 
 test-memory:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -ffunction-sections -fdata-sections -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/memory-tests/physical_memory_test.c -Wl,--gc-sections -o $(BUILD)/physical_memory_test.exe
+	$(CC) -std=c11 -Wall -Wextra -DANGOS_MEMORY_TEST -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/memory-tests/physical_memory_test.c -o $(BUILD)/physical_memory_test.exe
 	$(BUILD)/physical_memory_test.exe
 
 test-scheduler:

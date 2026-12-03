@@ -13,6 +13,7 @@
 #endif
 
 
+#ifndef ANGOS_MEMORY_TEST
 static void memory_merge_free_spaces(int heap) {
         bool merged;
         do {
@@ -221,6 +222,8 @@ void free(void *addr) {
         }
 }
 
+
+#endif
 
 #define MAX_PHYS_REGIONS 512
 
@@ -500,6 +503,7 @@ bool phys_memory_get_stats(physical_memory_stats *stats) {
 }
 
 
+#ifndef ANGOS_MEMORY_TEST
 /*
  * Combines contiguous free spaces into one entry
 */
@@ -546,3 +550,5 @@ bool init_memory(void) {
 	init_malloc();
 	return true;
 }
+
+#endif
