@@ -420,25 +420,26 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
         phys_free_pages_count = phys_total_pages;
 }
 
-void *phys_page_alloc(void) {
+void *phys_page_alloc_below(u64 address_limit) {
+        if (address_limit < PAGE_SIZE)
+                return 0;
+
         for (size_t i = 0; i < free_region_count; ++i) {
                 phys_region_t *region = &free_regions[i];
 
-                if (region->pages == 0)
+                if (region->pages == 0 || region->base >= address_limit)
                         continue;
 
                 u64 addr = region->base;
+                if (PAGE_SIZE > address_limit - addr)
+                        continue;
 
                 region->base += PAGE_SIZE;
                 --region->pages;
 
                 if (region->pages == 0) {
-                        for (size_t j = i;
-                             j + 1 < free_region_count;
-                             ++j) {
+                        for (size_t j = i; j + 1 < free_region_count; ++j)
                                 free_regions[j] = free_regions[j + 1];
-                        }
-
                         --free_region_count;
                 }
 
@@ -447,6 +448,10 @@ void *phys_page_alloc(void) {
         }
 
         return 0;
+}
+
+void *phys_page_alloc(void) {
+        return phys_page_alloc_below(~(u64)0);
 }
 
 void phys_page_free(void *addr) {
