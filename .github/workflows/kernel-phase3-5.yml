@@ -1,0 +1,35 @@
+name: Kernel Phase 3-5
+on:
+  pull_request:
+    paths:
+      - 'kernel/include/memory.h'
+      - 'kernel/include/task.h'
+      - 'kernel/include/elf64.h'
+      - 'kernel/memory/**'
+      - 'kernel/process/**'
+      - 'kernel/x86_64/memory/**'
+      - 'kernel/x86_64/init.c'
+      - 'tools/memory-tests/**'
+      - 'tools/scheduler-tests/**'
+      - 'tools/elf64-tests/**'
+      - 'Makefile'
+      - '.github/workflows/kernel-phase3-5.yml'
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make
+      - name: Test memory management
+        run: make test-memory
+      - name: Test scheduler core
+        run: make test-scheduler
+      - name: Test ELF64 validation
+        run: make test-elf64
+      - name: Run existing filesystem tests
+        run: make test-fat-core test-fat-node test-fs-api test-fat-write test-ata-flush test-fat-phase2
+      - name: Build kernel
+        run: make kernel

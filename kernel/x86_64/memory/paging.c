@@ -7,9 +7,17 @@ struct table pml4;
 
 #define PAGE_2M   0x200000ULL
 #define FIRST_4GB 0x100000000ULL
+#define USER_ADDRESS_LIMIT 0x0000800000000000ULL
+
+static bool paging_canonical(u64 address) {
+        u64 upper = address >> 48;
+        return ((address >> 47) & 1U)
+                ? upper == 0xFFFFU
+                : upper == 0;
+}
 
 static struct table *new_table(void) {
-        void *page = phys_page_alloc();
+        void *page = phys_page_alloc_below(FIRST_4GB);
 
         if (!page)
                 return 0;
@@ -18,7 +26,7 @@ static struct table *new_table(void) {
         return (struct table *)page;
 }
 
-static struct table *get_pdpt(u64 pml4_idx) {
+static struct table *get_pdpt(u64 pml4_idx, bool user) {
         if (!(pml4.entry[pml4_idx] & FLAG_PRESENT)) {
                 struct table *pdpt = new_table();
 
@@ -26,13 +34,17 @@ static struct table *get_pdpt(u64 pml4_idx) {
                         return 0;
 
                 pml4.entry[pml4_idx] =
-                        ((u64)pdpt & ADDR_MASK) | FLAGS;
+                        ((u64)pdpt & ADDR_MASK) |
+                        KERNEL_PAGE_FLAGS |
+                        (user ? FLAG_US : 0);
+        } else if (user) {
+                pml4.entry[pml4_idx] |= FLAG_US;
         }
 
         return (struct table *)(pml4.entry[pml4_idx] & ADDR_MASK);
 }
 
-static struct table *get_pd(struct table *pdpt, u64 pdpt_idx) {
+static struct table *get_pd(struct table *pdpt, u64 pdpt_idx, bool user) {
         if (!(pdpt->entry[pdpt_idx] & FLAG_PRESENT)) {
                 struct table *pd = new_table();
 
@@ -40,7 +52,11 @@ static struct table *get_pd(struct table *pdpt, u64 pdpt_idx) {
                         return 0;
 
                 pdpt->entry[pdpt_idx] =
-                        ((u64)pd & ADDR_MASK) | FLAGS;
+                        ((u64)pd & ADDR_MASK) |
+                        KERNEL_PAGE_FLAGS |
+                        (user ? FLAG_US : 0);
+        } else if (user) {
+                pdpt->entry[pdpt_idx] |= FLAG_US;
         }
 
         return (struct table *)(pdpt->entry[pdpt_idx] & ADDR_MASK);
@@ -57,63 +73,87 @@ bool map_2mb_page(void *phys, void *virt) {
         unsigned pdpt_idx = (v >> 30) & 0x1FF;
         unsigned pd_idx   = (v >> 21) & 0x1FF;
 
-        struct table *pdpt = get_pdpt(pml4_idx);
+        if (!paging_canonical(v) || (p & ~ADDR_MASK))
+                return false;
+
+        struct table *pdpt = get_pdpt(pml4_idx, false);
         if (!pdpt)
                 return false;
 
-        struct table *pd = get_pd(pdpt, pdpt_idx);
-        if (!pd)
+        struct table *pd = get_pd(pdpt, pdpt_idx, false);
+        if (!pd || (pd->entry[pd_idx] & FLAG_PRESENT))
                 return false;
 
         pd->entry[pd_idx] =
-                (p & ADDR_MASK) | FLAGS | FLAG_PS;
+                (p & ADDR_MASK) | KERNEL_PAGE_FLAGS | FLAG_PS;
         return true;
 }
 
-bool map_page(void *phys, void *virt) {
+bool map_page_flags(void *phys, void *virt, u64 flags) {
         u64 p = (u64)phys;
         u64 v = (u64)virt;
+        u64 allowed = FLAG_PRESENT | FLAG_RW | FLAG_US;
 
-        if ((p & (PAGE_SIZE - 1)) || (v & (PAGE_SIZE - 1)))
+        if ((p & (PAGE_SIZE - 1)) ||
+            (v & (PAGE_SIZE - 1)) ||
+            (p & ~ADDR_MASK) ||
+            !paging_canonical(v) ||
+            !(flags & FLAG_PRESENT) ||
+            (flags & ~allowed))
+                return false;
+
+        bool user = (flags & FLAG_US) != 0;
+        if (user && (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT))
                 return false;
 
         unsigned pml4_idx = (v >> 39) & 0x1FF;
         unsigned pdpt_idx = (v >> 30) & 0x1FF;
-        unsigned pd_idx   = (v >> 21) & 0x1FF;
-        unsigned pt_idx   = (v >> 12) & 0x1FF;
+        unsigned pd_idx = (v >> 21) & 0x1FF;
+        unsigned pt_idx = (v >> 12) & 0x1FF;
 
-        struct table *pdpt = get_pdpt(pml4_idx);
+        struct table *pdpt = get_pdpt(pml4_idx, user);
         if (!pdpt)
                 return false;
 
-        struct table *pd = get_pd(pdpt, pdpt_idx);
-        if (!pd)
-                return false;
-
-        if (pd->entry[pd_idx] & FLAG_PS)
+        struct table *pd = get_pd(pdpt, pdpt_idx, user);
+        if (!pd || (pd->entry[pd_idx] & FLAG_PS))
                 return false;
 
         struct table *pt;
-
         if (!(pd->entry[pd_idx] & FLAG_PRESENT)) {
                 pt = new_table();
-
                 if (!pt)
                         return false;
 
                 pd->entry[pd_idx] =
-                        ((u64)pt & ADDR_MASK) | FLAGS;
+                        ((u64)pt & ADDR_MASK) |
+                        KERNEL_PAGE_FLAGS |
+                        (user ? FLAG_US : 0);
         } else {
                 pt = (struct table *)(pd->entry[pd_idx] & ADDR_MASK);
+                if (user)
+                        pd->entry[pd_idx] |= FLAG_US;
         }
 
-        pt->entry[pt_idx] =
-                (p & ADDR_MASK) | FLAGS;
+        if (pt->entry[pt_idx] & FLAG_PRESENT)
+                return false;
+
+        pt->entry[pt_idx] = (p & ADDR_MASK) | flags;
         return true;
+}
+
+bool map_page(void *phys, void *virt) {
+        return map_page_flags(phys, virt, KERNEL_PAGE_FLAGS);
+}
+
+bool map_user_page(void *phys, void *virt) {
+        return map_page_flags(phys, virt, USER_PAGE_FLAGS);
 }
 
 void *find_physaddr(void *virt) {
         u64 v = (u64)virt;
+        if (!paging_canonical(v))
+                return 0;
 
         unsigned pml4_idx = (v >> 39) & 0x1FF;
         unsigned pdpt_idx = (v >> 30) & 0x1FF;
@@ -155,6 +195,8 @@ void *find_physaddr(void *virt) {
 
 bool unmap_page(void *virt) {
         u64 v = (u64)virt;
+        if (!paging_canonical(v))
+                return false;
         unsigned pml4_idx = (v >> 39) & 0x1FF;
         unsigned pdpt_idx = (v >> 30) & 0x1FF;
         unsigned pd_idx = (v >> 21) & 0x1FF;
