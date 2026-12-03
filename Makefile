@@ -63,7 +63,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-elf64
 
 all: kernel uefi
 
@@ -175,3 +175,17 @@ test-fat-phase2:
 	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -Itools/fat-phase2-tests/include -Ikernel/include -Ikernel/fs kernel/fs/FATCore.c kernel/fs/FATNode.c kernel/fs/FATCheck.c kernel/fs/FATFormat.c tools/fat-phase2-tests/fat_phase2_test.c -o $(BUILD)/fat_phase2_test.exe
 	$(BUILD)/fat_phase2_test.exe
 
+test-memory:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -ffunction-sections -fdata-sections -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/memory-tests/physical_memory_test.c -Wl,--gc-sections -o $(BUILD)/physical_memory_test.exe
+	$(BUILD)/physical_memory_test.exe
+
+test-scheduler:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/process kernel/process/scheduler_core.c tools/scheduler-tests/scheduler_core_test.c -o $(BUILD)/scheduler_core_test.exe
+	$(BUILD)/scheduler_core_test.exe
+
+test-elf64:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/process/elf64.c tools/elf64-tests/elf64_test.c -o $(BUILD)/elf64_test.exe
+	$(BUILD)/elf64_test.exe
