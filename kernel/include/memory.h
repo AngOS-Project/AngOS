@@ -36,6 +36,7 @@ typedef struct {
 bool init_memory(void);
 bool phys_memory_get_stats(physical_memory_stats *stats);
 bool map_page(void *phys, void *virt);
+bool map_user_page(void *phys, void *virt);
 bool unmap_page(void *virt);
 void *find_physaddr(void *virt);
 void *phys_page_alloc(void);
