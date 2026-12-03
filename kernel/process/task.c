@@ -128,7 +128,7 @@ u64 task_create(task_entry entry, void *argument, size_t stack_size) {
         return 0;
 
     u64 top = ((u64)stack + stack_size) & ~(u64)15U;
-    top -= sizeof(u64);
+    top -= 2U * sizeof(u64);
     u64 *saved = (u64 *)top;
 
     *--saved = (u64)task_bootstrap;
