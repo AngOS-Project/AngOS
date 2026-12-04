@@ -13,6 +13,7 @@
 #endif
 
 
+#ifndef ANGOS_MEMORY_TEST
 static void memory_merge_free_spaces(int heap) {
         bool merged;
         do {
@@ -93,8 +94,11 @@ static bool memory_add_free_space(int heap, u64 address, size_t size) {
 	Allocate virtual memory from a heap
 */
 void *malloc_heap(size_t size, int heap) {
-        if (heap < 0 || heap >= HEAPS || size == 0)
+        if (heap < 0 || heap >= HEAPS || size == 0 ||
+            (u64)size > ~(u64)0 - 15U)
                 return 0;
+
+        size = (size + 15U) & ~(size_t)15U;
 
         int allocation = -1;
         for (int i = 0; i < ALLOCATIONS; ++i) {
@@ -136,7 +140,11 @@ void *malloc_heap(size_t size, int heap) {
                         free(addr);
                         return 0;
                 }
-                if (!map_page(phys, virt) || !find_physaddr(virt)) {
+                bool mapped = heap == 1
+                        ? map_user_page(phys, virt)
+                        : map_page(phys, virt);
+
+                if (!mapped || !find_physaddr(virt)) {
                         phys_page_free(phys);
                         diagnostics_log("Memory: virtual page mapping failed during heap allocation.");
                         free(addr);
@@ -214,6 +222,8 @@ void free(void *addr) {
         }
 }
 
+
+#endif
 
 #define MAX_PHYS_REGIONS 512
 
@@ -365,7 +375,7 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
         for (u32 i = 0; i < loader_data->memmap_entries; ++i) {
                 const tsbp_mmap_entry *entry = &loader_data->memmap[i];
 
-                if (entry->type != 0)
+                if (entry->type != TSBP_MMAP_USABLE)
                         continue;
 
                 u64 begin = (u64)entry->base;
@@ -396,8 +406,10 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
 
                 u64 pages = (end - begin) / PAGE_SIZE;
 
-                if (managed_region_count >= MAX_PHYS_REGIONS)
+                if (managed_region_count >= MAX_PHYS_REGIONS) {
+                        diagnostics_log("Memory: usable memory map exceeds the region limit.");
                         break;
+                }
 
                 managed_regions[managed_region_count].base = begin;
                 managed_regions[managed_region_count].pages = pages;
@@ -418,25 +430,26 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
         phys_free_pages_count = phys_total_pages;
 }
 
-void *phys_page_alloc(void) {
+void *phys_page_alloc_below(u64 address_limit) {
+        if (address_limit < PAGE_SIZE)
+                return 0;
+
         for (size_t i = 0; i < free_region_count; ++i) {
                 phys_region_t *region = &free_regions[i];
 
-                if (region->pages == 0)
+                if (region->pages == 0 || region->base >= address_limit)
                         continue;
 
                 u64 addr = region->base;
+                if (PAGE_SIZE > address_limit - addr)
+                        continue;
 
                 region->base += PAGE_SIZE;
                 --region->pages;
 
                 if (region->pages == 0) {
-                        for (size_t j = i;
-                             j + 1 < free_region_count;
-                             ++j) {
+                        for (size_t j = i; j + 1 < free_region_count; ++j)
                                 free_regions[j] = free_regions[j + 1];
-                        }
-
                         --free_region_count;
                 }
 
@@ -445,6 +458,10 @@ void *phys_page_alloc(void) {
         }
 
         return 0;
+}
+
+void *phys_page_alloc(void) {
+        return phys_page_alloc_below(~(u64)0);
 }
 
 void phys_page_free(void *addr) {
@@ -473,7 +490,20 @@ u64 phys_memory_free_pages(void) {
         return phys_free_pages_count;
 }
 
+bool phys_memory_get_stats(physical_memory_stats *stats) {
+        if (!stats)
+                return false;
 
+        stats->total_pages = phys_total_pages;
+        stats->free_pages = phys_free_pages_count;
+        stats->allocated_pages = phys_total_pages - phys_free_pages_count;
+        stats->managed_regions = managed_region_count;
+        stats->free_regions = free_region_count;
+        return true;
+}
+
+
+#ifndef ANGOS_MEMORY_TEST
 /*
  * Combines contiguous free spaces into one entry
 */
@@ -520,3 +550,5 @@ bool init_memory(void) {
 	init_malloc();
 	return true;
 }
+
+#endif
