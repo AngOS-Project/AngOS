@@ -339,6 +339,7 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
         process_info info;
         if (!syscall_user_range(arg2, sizeof(info), true) ||
             !process_get_info(arg1, &info) ||
+            (owner != 0 && info.parent_id != owner) ||
             !syscall_copy_to_user(arg2, &info, sizeof(info)))
             return (u64)-1;
         return 0;
