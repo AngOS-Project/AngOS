@@ -192,7 +192,7 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
         return owner;
     case ANGOS_SYSCALL_EXIT:
         if (owner != 0)
-            task_exit();
+            task_exit_with_code((int)arg1);
         return (u64)-1;
     case ANGOS_SYSCALL_WRITE: {
         char message[129];
