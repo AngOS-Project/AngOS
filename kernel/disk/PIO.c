@@ -19,6 +19,7 @@
 #include <syscall.h>
 #include <FS.h>
 #include <Volume.h>
+#include <block.h>
 
 #define PRIMARY 0x1F0
 #define SECOND  0x170
@@ -54,6 +55,9 @@
 
 static u64 disk_capacity[DISKS];
 static u8 disk_flush_flags[DISKS];
+static u32 disk_block_ids[DISKS];
+static bool disk_block_registered[DISKS];
+static unsigned int disk_block_contexts[DISKS];
 
 diskdata *disktable;
 volume_t *volumes;
@@ -449,6 +453,50 @@ u32 disk_flush_all(void) {
     return failures;
 }
 
+static bool ata_block_read(void *context, u64 lba, u32 count, void *buffer) {
+    unsigned int disk = *(unsigned int *)context;
+    return readsectorpio(lba, (u16)count, buffer, disk);
+}
+
+static bool ata_block_write(void *context, u64 lba, u32 count, const void *buffer) {
+    unsigned int disk = *(unsigned int *)context;
+    return writesectorpio(lba, (u16)count, (void *)buffer, disk);
+}
+
+static bool ata_block_flush(void *context) {
+    (void)context;
+    return disk_flush_all() == 0;
+}
+
+bool disk_block_device_id(unsigned int disk, u32 *id) {
+    if (disk >= DISKS || !id || !disk_block_registered[disk])
+        return false;
+    *id = disk_block_ids[disk];
+    return true;
+}
+
+static void disk_register_block_devices(void) {
+    if (!block_init())
+        return;
+    const block_device_operations operations = {
+        .sector_count = 0,
+        .sector_size = SECTOR_SIZE,
+        .read = ata_block_read,
+        .write = ata_block_write,
+        .flush = ata_block_flush
+    };
+
+    for (unsigned int disk = 0; disk < DISKS; ++disk) {
+        if (!disk_capacity[disk])
+            continue;
+        block_device_operations device = operations;
+        device.sector_count = disk_capacity[disk];
+        disk_block_contexts[disk] = disk;
+        if (block_register(&device, &disk_block_contexts[disk], &disk_block_ids[disk]))
+            disk_block_registered[disk] = true;
+    }
+}
+
 void init_disk(void) {
     disktable = malloc(sizeof(diskdata) * DISKS);
     volumes = malloc(sizeof(volume_t) * LETTERS);
@@ -477,6 +525,8 @@ void init_disk(void) {
         if (disk_probe(disk, &detected_blocks))
             disktable[disk].blocks = detected_blocks;
     }
+
+    disk_register_block_devices();
 
 #ifndef ANGOS_ATA_TEST
     volume_manager_scan();
