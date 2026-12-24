@@ -67,7 +67,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-task test-elf64 test-process
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-task test-elf64 test-process
 
 all: kernel uefi
 
@@ -183,6 +183,11 @@ test-memory:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -DANGOS_MEMORY_TEST -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/memory-tests/physical_memory_test.c -o $(BUILD)/physical_memory_test.exe
 	$(BUILD)/physical_memory_test.exe
+
+test-heap:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/heap-tests/heap_test.c -o $(BUILD)/heap_test.exe
+	$(BUILD)/heap_test.exe
 
 test-scheduler:
 	@mkdir -p $(BUILD)
