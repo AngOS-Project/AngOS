@@ -5,7 +5,7 @@ SECTIONS {
     . = 0x10000000000;
     .text : { *(.text .text.*) *(.rodata .rodata.*) } :text
     . = ALIGN(4096);
-    .data : { *(.data .data.*) } :data
+    .data : { BYTE(0); *(.data .data.*) } :data
     .bss : { *(.bss .bss.*) *(COMMON) } :data
     /DISCARD/ : { *(.comment) *(.eh_frame*) *(.note*) }
 }

@@ -1,0 +1,20 @@
+name: Native userspace
+on:
+  push:
+    branches: [next-up]
+  pull_request:
+    paths:
+      - 'userspace/**'
+      - 'tools/test_userspace.py'
+      - 'kernel/x86_64/entry.c'
+      - 'Makefile'
+      - '.github/workflows/userspace.yml'
+jobs:
+  userspace:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld make
+      - run: make test-userspace

@@ -257,3 +257,7 @@ $(USER_DIR)/%.o: userspace/apps/%.c userspace/include/angos.h
 	$(USER_CC) $(USER_FLAGS) -c $< -o $@
 $(USER_DIR)/%.elf: $(USER_DIR)/%.o $(USER_DIR)/startup.o $(USER_DIR)/libc.o userspace/linker.ld
 	$(USER_LD) -m elf_x86_64 -nostdlib -static -z max-page-size=4096 -T userspace/linker.ld $(filter %.o,$^) -o $@
+
+.PHONY: test-userspace
+test-userspace: userspace
+	python tools/test_userspace.py $(addprefix $(USER_DIR)/,$(addsuffix .elf,$(USER_APPS)))
