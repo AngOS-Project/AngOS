@@ -433,6 +433,14 @@ u64 process_create_vfs(const char *path) {
 }
 
 #ifdef ANGOS_PROCESS_TEST
+bool process_test_reserve_context(u64 id) {
+    process_context *context = process_context_acquire();
+    if (!context)
+        return false;
+    context->task_id = id;
+    return true;
+}
+
 u64 process_test_register(
     u64 id,
     u64 parent_id,
