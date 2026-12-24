@@ -93,15 +93,16 @@ __asm__(
 	"iretq\n"
 );
 
-void init_syscall(void) {
+bool init_syscall(void) {
 	syscall_ready = false;
 	if (!paging_enable_nx())
-		return;
+		return false;
 	wrmsr(SFMASK, (1ULL << 8) | (1ULL << 9) | (1ULL << 10) | (1ULL << 14) | (1ULL << 18));
 	wrmsr(STAR, 0x0018000800000000ULL);
 	wrmsr(LSTAR, (u64)sys_handler);
 	wrmsr(EFER, rdmsr(EFER) | 1);
 	syscall_ready = true;
+	return true;
 }
 
 __attribute__((naked, noreturn))
