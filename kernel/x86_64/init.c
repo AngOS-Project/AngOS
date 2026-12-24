@@ -17,6 +17,7 @@
 #include <FS.h>
 #include <task.h>
 #include <process.h>
+#include <vfs.h>
 #include <memory/paging.h>
 #include "init.h"
 
@@ -404,6 +405,16 @@ void init(tosaithe_loader_data *loader_data) {
         diagnostics_log("Boot: initializing disk/filesystem.");
         init_disk();
         diagnostics_log("Boot checkpoint: disk and filesystem initialization finished.");
+
+        if (vfs_init()) {
+                for (unsigned int volume = 0; volume < LETTERS; ++volume) {
+                        if (vfs_mount_volume(volume))
+                                diagnostics_log("VFS: FAT volume mounted under /vol.");
+                }
+        } else {
+                diagnostics_log("VFS: initialization failed.");
+        }
+
         fat_runtime_smoke_test();
         diagnostics_log("Boot: disk initialization returned.");
 
