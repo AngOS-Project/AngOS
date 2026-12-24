@@ -367,7 +367,7 @@ bool paging_activate_address_space(struct table *root) {
                 return false;
         void *physical = find_physaddr(root);
         if (!physical || ((u64)physical & (PAGE_SIZE - 1)) ||
-            (u64)physical >= FIRST_4GB)
+            ((u64)physical & ~ADDR_MASK))
                 return false;
         if (root != &pml4) {
                 for (unsigned i = 0; i < 512; ++i)
