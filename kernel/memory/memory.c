@@ -123,7 +123,7 @@ void *malloc_heap(size_t size, int heap) {
                 return 0;
 
         void *addr = freespace[heap][space].addr;
-        if ((u64)addr > ~(u64)0 - (size - 1))
+        if ((u64)addr > ~(u64)0 - size)
                 return 0;
 
         freespace[heap][space].addr = (void *)((u64)addr + size);
