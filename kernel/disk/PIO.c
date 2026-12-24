@@ -439,7 +439,10 @@ u32 disk_flush_all(void) {
         if (!disk_capacity[disk] ||
             !(disk_flush_flags[disk] & DISK_WRITE_CACHE_ENABLED))
             continue;
-        if (!disk_flush_one(disk)) {
+        u32 block_id = 0;
+        bool flushed = disk_block_device_id(disk, &block_id)
+            ? block_flush(block_id) : disk_flush_one(disk);
+        if (!flushed) {
             diagnostics_log("Disk: cached writes could not be flushed during shutdown.");
             ++failures;
         }
