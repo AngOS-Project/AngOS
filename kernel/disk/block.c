@@ -8,7 +8,18 @@ typedef struct {
     void *context;
 } block_device;
 
+typedef struct {
+    bool valid;
+    u32 device;
+    u64 lba;
+    u8 data[BLOCK_SECTOR_SIZE];
+} block_cache_entry;
+
+#define BLOCK_CACHE_ENTRIES 32U
+
 static block_device devices[BLOCK_DEVICE_MAX];
+static block_cache_entry cache[BLOCK_CACHE_ENTRIES];
+static u32 cache_next;
 static bool block_ready;
 static block_error last_error;
 
@@ -35,6 +46,8 @@ bool block_init(void) {
     u64 flags = block_irq_save();
     if (!block_ready) {
         memset(devices, 0, sizeof(devices));
+        memset(cache, 0, sizeof(cache));
+        cache_next = 0;
         last_error = BLOCK_ERROR_NONE;
         block_ready = true;
     }
@@ -98,6 +111,36 @@ static block_error block_validate(u32 id, u64 lba, u32 count,
     return BLOCK_ERROR_NONE;
 }
 
+static block_cache_entry *block_cache_find(u32 id, u64 lba) {
+    for (u32 i = 0; i < BLOCK_CACHE_ENTRIES; ++i) {
+        if (cache[i].valid && cache[i].device == id && cache[i].lba == lba)
+            return &cache[i];
+    }
+    return 0;
+}
+
+static void block_cache_store(u32 id, u64 lba, const void *data) {
+    if (devices[id].operations.sector_size != BLOCK_SECTOR_SIZE)
+        return;
+    block_cache_entry *entry = block_cache_find(id, lba);
+    if (!entry) {
+        entry = &cache[cache_next];
+        cache_next = (cache_next + 1) % BLOCK_CACHE_ENTRIES;
+    }
+    entry->device = id;
+    entry->lba = lba;
+    memcpy(entry->data, data, BLOCK_SECTOR_SIZE);
+    entry->valid = true;
+}
+
+static void block_cache_invalidate(u32 id, u64 lba, u32 count) {
+    for (u32 i = 0; i < BLOCK_CACHE_ENTRIES; ++i) {
+        if (cache[i].valid && cache[i].device == id &&
+            cache[i].lba >= lba && cache[i].lba - lba < count)
+            cache[i].valid = false;
+    }
+}
+
 bool block_read(u32 id, u64 lba, u32 count, void *buffer) {
     u64 flags = block_irq_save();
     last_error = block_validate(id, lba, count, buffer);
@@ -105,11 +148,23 @@ bool block_read(u32 id, u64 lba, u32 count, void *buffer) {
         block_irq_restore(flags);
         return false;
     }
+    if (count == 1 &&
+        devices[id].operations.sector_size == BLOCK_SECTOR_SIZE) {
+        block_cache_entry *entry = block_cache_find(id, lba);
+        if (entry) {
+            memcpy(buffer, entry->data, BLOCK_SECTOR_SIZE);
+            last_error = BLOCK_ERROR_NONE;
+            block_irq_restore(flags);
+            return true;
+        }
+    }
     if (!devices[id].operations.read(devices[id].context, lba, count, buffer)) {
         last_error = BLOCK_ERROR_IO;
         block_irq_restore(flags);
         return false;
     }
+    if (count == 1)
+        block_cache_store(id, lba, buffer);
     last_error = BLOCK_ERROR_NONE;
     block_irq_restore(flags);
     return true;
@@ -132,6 +187,10 @@ bool block_write(u32 id, u64 lba, u32 count, const void *buffer) {
         block_irq_restore(flags);
         return false;
     }
+    if (count == 1)
+        block_cache_store(id, lba, buffer);
+    else
+        block_cache_invalidate(id, lba, count);
     last_error = BLOCK_ERROR_NONE;
     block_irq_restore(flags);
     return true;
