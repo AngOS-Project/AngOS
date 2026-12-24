@@ -29,6 +29,11 @@ static size_t mock_write(void *opaque,void *handle,const void *buffer,size_t siz
     if(size>sizeof(volume->data))return 0;
     memcpy(volume->data,buffer,size);volume->size=size;return size;
 }
+static int mock_seek(void *opaque,void *handle,long long offset,u32 origin){(void)opaque;(void)handle;(void)offset;(void)origin;return 0;}
+static int mock_remove(void *opaque,const char *path){(void)opaque;(void)path;return 0;}
+static int mock_mkdir(void *opaque,const char *path){(void)opaque;(void)path;return 0;}
+static int mock_rmdir(void *opaque,const char *path){(void)opaque;(void)path;return 0;}
+static int mock_rename(void *opaque,const char *path,const char *name){(void)opaque;(void)path;(void)name;return 0;}
 static int mock_close(void *opaque,void *handle){(void)opaque;(void)handle;return 0;}
 static bool mock_stat(void *opaque,const char *path,vfs_node_info *info){
     mock_volume *volume=opaque;
@@ -52,7 +57,8 @@ static int mock_readdir(void *opaque,void *handle,vfs_dir_entry *entry){
 static int mock_closedir(void *opaque,void *handle){(void)opaque;(void)handle;return 0;}
 
 static const vfs_operations operations={
-    mock_open,mock_read,mock_write,mock_close,mock_stat,
+    mock_open,mock_read,mock_write,mock_seek,mock_close,mock_stat,
+    mock_remove,mock_mkdir,mock_rmdir,mock_rename,
     mock_opendir,mock_readdir,mock_closedir
 };
 
@@ -68,7 +74,11 @@ int main(void){
     assert(file);
     assert(strcmp(volume.last_path,"file")==0);
     assert(vfs_write(file,"data",4)==4);
+    assert(vfs_seek(file,0,0)==0);
     assert(vfs_close(file)==0);
+    assert(vfs_mkdir("/mnt/test/newdir")==0);
+    assert(vfs_remove("/mnt/test/file")==0);
+    assert(vfs_rename("/mnt/test/file","renamed")==0);
 
     vfs_node_info info;
     assert(vfs_stat("/mnt/test/file",&info));
