@@ -55,8 +55,11 @@ static struct table *get_pd(struct table *pdpt, u64 pdpt_idx, bool user) {
                         ((u64)pd & ADDR_MASK) |
                         KERNEL_PAGE_FLAGS |
                         (user ? FLAG_US : 0);
-        } else if (user) {
-                pdpt->entry[pdpt_idx] |= FLAG_US;
+        } else {
+                if (pdpt->entry[pdpt_idx] & FLAG_PS)
+                        return 0;
+                if (user)
+                        pdpt->entry[pdpt_idx] |= FLAG_US;
         }
 
         return (struct table *)(pdpt->entry[pdpt_idx] & ADDR_MASK);
@@ -166,7 +169,8 @@ void *find_physaddr(void *virt) {
         struct table *pdpt =
                 (struct table *)(pml4.entry[pml4_idx] & ADDR_MASK);
 
-        if (!(pdpt->entry[pdpt_idx] & FLAG_PRESENT))
+        if (!(pdpt->entry[pdpt_idx] & FLAG_PRESENT) ||
+            (pdpt->entry[pdpt_idx] & FLAG_PS))
                 return 0;
 
         struct table *pd =
@@ -206,7 +210,8 @@ bool unmap_page(void *virt) {
                 return false;
 
         struct table *pdpt = (struct table *)(pml4.entry[pml4_idx] & ADDR_MASK);
-        if (!(pdpt->entry[pdpt_idx] & FLAG_PRESENT))
+        if (!(pdpt->entry[pdpt_idx] & FLAG_PRESENT) ||
+            (pdpt->entry[pdpt_idx] & FLAG_PS))
                 return false;
 
         struct table *pd = (struct table *)(pdpt->entry[pdpt_idx] & ADDR_MASK);

@@ -513,26 +513,18 @@ void refresh_freespace(void) {
 }
 
 void free_pages(const void *virt, size_t pages) {
-	unsigned int pml4_idx;
-	unsigned int pdpt_idx;
-	unsigned int pd_idx;
-	unsigned int pt_idx;
+        u64 address = (u64)virt & ~(u64)(PAGE_SIZE - 1);
 
-	while (pages) {
-		pml4_idx =	((u64) virt >> 39) & 0x1FF;
-		pdpt_idx =	((u64) virt >> 30) & 0x1FF;
-		pd_idx =	((u64) virt >> 21) & 0x1FF;
-		pt_idx =	((u64) virt >> 12) & 0x1FF;
+        while (pages) {
+                if (!unmap_page((void *)address))
+                        return;
 
-		struct table *pdpt = ((void *) pml4.entry[pml4_idx]);
-		struct table *pd = ((void *) pdpt->entry[pdpt_idx]);
-		struct table *pt = ((void *) pd->entry[pd_idx]);
+                --pages;
+                if (pages && address > ~(u64)0 - PAGE_SIZE)
+                        return;
 
-		pt->entry[pt_idx] &= ~(1 << 0);
-
-		virt += PAGE_SIZE;
-		--pages;
-	}
+                address += PAGE_SIZE;
+        }
 }
 
 void init_malloc() {
