@@ -31,7 +31,7 @@ static void build_header(u8 *image, u16 program_count) {
     put16(image + 16, 2);
     put16(image + 18, 62);
     put32(image + 20, 1);
-    put64(image + 24, ELF64_USER_BASEU);
+    put64(image + 24, ELF64_USER_BASE);
     put64(image + 32, 64);
     put16(image + 52, 64);
     put16(image + 54, 56);
