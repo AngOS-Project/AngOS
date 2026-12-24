@@ -17,7 +17,7 @@ typedef struct {
 	u8 flags;
 	u8 base3;
 } __attribute__((packed)) gdt_entry;
-gdt_entry GDT[ENTRIES];
+gdt_entry GDT[ENTRIES] __attribute__((aligned(16)));
 u8 GDT_entry = 0;
 
 typedef struct {
