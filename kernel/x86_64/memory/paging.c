@@ -248,20 +248,26 @@ bool init_paging(void) {
         }
 
         if (fb_addr && fb_size) {
-                void *fb_phys = fb_addr;
-                void *fb_virt = (void *)0x8000000000ULL;
+                u64 address = (u64)fb_addr;
+                u64 page_offset = address & (PAGE_SIZE - 1);
+                u64 fb_phys = address - page_offset;
+                u64 fb_virt = 0x8000000000ULL;
 
-                for (size_t offset = 0;
-                     offset < fb_size;
-                     offset += PAGE_SIZE) {
+                if (fb_size > ~(u64)0 - page_offset - (PAGE_SIZE - 1))
+                        return false;
+
+                u64 span = (fb_size + page_offset + PAGE_SIZE - 1) &
+                        ~(u64)(PAGE_SIZE - 1);
+
+                for (u64 offset = 0; offset < span; offset += PAGE_SIZE) {
                         if (!map_page(
-                                (void *)((u64)fb_phys + offset),
-                                (void *)((u64)fb_virt + offset)
+                                (void *)(fb_phys + offset),
+                                (void *)(fb_virt + offset)
                         ))
                                 return false;
                 }
 
-                fb_addr = fb_virt;
+                fb_addr = (void *)(fb_virt + page_offset);
         }
 
         void *pml4_phys = find_physaddr(&pml4);
