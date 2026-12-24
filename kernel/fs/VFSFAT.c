@@ -178,6 +178,8 @@ static const vfs_operations fat_operations = {
 bool vfs_mount_volume(unsigned int volume) {
     if (volume >= VFS_FAT_MOUNT_COUNT)
         return false;
+    if (fat_mount_active[volume])
+        return true;
     volume_info info;
     if (!volume_get_info(volume, &info))
         return false;
