@@ -1,4 +1,5 @@
 #include <keyboard.h>
+#include <task.h>
 #include <cpu/IO.h>
 #include <terminal.h>
 
@@ -47,7 +48,8 @@ bool keyboard_has_char(void) {
 
 char keyboard_getchar(void) {
     while (!keyboard_has_char()) {
-        __asm__ volatile("hlt");
+        if (!task_yield())
+            __asm__ volatile("hlt");
     }
     char c = kbd_buffer[kbd_tail];
     kbd_tail = (kbd_tail + 1) % KBD_BUFFER_SIZE;
