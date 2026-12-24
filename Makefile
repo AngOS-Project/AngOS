@@ -203,5 +203,5 @@ test-vfs:
 .PHONY: test-block
 test-block:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/disk/block.c tools/block-tests/block_test.c -o $(BUILD)/block_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -DANGOS_BLOCK_TEST -Ikernel/include kernel/disk/block.c tools/block-tests/block_test.c -o $(BUILD)/block_test.exe
 	$(BUILD)/block_test.exe
