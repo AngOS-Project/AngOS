@@ -1957,6 +1957,8 @@ static void shell_help(const char *topic) {
         terminal_write("          Do not type the angle brackets or square brackets.\n\n");
         terminal_write("run                             run <executable> [arguments]\n");
         terminal_write("install                         install <staged-file> [name]\n");
+        terminal_write("Native utilities: run FILES.ELF, run PKG.ELF, run INPUT.ELF\n");
+        terminal_write("Use help files, help pkg or help input for native utility details.\n");
         terminal_write("COMMAND / ALIAS                 USAGE\n");
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
@@ -1999,6 +2001,12 @@ static void shell_help(const char *topic) {
         terminal_write("Command : run\nPurpose : Launch a native AngOS executable and display its exit code.\nUsage: run <installed-name-or-absolute-VFS-path> [arguments]\nExample: run HELLO.ELF\n");
     } else if (strcmp_local(topic, "install") == 0) {
         terminal_write("Command : install\nPurpose : Validate and install a staged native executable.\nUsage: install <staged-8.3-name> [installed-8.3-name]\nExample: install HELLO.ELF\n");
+    } else if (strcmp_local(topic, "files") == 0) {
+        terminal_write("Native utility: files\nUsage: run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
+    } else if (strcmp_local(topic, "pkg") == 0) {
+        terminal_write("Native utility: pkg\nUsage: run PKG.ELF install <manifest>\n       run PKG.ELF remove <name>\n       run PKG.ELF list\n       run PKG.ELF info <name>\nExample: run PKG.ELF install /vol/A/APPS/HELLO.PKG\nDependencies must already be installed.\n");
+    } else if (strcmp_local(topic, "input") == 0) {
+        terminal_write("Native utility: input\nUsage: run INPUT.ELF\nReads a line from the foreground keyboard and echoes it.\n");
     } else if (strcmp_local(topic, "h") == 0) {
         terminal_write("Command : help | h\n");
         terminal_write("Purpose : Show the complete command reference or help for one command.\n");
