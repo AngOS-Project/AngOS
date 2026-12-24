@@ -17,6 +17,7 @@
 
 typedef struct {
     bool used;
+    bool waited;
     process_info info;
 } process_record;
 
@@ -33,7 +34,8 @@ static process_context process_contexts[PROCESS_MAX_COUNT];
 static process_record *process_record_acquire(void) {
     for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
         if (!process_records[i].used ||
-            process_records[i].info.state != PROCESS_RUNNING) {
+            (process_records[i].info.state != PROCESS_RUNNING &&
+             process_records[i].waited)) {
             memset(&process_records[i], 0, sizeof(process_records[i]));
             process_records[i].used = true;
             return &process_records[i];
@@ -81,7 +83,8 @@ void process_task_finished(u64 id, int exit_code) {
 
 bool process_terminate(u64 id) {
     process_info info;
-    if (!process_get_info(id, &info) || info.state != PROCESS_RUNNING)
+    if (!process_get_info(id, &info) || info.state != PROCESS_RUNNING ||
+        info.parent_id != task_current_id())
         return false;
     if (id == task_current_id()) {
         process_task_finished(id, -1);
@@ -111,6 +114,7 @@ bool process_wait(u64 id, int *exit_code) {
     }
 
     *exit_code = record->info.exit_code;
+    record->waited = true;
     return true;
 }
 
