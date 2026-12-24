@@ -197,7 +197,7 @@ test-elf64:
 .PHONY: test-vfs
 test-vfs:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/fs/VFS.c tools/vfs-tests/vfs_test.c -o $(BUILD)/vfs_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -DANGOS_VFS_TEST -Ikernel/include kernel/fs/VFS.c tools/vfs-tests/vfs_test.c -o $(BUILD)/vfs_test.exe
 	$(BUILD)/vfs_test.exe
 
 .PHONY: test-block
