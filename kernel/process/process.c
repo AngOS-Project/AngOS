@@ -77,6 +77,13 @@ void process_task_finished(u64 id, int exit_code) {
         record->info.state = exit_code ? PROCESS_TERMINATED : PROCESS_EXITED;
         record->info.exit_code = exit_code;
         task_unblock(record->info.parent_id);
+        for (u32 child = 0; child < PROCESS_RECORD_COUNT; ++child) {
+            process_record *child_record = &process_records[child];
+            if (child_record->used &&
+                child_record->info.state == PROCESS_RUNNING &&
+                child_record->info.parent_id == id)
+                child_record->info.parent_id = 0;
+        }
         return;
     }
 }
