@@ -127,7 +127,8 @@ bool process_wait(u64 id, int *exit_code) {
             break;
         }
     }
-    if (!record || record->info.parent_id != task_current_id())
+    if (!record || record->waited ||
+        record->info.parent_id != task_current_id())
         return false;
 
     while (record->info.state == PROCESS_RUNNING) {
@@ -420,3 +421,22 @@ u64 process_create_vfs_args(
 u64 process_create_vfs(const char *path) {
     return process_create_vfs_args(path, 0, 0);
 }
+
+#ifdef ANGOS_PROCESS_TEST
+u64 process_test_register(
+    u64 id,
+    u64 parent_id,
+    process_state state,
+    int exit_code
+) {
+    process_record *record = process_record_acquire();
+    if (!record)
+        return 0;
+
+    record->info.id = id;
+    record->info.parent_id = parent_id;
+    record->info.state = state;
+    record->info.exit_code = exit_code;
+    return id;
+}
+#endif
