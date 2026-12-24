@@ -2,6 +2,7 @@
 #include <process.h>
 #include <task.h>
 
+bool process_test_reserve_context(u64 id);
 u64 process_test_register(
     u64 id,
     u64 parent_id,
@@ -189,6 +190,23 @@ static void test_invalid_waits_and_duplicate_finish(void) {
     assert(exit_code == 8);
 }
 
+static void test_unstarted_context_reclamation(void) {
+    for (u64 id = 1000; id < 1100; ++id) {
+        assert(process_test_reserve_context(id));
+        process_task_terminated(id);
+    }
+
+    for (u64 id = 2000; id < 2016; ++id)
+        assert(process_test_reserve_context(id));
+    assert(!process_test_reserve_context(3000));
+
+    process_task_terminated(2007);
+    assert(process_test_reserve_context(3000));
+    for (u64 id = 2000; id < 2016; ++id)
+        process_task_terminated(id);
+    process_task_terminated(3000);
+}
+
 int main(void) {
     test_exit_code_and_single_wait();
     test_parent_ownership();
@@ -200,5 +218,6 @@ int main(void) {
     test_orphan_reparenting();
     test_completed_record_reuse();
     test_invalid_waits_and_duplicate_finish();
+    test_unstarted_context_reclamation();
     return 0;
 }
