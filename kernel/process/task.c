@@ -270,8 +270,15 @@ bool task_get_info(u64 id, task_info *info) {
 }
 
 bool task_set_address_space(u64 id, struct table *root) {
-    if (!root || root == paging_kernel_address_space())
+    if (!root || root == paging_kernel_address_space() ||
+        ((u64)root & (PAGE_SIZE - 1)) || !find_physaddr(root))
         return false;
+
+    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+        if (task_table[i].address_space == root)
+            return false;
+    }
+
     for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
         task_record *task = &task_table[i];
         if (task->id == id && task->state == TASK_READY && !task->address_space) {
