@@ -1926,6 +1926,29 @@ static void shell_help(const char *topic) {
         ++topic;
 
     topic = shell_normalize_command(topic);
+    const char *detail = topic;
+    if (starts_with_local(detail, "wt ")) {
+        detail += 3;
+        if (strcmp_local(detail, "status") == 0)
+            terminal_write("watchtower status: show diagnostic initialization and event count.\n");
+        else if (strcmp_local(detail, "log") == 0 || strcmp_local(detail, "lg") == 0)
+            terminal_write("watchtower log [count] (alias lg): show recent events; default 10, maximum 32.\n");
+        else if (strcmp_local(detail, "clear") == 0 || strcmp_local(detail, "cls") == 0)
+            terminal_write("watchtower clear (alias cls): clear in-memory event history.\n");
+        else if (strcmp_local(detail, "selftest") == 0)
+            terminal_write("watchtower selftest: verify event history.\n");
+        else if (strcmp_local(detail, "memtest") == 0)
+            terminal_write("watchtower memtest: test heap, paging and physical-page allocation.\n");
+        else if (strcmp_local(detail, "fscheck") == 0)
+            terminal_write("watchtower fscheck: run read-only filesystem checks.\n");
+        else if (strcmp_local(detail, "fatwrite") == 0)
+            terminal_write("watchtower fatwrite: test FAT writes on volume B.\n");
+        else if (strcmp_local(detail, "report") == 0 || strcmp_local(detail, "rp") == 0)
+            terminal_write("watchtower report (alias rp): show status and recent events.\n");
+        else
+            terminal_write("Unknown Watchtower subcommand. Use help watchtower.\n");
+        return;
+    }
     if (!*topic) {
         terminal_write("ANGOS COMMAND REFERENCE\n");
         terminal_write("Use: help [command] | h [command] for detailed help.\n");
@@ -1972,9 +1995,9 @@ static void shell_help(const char *topic) {
         return;
     }
     if (strcmp_local(topic, "run") == 0) {
-        terminal_write("Usage: run <installed-name-or-absolute-VFS-path> [arguments]\\n");
+        terminal_write("Command : run\nPurpose : Launch a native AngOS executable and display its exit code.\nUsage: run <installed-name-or-absolute-VFS-path> [arguments]\nExample: run HELLO.ELF\n");
     } else if (strcmp_local(topic, "install") == 0) {
-        terminal_write("Usage: install <staged-8.3-name> [installed-8.3-name]\\n");
+        terminal_write("Command : install\nPurpose : Validate and install a staged native executable.\nUsage: install <staged-8.3-name> [installed-8.3-name]\nExample: install HELLO.ELF\n");
     } else if (strcmp_local(topic, "h") == 0) {
         terminal_write("Command : help | h\n");
         terminal_write("Purpose : Show the complete command reference or help for one command.\n");
