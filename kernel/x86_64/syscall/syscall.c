@@ -335,6 +335,16 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
     case ANGOS_SYSCALL_YIELD:
         task_yield();
         return 0;
+    case ANGOS_SYSCALL_PROCESS_INFO: {
+        process_info info;
+        if (!syscall_user_range(arg2, sizeof(info), true) ||
+            !process_get_info(arg1, &info) ||
+            !syscall_copy_to_user(arg2, &info, sizeof(info)))
+            return (u64)-1;
+        return 0;
+    }
+    case ANGOS_SYSCALL_PROCESS_TERMINATE:
+        return process_terminate(arg1) ? 0 : (u64)-1;
     default:
         return (u64)-1;
     }
