@@ -83,7 +83,7 @@ static vfs_mount_record *vfs_resolve(const char *path, const char **relative) {
         if (!root_mount) {
             matches = true;
             for (u32 j = 0; j < length; ++j) {
-                if (path[j] != mount->path[j]) {
+                if (!path[j] || path[j] != mount->path[j]) {
                     matches = false;
                     break;
                 }
@@ -107,6 +107,8 @@ static vfs_mount_record *vfs_resolve(const char *path, const char **relative) {
 }
 
 bool vfs_init(void) {
+    if (vfs_ready)
+        return true;
     memset(mounts, 0, sizeof(mounts));
     vfs_ready = true;
     return true;
@@ -159,7 +161,9 @@ bool vfs_unmount(const char *mount_path) {
 vfs_file *vfs_open(const char *path, u32 flags) {
     if (!vfs_ready || !(flags & (VFS_OPEN_READ | VFS_OPEN_WRITE)) ||
         (flags & ~(VFS_OPEN_READ | VFS_OPEN_WRITE | VFS_OPEN_CREATE |
-                   VFS_OPEN_TRUNCATE | VFS_OPEN_APPEND)))
+                   VFS_OPEN_TRUNCATE | VFS_OPEN_APPEND)) ||
+        ((flags & (VFS_OPEN_CREATE | VFS_OPEN_TRUNCATE | VFS_OPEN_APPEND)) &&
+         !(flags & VFS_OPEN_WRITE)))
         return 0;
     char normalized[VFS_PATH_MAX];
     const char *relative;
