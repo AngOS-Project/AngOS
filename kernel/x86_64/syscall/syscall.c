@@ -10,6 +10,7 @@
 
 static u8 syscall_stack[16384] __attribute__((aligned(16), used));
 u64 syscall_user_rsp;
+static bool syscall_ready;
 
 static bool user_address(u64 address) {
 	return address && address < 0x0000800000000000ULL;
@@ -75,12 +76,14 @@ __asm__(
 );
 
 void init_syscall(void) {
+	syscall_ready = false;
 	if (!paging_enable_nx())
 		return;
 	wrmsr(SFMASK, (1ULL << 9) | (1ULL << 10));
 	wrmsr(STAR, 0x0018000800000000ULL);
 	wrmsr(LSTAR, (u64)sys_handler);
 	wrmsr(EFER, rdmsr(EFER) | 1);
+	syscall_ready = true;
 }
 
 __attribute__((naked, noreturn))
@@ -99,7 +102,7 @@ static void userspace_return(u64 rip __attribute__((unused)), u64 rsp __attribut
 }
 
 void enter_userspace(void *rip, void *rsp) {
-	if (!user_address((u64)rip) || !user_address((u64)rsp) ||
+	if (!syscall_ready || !user_address((u64)rip) || !user_address((u64)rsp) ||
 	    !paging_query_user_code(rip) ||
 	    !paging_query_user((void *)((u64)rsp - 1), true))
 		return;
