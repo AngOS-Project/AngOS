@@ -4,7 +4,8 @@
 
 extern void piceoi(bool isslave);
 
-static bool shift_pressed = false;
+static bool left_shift_pressed = false;
+static bool right_shift_pressed = false;
 static bool caps_lock = false;
 
 static char kbd_buffer[KBD_BUFFER_SIZE];
@@ -54,6 +55,9 @@ char keyboard_getchar(void) {
 }
 
 void keyboard_gets(char *buf, size_t max_len) {
+    if (!buf || max_len == 0)
+        return;
+
     size_t i = 0;
     while (i < max_len - 1) {
         char c = keyboard_getchar();
@@ -78,17 +82,23 @@ void keyboard_handler(void) {
 
     if (scancode & 0x80) {
         uint8_t released = scancode & 0x7F;
-        if (released == 0x2A || released == 0x36) {
-            shift_pressed = false;
-        }
+        if (released == 0x2A)
+            left_shift_pressed = false;
+        else if (released == 0x36)
+            right_shift_pressed = false;
     } else {
-        if (scancode == 0x2A || scancode == 0x36) {
-            shift_pressed = true;
+        if (scancode == 0x2A) {
+            left_shift_pressed = true;
+        } else if (scancode == 0x36) {
+            right_shift_pressed = true;
         } else if (scancode == 0x3A) {
             caps_lock = !caps_lock;
         } else if (scancode < sizeof(scancode_map)) {
-            bool use_shift = shift_pressed ^ caps_lock;
-            char ch = use_shift ? scancode_map_shift[scancode] : scancode_map[scancode];
+            bool shift = left_shift_pressed || right_shift_pressed;
+            char base = scancode_map[scancode];
+            bool letter = base >= 'a' && base <= 'z';
+            char ch = (shift ^ (letter && caps_lock))
+                ? scancode_map_shift[scancode] : base;
             if (ch != 0) {
                 kbd_push(ch);
             }
