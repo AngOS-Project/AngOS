@@ -12,6 +12,22 @@ static u32 directory_closes;
 static char written_data[32];
 static char terminal_data[160];
 
+u64 process_create_vfs_args(
+    const char *path,
+    u32 argument_count,
+    const char *const *arguments
+) {
+    assert(strcmp(path, "/vol/A/program.elf") == 0);
+    assert(argument_count == 2);
+    assert(strcmp(arguments[0], "program") == 0);
+    assert(strcmp(arguments[1], "argument") == 0);
+    return 77;
+}
+
+bool task_yield(void) {
+    return true;
+}
+
 u64 task_current_id(void) {
     return current_task;
 }
@@ -190,5 +206,20 @@ int main(void) {
     assert(syscall_dispatch(ANGOS_SYSCALL_WRITE,
                             (u64)user_memory, 3, 0) == 3);
     assert(strcmp(terminal_data, "/vo") == 0);
+
+    strcpy((char *)user_memory + 1800, "/vol/A/program.elf");
+    strcpy((char *)user_memory + 1900, "program");
+    strcpy((char *)user_memory + 2000, "argument");
+    u64 *arguments = (u64 *)(user_memory + 2100);
+    arguments[0] = (u64)(user_memory + 1900);
+    arguments[1] = (u64)(user_memory + 2000);
+    arguments[2] = 0;
+    assert(syscall_dispatch(
+        ANGOS_SYSCALL_EXEC,
+        (u64)(user_memory + 1800),
+        (u64)arguments,
+        0
+    ) == 77);
+    assert(syscall_dispatch(ANGOS_SYSCALL_YIELD, 0, 0, 0) == 0);
     return 0;
 }
