@@ -52,10 +52,22 @@ int main(void){
     assert(block_get_info(id,&info));
     assert(info.present && info.sector_count==4);
     assert(info.sector_size==BLOCK_SECTOR_SIZE);
+    assert(block_read(id,2,1,output));
+    assert(disk.reads==1);
+    assert(block_read(id,2,1,output));
+    assert(disk.reads==1);
     assert(block_write(id,2,1,input));
     assert(block_read(id,2,1,output));
     assert(memcmp(input,output,sizeof(input))==0);
     assert(disk.reads==1 && disk.writes==1);
+
+    unsigned char pair[2 * BLOCK_SECTOR_SIZE];
+    memset(pair,0x3C,sizeof(pair));
+    assert(block_write(id,1,2,pair));
+    assert(block_read(id,2,1,output));
+    assert(memcmp(output,pair + BLOCK_SECTOR_SIZE,sizeof(output))==0);
+    assert(disk.reads==2 && disk.writes==2);
+
     assert(block_flush(id));
     assert(disk.flushes==1);
     assert(!block_read(id,4,1,output));
