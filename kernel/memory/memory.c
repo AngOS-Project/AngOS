@@ -539,10 +539,10 @@ void init_malloc() {
 	freespace[1][0].size = userspace_stack - userspace_heap;
 }
 
-bool init_paging(void);
+bool init_paging(const tosaithe_loader_data *loader_data);
 
-bool init_memory(void) {
-	if (!init_paging())
+bool init_memory(const tosaithe_loader_data *loader_data) {
+	if (!init_paging(loader_data))
 		return false;
 	init_malloc();
 	return true;
