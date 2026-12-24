@@ -233,14 +233,14 @@ bool task_unblock(u64 id) {
     return false;
 }
 
-void task_exit(void) {
+void task_exit_with_code(int exit_code) {
     if (!task_system_ready || current_task == 0) {
         for (;;)
             __asm__ volatile("cli; hlt");
     }
 
     syscall_task_cleanup(task_table[current_task].id);
-    process_task_finished(task_table[current_task].id, 0);
+    process_task_finished(task_table[current_task].id, exit_code);
     task_table[current_task].state = TASK_FINISHED;
 
     if (!task_switch(false)) {
@@ -250,6 +250,10 @@ void task_exit(void) {
 
     for (;;)
         __asm__ volatile("cli; hlt");
+}
+
+void task_exit(void) {
+    task_exit_with_code(0);
 }
 
 u32 task_count(void) {
@@ -301,7 +305,7 @@ bool task_cancel(u64 id) {
             continue;
 
         syscall_task_cleanup(task->id);
-        process_task_finished(task->id, -1);
+        process_task_terminated(task->id);
         task->state = TASK_FINISHED;
         task_reap_finished();
         return task_table[i].state == TASK_UNUSED;
