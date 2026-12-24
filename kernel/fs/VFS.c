@@ -64,9 +64,8 @@ static bool vfs_normalize(const char *input, char output[VFS_PATH_MAX]) {
 }
 
 static bool vfs_valid_ops(const vfs_operations *ops) {
-    return ops && ops->open && ops->read && ops->write && ops->seek &&
-        ops->close && ops->stat && ops->remove && ops->mkdir && ops->rmdir &&
-        ops->rename && ops->opendir && ops->readdir && ops->closedir;
+    return ops && ops->open && ops->read && ops->close && ops->stat &&
+        ops->opendir && ops->readdir && ops->closedir;
 }
 
 static vfs_mount_record *vfs_resolve(const char *path, const char **relative) {
@@ -171,7 +170,7 @@ vfs_file *vfs_open(const char *path, u32 flags) {
     if (!vfs_normalize(path, normalized))
         return 0;
     vfs_mount_record *mount = vfs_resolve(normalized, &relative);
-    if (!mount)
+    if (!mount || ((flags & VFS_OPEN_WRITE) && !mount->operations->write))
         return 0;
     vfs_file *file = malloc(sizeof(*file));
     if (!file)
@@ -195,14 +194,16 @@ size_t vfs_read(vfs_file *file, void *buffer, size_t size) {
 }
 
 size_t vfs_write(vfs_file *file, const void *buffer, size_t size) {
-    if (!file || !file->mount || !file->handle || !buffer || !size)
+    if (!file || !file->mount || !file->handle || !buffer || !size ||
+        !file->mount->operations->write)
         return 0;
     return file->mount->operations->write(
         file->mount->context, file->handle, buffer, size);
 }
 
 int vfs_seek(vfs_file *file, long long offset, u32 origin) {
-    if (!file || !file->mount || !file->handle || origin > 2U)
+    if (!file || !file->mount || !file->handle || origin > 2U ||
+        !file->mount->operations->seek)
         return -1;
     return file->mount->operations->seek(
         file->mount->context, file->handle, offset, origin);
@@ -223,12 +224,24 @@ static int vfs_path_operation(
     if (!mount)
         return -1;
     switch (operation) {
-        case 0: return mount->operations->remove(mount->context, relative);
-        case 1: return mount->operations->mkdir(mount->context, relative);
-        case 2: return mount->operations->rmdir(mount->context, relative);
+        case 0:
+            return mount->operations->remove
+                ? mount->operations->remove(mount->context, relative) : -1;
+        case 1:
+            return mount->operations->mkdir
+                ? mount->operations->mkdir(mount->context, relative) : -1;
+        case 2:
+            return mount->operations->rmdir
+                ? mount->operations->rmdir(mount->context, relative) : -1;
         case 3:
-            if (!new_name || !new_name[0])
+            if (!mount->operations->rename || !new_name || !new_name[0] ||
+                strcmp(new_name, ".") == 0 || strcmp(new_name, "..") == 0)
                 return -1;
+            for (u32 i = 0; new_name[i]; ++i) {
+                if ((u8)new_name[i] < 32 || new_name[i] == '/' ||
+                    new_name[i] == '\\' || i >= VFS_PATH_MAX - 1)
+                    return -1;
+            }
             return mount->operations->rename(mount->context, relative, new_name);
         default: return -1;
     }
