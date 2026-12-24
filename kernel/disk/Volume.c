@@ -285,7 +285,7 @@ static void volume_scan_ebr(
             u64 logical_end = logical_start + (u64)logical_sector_count;
             bool overlaps_previous = volume_partition_overlaps(
                 disk, logical_start, logical_end);
-            for (u32 i = 0; i < logical_count; ++i) {
+            for (u32 i = 0; i < logical_seen_count; ++i) {
                 if (volume_ranges_overlap(logical_start, logical_end,
                                           logical_starts[i], logical_ends[i]))
                     overlaps_previous = true;
