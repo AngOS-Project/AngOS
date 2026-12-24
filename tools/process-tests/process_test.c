@@ -134,6 +134,18 @@ static void test_terminate_requires_parent(void) {
     assert(exit_code == -1);
 }
 
+static void test_kernel_parent_can_wait(void) {
+    int exit_code = 0;
+
+    current_task = 0;
+    assert(process_test_register(70, 0, PROCESS_RUNNING, 0) == 70);
+    process_task_finished(70, 6);
+    assert(process_wait(70, &exit_code));
+    assert(exit_code == 6);
+    assert(!process_wait(70, &exit_code));
+    current_task = 10;
+}
+
 static void test_orphan_reparenting(void) {
     process_info info;
 
@@ -184,6 +196,7 @@ int main(void) {
     test_wait_recovers_after_block_failure();
     test_terminated_child();
     test_terminate_requires_parent();
+    test_kernel_parent_can_wait();
     test_orphan_reparenting();
     test_completed_record_reuse();
     test_invalid_waits_and_duplicate_finish();
