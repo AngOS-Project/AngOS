@@ -275,7 +275,13 @@ static void release_user_tree(struct table *table, unsigned level) {
         phys_page_free(table);
 }
 
+struct table *paging_kernel_address_space(void) {
+        return &pml4;
+}
+
 struct table *paging_create_address_space(void) {
+        if (active_root != &pml4)
+                return 0;
         struct table *root = new_table();
         if (!root)
                 return 0;
