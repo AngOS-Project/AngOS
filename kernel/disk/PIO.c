@@ -489,7 +489,7 @@ static void disk_register_block_devices(void) {
     };
 
     for (unsigned int disk = 0; disk < DISKS; ++disk) {
-        if (!disk_capacity[disk])
+        if (!disk_capacity[disk] || disk_block_registered[disk])
             continue;
         block_device_operations device = operations;
         device.sector_count = disk_capacity[disk];
