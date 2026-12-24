@@ -18,6 +18,8 @@
 #define ANGOS_SYSCALL_MKDIR 12
 #define ANGOS_SYSCALL_RMDIR 13
 #define ANGOS_SYSCALL_RENAME 14
+#define ANGOS_SYSCALL_EXEC 15
+#define ANGOS_SYSCALL_YIELD 16
 
 #ifdef __cplusplus
 extern "C" {
