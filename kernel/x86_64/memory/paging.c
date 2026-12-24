@@ -245,6 +245,26 @@ bool paging_query_user(void *virt, bool writable) {
         return (entry & required) == required;
 }
 
+struct table *paging_create_address_space(void) {
+        struct table *root = new_table();
+        if (!root)
+                return 0;
+        for (unsigned i = 0; i < 512; ++i) {
+                u64 entry = pml4.entry[i];
+                if (!(entry & FLAG_US))
+                        root->entry[i] = entry;
+        }
+        return root;
+}
+
+bool paging_activate_address_space(struct table *root) {
+        u64 address = (u64)root;
+        if (!address || (address & (PAGE_SIZE - 1)) || address >= FIRST_4GB)
+                return false;
+        load_pml4(root);
+        return true;
+}
+
 bool paging_query_user_code(void *virt) {
         u64 v = (u64)virt;
         if (!nx_enabled || !paging_query_user(virt, false))
