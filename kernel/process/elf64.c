@@ -141,13 +141,22 @@ int elf64_validate(const void *data_ptr, size_t length, elf64_image *image) {
             return ELF64_LAYOUT;
 
         u64 end = virtual_address + memory_size;
+        u64 page_start = virtual_address & ~(ELF64_PAGE_SIZE - 1U);
+        u64 page_end = (end + ELF64_PAGE_SIZE - 1U) &
+            ~(ELF64_PAGE_SIZE - 1U);
 
         for (u32 j = 0; j < result.segment_count; ++j) {
             const elf64_segment *previous = &result.segments[j];
             u64 previous_end = previous->virtual_address + previous->memory_size;
+            u64 previous_page_start =
+                previous->virtual_address & ~(ELF64_PAGE_SIZE - 1U);
+            u64 previous_page_end = (previous_end + ELF64_PAGE_SIZE - 1U) &
+                ~(ELF64_PAGE_SIZE - 1U);
 
-            if (virtual_address < previous_end &&
-                previous->virtual_address < end)
+            if ((virtual_address < previous_end &&
+                 previous->virtual_address < end) ||
+                (page_start < previous_page_end &&
+                 previous_page_start < page_end))
                 return ELF64_LAYOUT;
         }
 
