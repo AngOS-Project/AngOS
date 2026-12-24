@@ -26,6 +26,7 @@ extern "C" {
 bool init_syscall(void);
 bool syscall_console_write_seen(void);
 void syscall_task_cleanup(u64 owner);
+u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3);
 void sys_handler(void);
 void enter_userspace(void *RIP, void *RSP);
 
