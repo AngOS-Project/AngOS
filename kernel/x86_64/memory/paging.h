@@ -16,6 +16,7 @@
 
 bool map_page(void *phys, void *virt);
 bool map_page_flags(void *phys, void *virt, u64 flags);
+bool paging_query_user(void *virt, bool writable);
 bool map_user_page(void *phys, void *virt);
 bool map_2mb_page(void *phys, void *virt);
 void *find_physaddr(void *virt);
