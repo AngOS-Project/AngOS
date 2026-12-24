@@ -6,7 +6,7 @@
 struct table pml4;
 static bool nx_enabled;
 static struct table *active_root = &pml4;
-static bool address_spaces_frozen;
+
 
 bool paging_enable_nx(void) {
         u32 a, b, c, d;
@@ -85,8 +85,6 @@ static struct table *get_pd(struct table *pdpt, u64 pdpt_idx, bool user) {
 }
 
 bool map_2mb_page(void *phys, void *virt) {
-        if (address_spaces_frozen)
-                return false;
         u64 p = (u64)phys;
         u64 v = (u64)virt;
 
@@ -128,8 +126,6 @@ bool map_page_flags(void *phys, void *virt, u64 flags) {
                 return false;
 
         bool user = (flags & FLAG_US) != 0;
-        if (address_spaces_frozen && !user)
-                return false;
         if (user && (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT))
                 return false;
 
@@ -287,10 +283,7 @@ static struct table *clone_supervisor_tree(struct table *source, unsigned level)
 }
 
 struct table *paging_create_address_space(void) {
-        struct table *root = clone_supervisor_tree(&pml4, 4);
-        if (root)
-                address_spaces_frozen = true;
-        return root;
+        return clone_supervisor_tree(&pml4, 4);
 }
 
 bool paging_destroy_address_space(struct table *root) {
@@ -323,8 +316,6 @@ bool paging_query_user_code(void *virt) {
 }
 
 bool unmap_page(void *virt) {
-        if (address_spaces_frozen && !paging_query_user(virt, false))
-                return false;
         u64 v = (u64)virt;
         if (!paging_canonical(v))
                 return false;
