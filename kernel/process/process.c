@@ -13,6 +13,8 @@
 #define PROCESS_STACK_PAGES 8U
 #define PROCESS_STACK_TOP (ELF64_USER_LIMIT - 0x10000ULL)
 #define PROCESS_PHYSICAL_LIMIT 0x100000000ULL
+#define PROCESS_ARGUMENT_MAX 16U
+#define PROCESS_ARGUMENT_LENGTH 128U
 
 typedef struct {
     bool used;
@@ -87,7 +89,11 @@ static bool process_load_segment(
     return true;
 }
 
-static bool process_create_stack(u64 *stack_pointer) {
+static bool process_create_stack(
+    u64 *stack_pointer,
+    u32 argument_count,
+    const char *const *arguments
+) {
     u64 stack_start = PROCESS_STACK_TOP -
         PROCESS_STACK_PAGES * PAGE_SIZE;
 
@@ -103,13 +109,60 @@ static bool process_create_stack(u64 *stack_pointer) {
         }
     }
 
-    *stack_pointer = PROCESS_STACK_TOP & ~(u64)15U;
+    u64 cursor = PROCESS_STACK_TOP;
+    u64 argument_addresses[PROCESS_ARGUMENT_MAX];
+
+    for (u32 i = argument_count; i > 0; --i) {
+        u32 index = i - 1;
+        size_t length = 0;
+        while (length < PROCESS_ARGUMENT_LENGTH && arguments[index][length])
+            ++length;
+        if (length == PROCESS_ARGUMENT_LENGTH)
+            return false;
+        ++length;
+        if (cursor < stack_start + length)
+            return false;
+        cursor -= length;
+        memcpy((void *)cursor, arguments[index], length);
+        argument_addresses[index] = cursor;
+    }
+
+    cursor &= ~(u64)15U;
+    u64 table_size = ((u64)argument_count + 3U) * sizeof(u64);
+    if (cursor < stack_start + table_size)
+        return false;
+
+    u64 initial_stack = (cursor - table_size) & ~(u64)15U;
+    u64 *table = (u64 *)initial_stack;
+    table[0] = argument_count;
+    for (u32 i = 0; i < argument_count; ++i)
+        table[i + 1] = argument_addresses[i];
+    table[argument_count + 1] = 0;
+    table[argument_count + 2] = 0;
+
+    *stack_pointer = initial_stack;
     return true;
 }
 
-u64 process_create_elf(const void *data_ptr, size_t length) {
-    if (!data_ptr || !length || !paging_enable_nx())
+static u64 process_create_elf_internal(
+    const void *data_ptr,
+    size_t length,
+    u32 argument_count,
+    const char *const *arguments
+) {
+    if (!data_ptr || !length || argument_count > PROCESS_ARGUMENT_MAX ||
+        (argument_count && !arguments) || !paging_enable_nx())
         return 0;
+
+    for (u32 i = 0; i < argument_count; ++i) {
+        if (!arguments[i])
+            return 0;
+        u32 length = 0;
+        while (length < PROCESS_ARGUMENT_LENGTH && arguments[i][length])
+            ++length;
+        if (length == PROCESS_ARGUMENT_LENGTH)
+            return 0;
+    }
 
     elf64_image image;
     if (elf64_validate(data_ptr, length, &image) != ELF64_OK ||
@@ -138,7 +191,8 @@ u64 process_create_elf(const void *data_ptr, size_t length) {
 
     u64 stack_pointer = 0;
     if (loaded)
-        loaded = process_create_stack(&stack_pointer);
+        loaded = process_create_stack(
+            &stack_pointer, argument_count, arguments);
     if (loaded)
         loaded = paging_query_user_code((void *)image.entry);
 
@@ -173,11 +227,23 @@ u64 process_create_elf(const void *data_ptr, size_t length) {
     return id;
 }
 
-u64 process_create_vfs(const char *path) {
+u64 process_create_elf(const void *data, size_t length) {
+    return process_create_elf_internal(data, length, 0, 0);
+}
+
+u64 process_create_vfs_args(
+    const char *path,
+    u32 argument_count,
+    const char *const *arguments
+) {
+    if (argument_count > PROCESS_ARGUMENT_MAX ||
+        (argument_count && !arguments))
+        return 0;
+
     vfs_node_info info;
     if (!path || !vfs_stat(path, &info) ||
         info.type != VFS_NODE_FILE || !info.size ||
-        info.size > 32U * 1024U * 1024U)
+        info.size > 64U * 1024U * 1024U)
         return 0;
 
     vfs_file *file = vfs_open(path, VFS_OPEN_READ);
@@ -202,8 +268,13 @@ u64 process_create_vfs(const char *path) {
     bool closed = vfs_close(file) == 0;
     u64 process_id = 0;
     if (closed && loaded == (size_t)info.size)
-        process_id = process_create_elf(image, loaded);
+        process_id = process_create_elf_internal(
+            image, loaded, argument_count, arguments);
 
     free(image);
     return process_id;
+}
+
+u64 process_create_vfs(const char *path) {
+    return process_create_vfs_args(path, 0, 0);
 }
