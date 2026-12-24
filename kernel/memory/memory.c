@@ -123,6 +123,9 @@ void *malloc_heap(size_t size, int heap) {
                 return 0;
 
         void *addr = freespace[heap][space].addr;
+        if ((u64)addr > ~(u64)0 - (size - 1))
+                return 0;
+
         freespace[heap][space].addr = (void *)((u64)addr + size);
         freespace[heap][space].size -= size;
         allocations[heap][allocation].addr = addr;
@@ -206,13 +209,13 @@ void free(void *addr) {
         u64 end_page = (address + size - 1) & ~(u64)(PAGE_SIZE - 1);
         for (u64 page_addr = first_page;; page_addr += PAGE_SIZE) {
                 bool used = false;
-                u64 page_end = page_addr + PAGE_SIZE;
+                u64 page_last = page_addr + PAGE_SIZE - 1;
                 for (int i = 0; i < ALLOCATIONS; ++i) {
                         if (allocations[heap][i].size == 0)
                                 continue;
                         u64 other_start = (u64)allocations[heap][i].addr;
-                        u64 other_end = other_start + allocations[heap][i].size;
-                        if (other_start < page_end && other_end > page_addr) {
+                        u64 other_last = other_start + allocations[heap][i].size - 1;
+                        if (other_start <= page_last && other_last >= page_addr) {
                                 used = true;
                                 break;
                         }
