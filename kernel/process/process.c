@@ -7,6 +7,7 @@
 #include <elf64.h>
 #include <process.h>
 #include <syscall.h>
+#include <vfs.h>
 
 #define PROCESS_MAX_COUNT 32U
 #define PROCESS_STACK_PAGES 8U
@@ -170,4 +171,40 @@ u64 process_create_elf(const void *data_ptr, size_t length) {
     }
 
     return id;
+}
+
+u64 process_create_vfs(const char *path) {
+    vfs_node_info info;
+    if (!path || !vfs_stat(path, &info) ||
+        info.type != VFS_NODE_FILE || !info.size ||
+        info.size > 32U * 1024U * 1024U ||
+        info.size > (u64)(size_t)-1)
+        return 0;
+
+    vfs_file *file = vfs_open(path, VFS_OPEN_READ);
+    if (!file)
+        return 0;
+
+    u8 *image = malloc((size_t)info.size);
+    if (!image) {
+        vfs_close(file);
+        return 0;
+    }
+
+    size_t loaded = 0;
+    while (loaded < (size_t)info.size) {
+        size_t remaining = (size_t)info.size - loaded;
+        size_t count = vfs_read(file, image + loaded, remaining);
+        if (!count || count > remaining)
+            break;
+        loaded += count;
+    }
+
+    bool closed = vfs_close(file) == 0;
+    u64 process_id = 0;
+    if (closed && loaded == (size_t)info.size)
+        process_id = process_create_elf(image, loaded);
+
+    free(image);
+    return process_id;
 }
