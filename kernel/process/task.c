@@ -10,6 +10,7 @@ typedef struct {
     u64 id;
     task_state state;
     u64 switches;
+    u64 rflags;
     u64 stack_pointer;
     void *stack_allocation;
     size_t stack_size;
@@ -24,6 +25,16 @@ static u64 next_task_id = 1;
 static bool task_system_ready;
 
 extern void task_context_switch(u64 *old_stack_pointer, u64 new_stack_pointer);
+
+static u64 task_read_flags(void) {
+    u64 flags;
+    __asm__ volatile("pushfq; pop %0" : "=r"(flags));
+    return flags;
+}
+
+static void task_restore_flags(u64 flags) {
+    __asm__ volatile("push %0; popfq" :: "r"(flags) : "memory", "cc");
+}
 
 static void task_reap_finished(void) {
     for (u32 i = 0; i < TASK_MAX_COUNT; ++i) {
@@ -58,6 +69,7 @@ static u32 task_pick_next(void) {
 static bool task_switch(bool requeue_current) {
     u32 previous = current_task;
     task_record *old_task = &task_table[previous];
+    old_task->rflags = task_read_flags();
 
     if (requeue_current && old_task->state == TASK_RUNNING)
         old_task->state = TASK_READY;
@@ -84,6 +96,7 @@ static bool task_switch(bool requeue_current) {
 
     task_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
     task_reap_finished();
+    task_restore_flags(task_table[current_task].rflags);
     return true;
 }
 
@@ -92,6 +105,8 @@ static void task_bootstrap(void) {
     task_record *task = &task_table[current_task];
     task_entry entry = task->entry;
     void *argument = task->argument;
+    u64 flags = task->rflags;
+    task_restore_flags(flags);
 
     if (entry)
         entry(argument);
@@ -156,6 +171,7 @@ u64 task_create(task_entry entry, void *argument, size_t stack_size) {
     memset(task, 0, sizeof(*task));
     task->id = next_task_id++;
     task->state = TASK_READY;
+    task->rflags = 0x202;
     task->stack_pointer = (u64)saved;
     task->stack_allocation = stack;
     task->stack_size = stack_size;
