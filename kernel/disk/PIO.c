@@ -226,7 +226,7 @@ bool disk_probe(unsigned int disk, u64 *blocks) {
     return true;
 }
 
-bool disk_read_sector(u64 LBA, void *buffer, unsigned int disk) {
+static bool ata_read_sector_raw(u64 LBA, void *buffer, unsigned int disk) {
     if (!buffer)
         return false;
     if (!ata_request_valid(LBA, 1, disk))
@@ -263,7 +263,7 @@ bool disk_read_sector(u64 LBA, void *buffer, unsigned int disk) {
     return true;
 }
 
-bool disk_write_sector(u64 LBA, const void *buffer, unsigned int disk) {
+static bool ata_write_sector_raw(u64 LBA, const void *buffer, unsigned int disk) {
     if (!buffer || !ata_request_valid(LBA, 1, disk)) {
         diagnostics_log("Disk: rejected a sector write request.");
         return false;
@@ -308,7 +308,7 @@ bool disk_write_sector(u64 LBA, const void *buffer, unsigned int disk) {
     return true;
 }
 
-bool readsectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+static bool ata_read_sectors_raw(u64 LBA, u16 count, void *buffer, unsigned int disk) {
     if (!buffer || !ata_request_valid(LBA, count, disk))
         return false;
 
@@ -359,7 +359,7 @@ bool readsectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
     return true;
 }
 
-bool writesectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+static bool ata_write_sectors_raw(u64 LBA, u16 count, void *buffer, unsigned int disk) {
     if (!buffer || !ata_request_valid(LBA, count, disk))
         return false;
 
@@ -457,12 +457,12 @@ u32 disk_flush_all(void) {
 
 static bool ata_block_read(void *context, u64 lba, u32 count, void *buffer) {
     unsigned int disk = *(unsigned int *)context;
-    return readsectorpio(lba, (u16)count, buffer, disk);
+    return ata_read_sectors_raw(lba, (u16)count, buffer, disk);
 }
 
 static bool ata_block_write(void *context, u64 lba, u32 count, const void *buffer) {
     unsigned int disk = *(unsigned int *)context;
-    return writesectorpio(lba, (u16)count, (void *)buffer, disk);
+    return ata_write_sectors_raw(lba, (u16)count, (void *)buffer, disk);
 }
 
 static bool ata_block_flush(void *context) {
@@ -497,6 +497,34 @@ static void disk_register_block_devices(void) {
         if (block_register(&device, &disk_block_contexts[disk], &disk_block_ids[disk]))
             disk_block_registered[disk] = true;
     }
+}
+
+bool disk_read_sector(u64 LBA, void *buffer, unsigned int disk) {
+    u32 id;
+    if (disk_block_device_id(disk, &id))
+        return block_read(id, LBA, 1, buffer);
+    return ata_read_sector_raw(LBA, buffer, disk);
+}
+
+bool disk_write_sector(u64 LBA, const void *buffer, unsigned int disk) {
+    u32 id;
+    if (disk_block_device_id(disk, &id))
+        return block_write(id, LBA, 1, buffer);
+    return ata_write_sector_raw(LBA, buffer, disk);
+}
+
+bool readsectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+    u32 id;
+    if (disk_block_device_id(disk, &id))
+        return block_read(id, LBA, count, buffer);
+    return ata_read_sectors_raw(LBA, count, buffer, disk);
+}
+
+bool writesectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+    u32 id;
+    if (disk_block_device_id(disk, &id))
+        return block_write(id, LBA, count, buffer);
+    return ata_write_sectors_raw(LBA, count, buffer, disk);
 }
 
 void init_disk(void) {
