@@ -13,14 +13,22 @@ static bool block_ready;
 static block_error last_error;
 
 static u64 block_irq_save(void) {
+#ifdef ANGOS_BLOCK_TEST
+    return 0;
+#else
     u64 flags;
     __asm__ volatile("pushfq; popq %0; cli" : "=r"(flags) :: "memory");
     return flags;
+#endif
 }
 
 static void block_irq_restore(u64 flags) {
+#ifdef ANGOS_BLOCK_TEST
+    (void)flags;
+#else
     if (flags & (1ULL << 9))
         __asm__ volatile("sti" ::: "memory");
+#endif
 }
 
 bool block_init(void) {
