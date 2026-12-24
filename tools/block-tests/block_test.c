@@ -62,6 +62,19 @@ int main(void){
     assert(!block_write(id,3,2,input));
     assert(!block_read(id,0,0,output));
     assert(!block_read(id,0,BLOCK_MAX_TRANSFER+1,output));
+    assert(block_last_error()==BLOCK_ERROR_INVALID_ARGUMENT);
     assert(!block_get_info(BLOCK_DEVICE_MAX,&info));
+
+    block_device_operations read_only=operations;
+    read_only.write=0;
+    read_only.flush=0;
+    u32 read_only_id=0;
+    assert(block_register(&read_only,&disk,&read_only_id));
+    assert(!block_write(read_only_id,0,1,input));
+    assert(block_last_error()==BLOCK_ERROR_READ_ONLY);
+    assert(block_read(read_only_id,0,1,output));
+    assert(block_flush(read_only_id));
+    assert(!block_read(read_only_id,4,1,output));
+    assert(block_last_error()==BLOCK_ERROR_OUT_OF_RANGE);
     return 0;
 }
