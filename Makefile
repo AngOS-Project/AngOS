@@ -67,7 +67,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-elf64 test-process
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-task test-elf64 test-process
 
 all: kernel uefi
 
@@ -188,6 +188,11 @@ test-scheduler:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/process kernel/process/scheduler_core.c tools/scheduler-tests/scheduler_core_test.c -o $(BUILD)/scheduler_core_test.exe
 	$(BUILD)/scheduler_core_test.exe
+
+test-task:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Ikernel/include -Ikernel/process -Ikernel/x86_64 kernel/process/task.c kernel/process/scheduler_core.c tools/task-tests/task_test.c -Wl,--gc-sections -o $(BUILD)/task_test.exe
+	$(BUILD)/task_test.exe
 
 test-elf64:
 	@mkdir -p $(BUILD)
