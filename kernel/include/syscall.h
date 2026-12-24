@@ -3,6 +3,10 @@
 
 #include <types.h>
 
+#define ANGOS_SYSCALL_GET_TASK_ID 0
+#define ANGOS_SYSCALL_EXIT 1
+#define ANGOS_SYSCALL_WRITE 2
+
 #ifdef __cplusplus
 extern "C" {
 #endif
