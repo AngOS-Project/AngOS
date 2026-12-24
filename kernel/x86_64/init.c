@@ -6,6 +6,7 @@
 #include <cpu/PIT.h>
 #include <memory.h>
 #include <types.h>
+#include <elf64.h>
 #include <syscall.h>
 #include <tosaithe.h>
 #include <terminal.h>
