@@ -12,6 +12,7 @@ typedef struct {
 } vfs_fat_context;
 
 static vfs_fat_context fat_contexts[VFS_FAT_MOUNT_COUNT];
+static bool fat_mount_active[VFS_FAT_MOUNT_COUNT];
 
 static bool vfs_fat_path(const vfs_fat_context *context, const char *relative,
                          char output[VFS_PATH_MAX]) {
@@ -147,5 +148,21 @@ bool vfs_mount_volume(unsigned int volume) {
     context->volume = volume;
     char mount_path[] = "/vol/A";
     mount_path[5] = info.letter;
-    return vfs_mount(mount_path, &fat_operations, context);
+    if (!vfs_mount(mount_path, &fat_operations, context))
+        return false;
+    fat_mount_active[volume] = true;
+    return true;
+}
+
+bool vfs_unmount_volume(unsigned int volume) {
+    if (volume >= VFS_FAT_MOUNT_COUNT)
+        return false;
+    if (!fat_mount_active[volume])
+        return true;
+    char mount_path[] = "/vol/A";
+    mount_path[5] = (char)('A' + volume);
+    if (!vfs_unmount(mount_path))
+        return false;
+    fat_mount_active[volume] = false;
+    return true;
 }
