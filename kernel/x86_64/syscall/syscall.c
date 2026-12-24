@@ -345,6 +345,14 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
     }
     case ANGOS_SYSCALL_PROCESS_TERMINATE:
         return process_terminate(arg1) ? 0 : (u64)-1;
+    case ANGOS_SYSCALL_PROCESS_WAIT: {
+        int exit_code = 0;
+        if (!syscall_user_range(arg2, sizeof(exit_code), true) ||
+            !process_wait(arg1, &exit_code) ||
+            !syscall_copy_to_user(arg2, &exit_code, sizeof(exit_code)))
+            return (u64)-1;
+        return 0;
+    }
     default:
         return (u64)-1;
     }
