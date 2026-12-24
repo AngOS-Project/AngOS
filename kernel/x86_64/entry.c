@@ -2255,7 +2255,10 @@ static void shell_run_app(const char *argument) {
     u64 id = process_create_vfs_args(path, argc, argv);
     if (!id) { terminal_write("run: executable not found or invalid\n"); return; }
     int status;
-    if (!process_wait(id, &status)) {
+    syscall_console_set_input_owner(id);
+    bool waited = process_wait(id, &status);
+    syscall_console_set_input_owner(0);
+    if (!waited) {
         terminal_write("run: process wait failed\n"); return;
     }
     terminal_write("run: exit code ");
