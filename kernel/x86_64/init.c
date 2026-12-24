@@ -220,9 +220,8 @@ static void fat_runtime_smoke_test(void) {
 void init(tosaithe_loader_data *loader_data) {
         diagnostics_init();
         diagnostics_log("Boot: kernel init entered.");
-        if (!loader_data || !loader_data->kern_map) {
-                return;
-        }
+        if (!loader_data || !loader_data->kern_map || !loader_data->kern_map_entries)
+                diagnostics_panic("Invalid kernel loader data", 0, 0, false, 0, false, 0);
 
         power_init(loader_data->efi_system_table);
 
