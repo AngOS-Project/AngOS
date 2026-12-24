@@ -254,6 +254,14 @@ int main(void) {
     process_info *process = (process_info *)(user_memory + 2400);
     assert(process->id == 77 && process->parent_id == 42);
     assert(process->state == PROCESS_RUNNING && process->stack_size == 16384);
+    current_task = 43;
+    assert(syscall_dispatch(
+        ANGOS_SYSCALL_PROCESS_INFO,
+        77,
+        (u64)(user_memory + 2600),
+        0
+    ) == (u64)-1);
+    current_task = 42;
     assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 77, 0, 0) == 0);
     assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 78, 0, 0) == (u64)-1);
     assert(syscall_dispatch(
