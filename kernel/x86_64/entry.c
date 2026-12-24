@@ -1971,7 +1971,11 @@ static void shell_help(const char *topic) {
         terminal_write("powerdown / pd                  powerdown\n");
         return;
     }
-    if (strcmp_local(topic, "h") == 0) {
+    if (strcmp_local(topic, "run") == 0) {
+        terminal_write("Usage: run <installed-name-or-absolute-VFS-path> [arguments]\\n");
+    } else if (strcmp_local(topic, "install") == 0) {
+        terminal_write("Usage: install <staged-8.3-name> [installed-8.3-name]\\n");
+    } else if (strcmp_local(topic, "h") == 0) {
         terminal_write("Command : help | h\n");
         terminal_write("Purpose : Show the complete command reference or help for one command.\n");
         terminal_write("Usage: help [command] | h [command]\n");
@@ -2305,7 +2309,9 @@ static void shell_install_app(const char *argument) {
         if (!valid) break;
         remaining -= n;
     }
-    if (vfs_close(original) || vfs_close(verify)) valid = false;
+    int original_close = vfs_close(original);
+    int verify_close = vfs_close(verify);
+    if (original_close || verify_close) valid = false;
     if (!valid) {
         vfs_remove(destination);
         terminal_write("install: verification failed\n"); return;
