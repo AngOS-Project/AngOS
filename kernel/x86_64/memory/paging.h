@@ -9,6 +9,7 @@
 #define FLAG_RW      (1ULL << 1)
 #define FLAG_US      (1ULL << 2)
 #define FLAG_PS      (1ULL << 7)
+#define FLAG_NX      (1ULL << 63)
 
 #define KERNEL_PAGE_FLAGS (FLAG_PRESENT | FLAG_RW)
 #define USER_PAGE_FLAGS (FLAG_PRESENT | FLAG_RW | FLAG_US)
@@ -17,6 +18,8 @@
 bool map_page(void *phys, void *virt);
 bool map_page_flags(void *phys, void *virt, u64 flags);
 bool paging_query_user(void *virt, bool writable);
+bool paging_enable_nx(void);
+bool map_user_code_page(void *phys, void *virt);
 bool map_user_page(void *phys, void *virt);
 bool map_2mb_page(void *phys, void *virt);
 void *find_physaddr(void *virt);
