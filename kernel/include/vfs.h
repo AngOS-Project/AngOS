@@ -40,6 +40,7 @@ typedef struct vfs_file vfs_file;
 typedef struct vfs_directory vfs_directory;
 
 bool vfs_init(void);
+bool vfs_mount_volume(unsigned int volume);
 bool vfs_mount(const char *mount_path, const vfs_operations *operations, void *context);
 bool vfs_unmount(const char *mount_path);
 vfs_file *vfs_open(const char *path, u32 flags);
