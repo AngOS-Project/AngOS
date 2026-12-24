@@ -332,6 +332,13 @@ bool paging_query_user_code(void *virt) {
         return !(entry & (FLAG_NX | FLAG_RW));
 }
 
+static bool table_empty(const struct table *table) {
+        for (unsigned i = 0; i < 512; ++i)
+                if (table->entry[i] & FLAG_PRESENT)
+                        return false;
+        return true;
+}
+
 bool unmap_page(void *virt) {
         u64 v = (u64)virt;
         if (!paging_canonical(v))
@@ -364,6 +371,18 @@ bool unmap_page(void *virt) {
                 return false;
 
         pt->entry[pt_idx] = 0;
+        if (table_empty(pt)) {
+                pd->entry[pd_idx] = 0;
+                phys_page_free(pt);
+                if (table_empty(pd)) {
+                        pdpt->entry[pdpt_idx] = 0;
+                        phys_page_free(pd);
+                        if (table_empty(pdpt)) {
+                                root->entry[pml4_idx] = 0;
+                                phys_page_free(pdpt);
+                        }
+                }
+        }
         if (!user && active_root != &pml4)
                 active_root->entry[pml4_idx] = pml4.entry[pml4_idx];
         __asm__ volatile("invlpg (%0)" :: "r"(virt) : "memory");
