@@ -286,6 +286,10 @@ struct table *paging_kernel_address_space(void) {
         return &pml4;
 }
 
+struct table *paging_active_address_space(void) {
+        return active_root;
+}
+
 struct table *paging_create_address_space(void) {
         if (active_root != &pml4)
                 return 0;
