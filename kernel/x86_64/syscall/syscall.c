@@ -12,6 +12,7 @@
 static u8 syscall_stack[16384] __attribute__((aligned(16), used));
 u64 syscall_user_rsp;
 static bool syscall_ready;
+static bool syscall_console_write_seen;
 
 static bool user_address(u64 address) {
 	return address && address < 0x0000800000000000ULL;
@@ -40,6 +41,7 @@ u64 syscall_dispatch(u64 number, u64 pointer, u64 length) {
 		}
 		message[length] = '\0';
 		terminal_write(message);
+		syscall_console_write_seen = true;
 		return length;
 	}
 	default:
@@ -95,6 +97,7 @@ __asm__(
 
 bool init_syscall(void) {
 	syscall_ready = false;
+	syscall_console_write_seen = false;
 	if (!paging_enable_nx())
 		return false;
 	wrmsr(SFMASK, (1ULL << 8) | (1ULL << 9) | (1ULL << 10) | (1ULL << 14) | (1ULL << 18));
@@ -103,6 +106,10 @@ bool init_syscall(void) {
 	wrmsr(EFER, rdmsr(EFER) | 1);
 	syscall_ready = true;
 	return true;
+}
+
+bool syscall_console_write_seen(void) {
+	return syscall_console_write_seen;
 }
 
 __attribute__((naked, noreturn))
