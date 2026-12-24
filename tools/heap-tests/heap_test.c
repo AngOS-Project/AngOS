@@ -6,6 +6,8 @@
 #define TEST_MAPPING_COUNT 16U
 #define TEST_ALLOCATION_COUNT 0x200U
 
+void *malloc_heap(size_t size, int heap);
+
 typedef struct {
     u64 virtual_page;
     u64 physical_page;
@@ -109,7 +111,7 @@ int main(void) {
         assert(allocations[i] != 0);
     }
     assert(malloc(16) == 0);
-    for (u32 i = 0; i < ALLOCATIONS; ++i)
+    for (u32 i = 0; i < TEST_ALLOCATION_COUNT; ++i)
         free(allocations[i]);
     assert(mapping_count() == 0);
 
