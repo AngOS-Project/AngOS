@@ -12,6 +12,7 @@ static u32 file_closes;
 static u32 directory_closes;
 static char written_data[32];
 static char terminal_data[160];
+static int requested_exit_code;
 
 bool process_get_info(u64 id, process_info *info) {
     if (id != 77 || !info)
@@ -60,8 +61,7 @@ void task_exit(void) {
 }
 
 void task_exit_with_code(int exit_code) {
-    (void)exit_code;
-    assert(0);
+    requested_exit_code = exit_code;
 }
 
 bool paging_query_user(void *address, bool writable) {
@@ -249,6 +249,8 @@ int main(void) {
         0
     ) == 77);
     assert(syscall_dispatch(ANGOS_SYSCALL_YIELD, 0, 0, 0) == 0);
+    assert(syscall_dispatch(ANGOS_SYSCALL_EXIT, 23, 0, 0) == (u64)-1);
+    assert(requested_exit_code == 23);
 
     assert(syscall_dispatch(
         ANGOS_SYSCALL_PROCESS_INFO,
