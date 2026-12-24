@@ -26,6 +26,8 @@ static u32 volume_read_u32(const u8 *data) {
         ((u32)data[3] << 24);
 }
 
+static FS volume_fs_from_bits(u8 bits);
+
 static u64 volume_read_u64(const u8 *data) {
     return (u64)volume_read_u32(data) |
         ((u64)volume_read_u32(data + 4) << 32);
@@ -36,19 +38,19 @@ static u32 volume_crc32(const u8 *data, size_t length) {
     for (size_t i = 0; i < length; ++i) {
         crc ^= data[i];
         for (u32 bit = 0; bit < 8; ++bit)
-            crc = (crc >> 1) ^ (0xEDB88320U & (u32)-(s32)(crc & 1U));
+            crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
     }
     return ~crc;
 }
 
-static void volume_probe_partition(
+static bool volume_probe_partition(
     unsigned int disk,
     unsigned int partition,
     u64 start,
     u64 end
 ) {
     if (partition >= VOLUME_PARTITION_COUNT || start == 0 || end <= start)
-        return;
+        return false;
 
     partinfo *part = &disktable[disk].parts[partition];
     part->loc = start;
@@ -58,12 +60,13 @@ static void volume_probe_partition(
 
     fat_native_volume native;
     if (!fat_native_mount(&native, disk, partition))
-        return;
+        return false;
 
     part->fs = volume_fs_from_bits(native.fat_bits);
+    if (part->fs == none)
+        return false;
     unsigned int assigned_volume = LETTERS;
-    if (part->fs != none)
-        volume_mount_partition(disk, partition, &assigned_volume);
+    return volume_mount_partition(disk, partition, &assigned_volume);
 }
 
 static bool volume_scan_gpt(unsigned int disk, u32 block_id) {
@@ -159,7 +162,8 @@ static bool volume_scan_gpt(unsigned int disk, u32 block_id) {
     for (u32 i = 0; i < entry_count && partition < VOLUME_PARTITION_COUNT; ++i) {
         if (!valid[i])
             continue;
-        volume_probe_partition(disk, partition++, starts[i], ends[i]);
+        if (volume_probe_partition(disk, partition, starts[i], ends[i]))
+            ++partition;
     }
 
     free(entries);
