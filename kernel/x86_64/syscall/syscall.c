@@ -295,14 +295,14 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
     }
     case ANGOS_SYSCALL_EXEC: {
         char path[VFS_PATH_MAX];
-        char argument_storage[16][128];
-        const char *arguments[16];
+        char argument_storage[PROCESS_ARGUMENT_MAX][PROCESS_ARGUMENT_LENGTH];
+        const char *arguments[PROCESS_ARGUMENT_MAX];
         if (!syscall_copy_user_string(path, arg1))
             return (u64)-1;
 
         u32 count = 0;
         if (arg2) {
-            for (u32 i = 0; i < 16; ++i) {
+            for (u32 i = 0; i < PROCESS_ARGUMENT_MAX; ++i) {
                 u64 pointer_address = arg2 + (u64)i * sizeof(u64);
                 u64 argument_address = 0;
                 if (pointer_address < arg2 ||
@@ -319,7 +319,8 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
             }
             if (count == 16) {
                 u64 terminator = 1;
-                u64 pointer_address = arg2 + 16U * sizeof(u64);
+                u64 pointer_address = arg2 +
+                    (u64)PROCESS_ARGUMENT_MAX * sizeof(u64);
                 if (pointer_address < arg2 ||
                     !syscall_copy_from_user(
                         &terminator, pointer_address, sizeof(terminator)) || terminator)
