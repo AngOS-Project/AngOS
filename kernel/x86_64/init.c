@@ -281,7 +281,7 @@ static bool run_userspace_demo(bool syscall_ready) {
         u8 code[sizeof(program)];
         memcpy(code, program, sizeof(program));
         memcpy(code + 9, &message_address, sizeof(message_address));
-        memcpy(code + 19, &message_length, sizeof(message_length));
+        memcpy(code + 18, &message_length, sizeof(message_length));
         memcpy(image + 0x1000, code, sizeof(code));
         memcpy(image + 0x1000 + 64, message, sizeof(message));
 
