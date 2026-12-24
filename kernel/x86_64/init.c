@@ -290,6 +290,7 @@ void init(tosaithe_loader_data *loader_data) {
                 terminal_write("PAGING FAIL\n");
                 diagnostics_panic("Paging initialization failed (software)", 0, 0, false, 0, false, 0);
         }
+        init_syscall();
         diagnostics_log("Boot checkpoint: paging and heap initialized.");
         diagnostics_log("Boot: paging initialization returned.");
         terminal_write("PAGING PASS\n");
