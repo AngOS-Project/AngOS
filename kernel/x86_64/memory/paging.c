@@ -222,7 +222,7 @@ bool unmap_page(void *virt) {
         if (!(pt->entry[pt_idx] & FLAG_PRESENT))
                 return false;
 
-        pt->entry[pt_idx] &= ~FLAG_PRESENT;
+        pt->entry[pt_idx] = 0;
         __asm__ volatile("invlpg (%0)" :: "r"(virt) : "memory");
         return true;
 }
