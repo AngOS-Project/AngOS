@@ -10,6 +10,7 @@ typedef struct {
 
 static block_device devices[BLOCK_DEVICE_MAX];
 static bool block_ready;
+static block_error last_error;
 
 static u64 block_irq_save(void) {
     u64 flags;
@@ -26,6 +27,7 @@ bool block_init(void) {
     u64 flags = block_irq_save();
     if (!block_ready) {
         memset(devices, 0, sizeof(devices));
+        last_error = BLOCK_ERROR_NONE;
         block_ready = true;
     }
     block_irq_restore(flags);
@@ -76,37 +78,78 @@ bool block_get_info(u32 id, block_device_info *info) {
     return true;
 }
 
-static bool block_request_valid(u32 id, u64 lba, u32 count, const void *buffer) {
-    if (!block_ready || id >= BLOCK_DEVICE_MAX || !devices[id].used ||
-        !buffer || !count || count > BLOCK_MAX_TRANSFER)
-        return false;
+static block_error block_validate(u32 id, u64 lba, u32 count,
+                                   const void *buffer) {
+    if (!block_ready || id >= BLOCK_DEVICE_MAX || !devices[id].used)
+        return BLOCK_ERROR_INVALID_DEVICE;
+    if (!buffer || !count || count > BLOCK_MAX_TRANSFER)
+        return BLOCK_ERROR_INVALID_ARGUMENT;
     u64 capacity = devices[id].operations.sector_count;
-    return lba < capacity && (u64)count <= capacity - lba;
+    if (lba >= capacity || (u64)count > capacity - lba)
+        return BLOCK_ERROR_OUT_OF_RANGE;
+    return BLOCK_ERROR_NONE;
 }
 
 bool block_read(u32 id, u64 lba, u32 count, void *buffer) {
     u64 flags = block_irq_save();
-    bool result = block_request_valid(id, lba, count, buffer) &&
-        devices[id].operations.read(devices[id].context, lba, count, buffer);
+    last_error = block_validate(id, lba, count, buffer);
+    if (last_error != BLOCK_ERROR_NONE) {
+        block_irq_restore(flags);
+        return false;
+    }
+    if (!devices[id].operations.read(devices[id].context, lba, count, buffer)) {
+        last_error = BLOCK_ERROR_IO;
+        block_irq_restore(flags);
+        return false;
+    }
+    last_error = BLOCK_ERROR_NONE;
     block_irq_restore(flags);
-    return result;
+    return true;
 }
 
 bool block_write(u32 id, u64 lba, u32 count, const void *buffer) {
     u64 flags = block_irq_save();
-    bool result = block_request_valid(id, lba, count, buffer) &&
-        devices[id].operations.write &&
-        devices[id].operations.write(devices[id].context, lba, count, buffer);
+    last_error = block_validate(id, lba, count, buffer);
+    if (last_error != BLOCK_ERROR_NONE) {
+        block_irq_restore(flags);
+        return false;
+    }
+    if (!devices[id].operations.write) {
+        last_error = BLOCK_ERROR_READ_ONLY;
+        block_irq_restore(flags);
+        return false;
+    }
+    if (!devices[id].operations.write(devices[id].context, lba, count, buffer)) {
+        last_error = BLOCK_ERROR_IO;
+        block_irq_restore(flags);
+        return false;
+    }
+    last_error = BLOCK_ERROR_NONE;
     block_irq_restore(flags);
-    return result;
+    return true;
 }
 
 bool block_flush(u32 id) {
     u64 flags = block_irq_save();
-    bool result = block_ready && id < BLOCK_DEVICE_MAX &&
-        devices[id].used &&
-        (!devices[id].operations.flush ||
-         devices[id].operations.flush(devices[id].context));
+    if (!block_ready || id >= BLOCK_DEVICE_MAX || !devices[id].used) {
+        last_error = BLOCK_ERROR_INVALID_DEVICE;
+        block_irq_restore(flags);
+        return false;
+    }
+    if (devices[id].operations.flush &&
+        !devices[id].operations.flush(devices[id].context)) {
+        last_error = BLOCK_ERROR_IO;
+        block_irq_restore(flags);
+        return false;
+    }
+    last_error = BLOCK_ERROR_NONE;
+    block_irq_restore(flags);
+    return true;
+}
+
+block_error block_last_error(void) {
+    u64 flags = block_irq_save();
+    block_error result = last_error;
     block_irq_restore(flags);
     return result;
 }
