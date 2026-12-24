@@ -1,4 +1,5 @@
 #include <types.h>
+#include <task.h>
 #include <cpu/IO.h>
 #include <memory/paging.h>
 
@@ -14,9 +15,18 @@ static bool user_address(u64 address) {
 	return address && address < 0x0000800000000000ULL;
 }
 
-u64 syscall_dispatch(u64 number) {
-	(void)number;
-	return (u64)-1;
+u64 syscall_dispatch(u64 number, u64 argument) {
+	(void)argument;
+	switch (number) {
+	case 0:
+		return task_current_id();
+	case 1:
+		if (task_current_id() != 0)
+			task_exit();
+		return (u64)-1;
+	default:
+		return (u64)-1;
+	}
 }
 
 __asm__(
@@ -43,6 +53,7 @@ __asm__(
 	"push %r8\n"
 	"push %r9\n"
 	"push %r10\n"
+	"mov %rdi, %rsi\n"
 	"mov %rax, %rdi\n"
 	"cld\n"
 	"sub $8, %rsp\n"
