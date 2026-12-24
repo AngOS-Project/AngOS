@@ -41,6 +41,9 @@ void remappic(u8 master, u8 slave) {
 }
 
 void maskirq(u8 irq) {
+	if (irq >= 16)
+		return;
+
 	if (irq < 8) {
 		outb(PIC1_DAT, inb(PIC1_DAT) | (1 << irq));
 	}
@@ -50,6 +53,9 @@ void maskirq(u8 irq) {
 }
 
 void unmaskirq(u8 irq) {
+	if (irq >= 16)
+		return;
+
 	if (irq < 8)
 		outb(PIC1_DAT, inb(PIC1_DAT) & ~(1 << irq));
 	else
