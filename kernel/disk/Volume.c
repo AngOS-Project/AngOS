@@ -230,7 +230,10 @@ static bool volume_partition_overlaps(
 static void volume_scan_ebr(
     unsigned int disk,
     u64 extended_start,
-    u64 extended_end
+    u64 extended_end,
+    const u64 *primary_starts,
+    const u64 *primary_ends,
+    const bool *primary_valid
 ) {
     u64 current_ebr = extended_start;
     u64 visited[128];
@@ -243,6 +246,17 @@ static void volume_scan_ebr(
         if (current_ebr < extended_start || current_ebr >= extended_end ||
             current_ebr >= disktable[disk].blocks ||
             volume_partition_overlaps(disk, current_ebr, current_ebr + 1))
+            break;
+        bool ebr_overlaps_primary = false;
+        for (u32 i = 0; i < VOLUME_PARTITION_COUNT; ++i) {
+            if (primary_valid[i] &&
+                volume_ranges_overlap(current_ebr, current_ebr + 1,
+                                      primary_starts[i], primary_ends[i])) {
+                ebr_overlaps_primary = true;
+                break;
+            }
+        }
+        if (ebr_overlaps_primary)
             break;
         bool ebr_overlaps_logical = false;
         for (u32 i = 0; i < logical_seen_count; ++i) {
@@ -285,6 +299,12 @@ static void volume_scan_ebr(
             u64 logical_end = logical_start + (u64)logical_sector_count;
             bool overlaps_previous = volume_partition_overlaps(
                 disk, logical_start, logical_end);
+            for (u32 i = 0; i < VOLUME_PARTITION_COUNT; ++i) {
+                if (primary_valid[i] &&
+                    volume_ranges_overlap(logical_start, logical_end,
+                                          primary_starts[i], primary_ends[i]))
+                    overlaps_previous = true;
+            }
             for (u32 i = 0; i < logical_seen_count; ++i) {
                 if (volume_ranges_overlap(logical_start, logical_end,
                                           logical_starts[i], logical_ends[i]))
@@ -479,7 +499,8 @@ void volume_manager_scan(void) {
         }
 
         if (extended_start && extended_end > extended_start)
-            volume_scan_ebr(disk, extended_start, extended_end);
+            volume_scan_ebr(disk, extended_start, extended_end,
+                            starts, ends, candidate);
     }
 }
 
