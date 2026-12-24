@@ -209,7 +209,7 @@ test-block:
 .PHONY: test-volume
 test-volume:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/fs kernel/disk/Volume.c tools/volume-tests/volume_test.c -o $(BUILD)/volume_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -Ikernel/include -Ikernel/fs kernel/disk/Volume.c tools/volume-tests/volume_test.c -o $(BUILD)/volume_test.exe
 	$(BUILD)/volume_test.exe
 
 .PHONY: test-syscall
