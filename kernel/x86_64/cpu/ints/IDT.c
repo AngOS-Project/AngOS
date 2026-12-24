@@ -1,4 +1,5 @@
 #include <types.h>
+#include <task.h>
 #include <syscall.h>
 #include <cpu/IDT.h>
 #include <diagnostics.h>
@@ -23,6 +24,15 @@ typedef struct {
 } __attribute__((packed)) idt_entry;
 idt_entry IDT[INTS];
 
+static void handle_exception(const char *reason, u8 vector, void *frame,
+                             bool has_error, u64 error, bool has_address, u64 address) {
+    if (frame && (((const u64 *)frame)[1] & 3) == 3 && task_current_id() != 0) {
+        diagnostics_log(reason);
+        task_exit();
+    }
+    diagnostics_panic(reason, vector, frame, has_error, error, has_address, address);
+}
+
 /*
  * AngOS Watchtower exception reporting.
  *
@@ -31,12 +41,12 @@ idt_entry IDT[INTS];
  */
 #define WT_NOERR(name, description, vector) \
     __attribute__((interrupt)) void name(void *frame) { \
-        diagnostics_panic(description, vector, frame, false, 0, false, 0); \
+        handle_exception(description, vector, frame, false, 0, false, 0); \
     }
 
 #define WT_ERR(name, description, vector) \
     __attribute__((interrupt)) void name(void *frame, u64 error_code) { \
-        diagnostics_panic(description, vector, frame, true, error_code, false, 0); \
+        handle_exception(description, vector, frame, true, error_code, false, 0); \
     }
 
 WT_NOERR(div_0_fault, "Divide error (#DE)", 0x00)
@@ -61,7 +71,7 @@ void page_fault(void *frame, u64 error_code) {
     u64 fault_address;
     __asm__ volatile("mov %%cr2, %0" : "=r"(fault_address));
 
-    diagnostics_panic(
+    handle_exception(
         "Page fault (#PF)",
         0x0E,
         frame,
