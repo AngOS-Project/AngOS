@@ -6,15 +6,7 @@
 #ifdef ANGOS_ATA_TEST
 #include <ata_test_io.h>
 #else
-#ifdef ANGOS_ATA_TEST
-#include <ata_test_io.h>
-#else
-#ifdef ANGOS_ATA_TEST
-#include <ata_test_io.h>
-#else
 #include <cpu/IO.h>
-#endif
-#endif
 #endif
 #include <syscall.h>
 #include <FS.h>
@@ -359,7 +351,7 @@ static bool ata_read_sectors_raw(u64 LBA, u16 count, void *buffer, unsigned int 
     return true;
 }
 
-static bool ata_write_sectors_raw(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+static bool ata_write_sectors_raw(u64 LBA, u16 count, const void *buffer, unsigned int disk) {
     if (!buffer || !ata_request_valid(LBA, count, disk))
         return false;
 
@@ -462,7 +454,7 @@ static bool ata_block_read(void *context, u64 lba, u32 count, void *buffer) {
 
 static bool ata_block_write(void *context, u64 lba, u32 count, const void *buffer) {
     unsigned int disk = *(unsigned int *)context;
-    return ata_write_sectors_raw(lba, (u16)count, (void *)buffer, disk);
+    return ata_write_sectors_raw(lba, (u16)count, buffer, disk);
 }
 
 static bool ata_block_flush(void *context) {
