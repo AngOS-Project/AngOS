@@ -221,5 +221,11 @@ int main(void) {
         0
     ) == 77);
     assert(syscall_dispatch(ANGOS_SYSCALL_YIELD, 0, 0, 0) == 0);
+    assert(syscall_dispatch(
+        ANGOS_SYSCALL_EXEC,
+        (u64)(user_memory + 1800),
+        0x2000,
+        0
+    ) == (u64)-1);
     return 0;
 }
