@@ -1,5 +1,6 @@
 #include <types.h>
 #include <string.h>
+#include <stdlib.h>
 #include <diagnostics.h>
 #include <disk.h>
 #include <block.h>
@@ -23,6 +24,146 @@ static u32 volume_read_u32(const u8 *data) {
         ((u32)data[1] << 8) |
         ((u32)data[2] << 16) |
         ((u32)data[3] << 24);
+}
+
+static u64 volume_read_u64(const u8 *data) {
+    return (u64)volume_read_u32(data) |
+        ((u64)volume_read_u32(data + 4) << 32);
+}
+
+static u32 volume_crc32(const u8 *data, size_t length) {
+    u32 crc = 0xFFFFFFFFU;
+    for (size_t i = 0; i < length; ++i) {
+        crc ^= data[i];
+        for (u32 bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1) ^ (0xEDB88320U & (u32)-(s32)(crc & 1U));
+    }
+    return ~crc;
+}
+
+static void volume_probe_partition(
+    unsigned int disk,
+    unsigned int partition,
+    u64 start,
+    u64 end
+) {
+    if (partition >= VOLUME_PARTITION_COUNT || start == 0 || end <= start)
+        return;
+
+    partinfo *part = &disktable[disk].parts[partition];
+    part->loc = start;
+    part->size = end - start;
+    part->fs = none;
+    part->fsdata = 0;
+
+    fat_native_volume native;
+    if (!fat_native_mount(&native, disk, partition))
+        return;
+
+    part->fs = volume_fs_from_bits(native.fat_bits);
+    unsigned int assigned_volume = LETTERS;
+    if (part->fs != none)
+        volume_mount_partition(disk, partition, &assigned_volume);
+}
+
+static bool volume_scan_gpt(unsigned int disk, u32 block_id) {
+    u8 header[SECTOR_SIZE];
+    if (!block_read(block_id, 1, 1, header) ||
+        memcmp(header, "EFI PART", 8) != 0)
+        return false;
+
+    u32 revision = volume_read_u32(header + 8);
+    u32 header_size = volume_read_u32(header + 12);
+    u32 stored_header_crc = volume_read_u32(header + 16);
+    u64 current_lba = volume_read_u64(header + 24);
+    u64 backup_lba = volume_read_u64(header + 32);
+    u64 first_usable = volume_read_u64(header + 40);
+    u64 last_usable = volume_read_u64(header + 48);
+    u64 entries_lba = volume_read_u64(header + 72);
+    u32 entry_count = volume_read_u32(header + 80);
+    u32 entry_size = volume_read_u32(header + 84);
+    u32 entries_crc = volume_read_u32(header + 88);
+
+    if (revision < 0x00010000U || header_size < 92 ||
+        header_size > SECTOR_SIZE || current_lba != 1 ||
+        backup_lba >= disktable[disk].blocks || backup_lba == current_lba ||
+        first_usable < 2 || first_usable > last_usable ||
+        last_usable >= disktable[disk].blocks ||
+        entries_lba < 2 || entry_count == 0 || entry_count > 128 ||
+        entry_size < 128 || entry_size > 512 || (entry_size & 7U))
+        return false;
+
+    u8 crc_header[SECTOR_SIZE];
+    memcpy(crc_header, header, header_size);
+    memset(crc_header + 16, 0, sizeof(u32));
+    if (volume_crc32(crc_header, header_size) != stored_header_crc)
+        return false;
+
+    u64 entries_bytes = (u64)entry_count * entry_size;
+    u64 sectors = (entries_bytes + SECTOR_SIZE - 1) / SECTOR_SIZE;
+    if (!sectors || sectors > BLOCK_MAX_TRANSFER ||
+        entries_lba >= disktable[disk].blocks ||
+        sectors > disktable[disk].blocks - entries_lba ||
+        entries_lba + sectors > first_usable ||
+        entries_bytes > 65536U)
+        return false;
+
+    u8 *entries = malloc((size_t)sectors * SECTOR_SIZE);
+    if (!entries)
+        return false;
+    if (!block_read(block_id, entries_lba, (u32)sectors, entries) ||
+        volume_crc32(entries, (size_t)entries_bytes) != entries_crc) {
+        free(entries);
+        return false;
+    }
+
+    u64 starts[128];
+    u64 ends[128];
+    bool valid[128];
+    memset(valid, 0, sizeof(valid));
+
+    for (u32 i = 0; i < entry_count; ++i) {
+        const u8 *entry = entries + (size_t)i * entry_size;
+        bool empty_type = true;
+        for (u32 byte = 0; byte < 16; ++byte) {
+            if (entry[byte]) {
+                empty_type = false;
+                break;
+            }
+        }
+        if (empty_type)
+            continue;
+
+        u64 start = volume_read_u64(entry + 32);
+        u64 last = volume_read_u64(entry + 40);
+        if (start < first_usable || last < start || last > last_usable)
+            continue;
+        starts[i] = start;
+        ends[i] = last + 1;
+        valid[i] = true;
+    }
+
+    for (u32 left = 0; left < entry_count; ++left) {
+        if (!valid[left])
+            continue;
+        for (u32 right = left + 1; right < entry_count; ++right) {
+            if (valid[right] && starts[left] < ends[right] &&
+                starts[right] < ends[left]) {
+                valid[left] = false;
+                valid[right] = false;
+            }
+        }
+    }
+
+    u32 partition = 0;
+    for (u32 i = 0; i < entry_count && partition < VOLUME_PARTITION_COUNT; ++i) {
+        if (!valid[i])
+            continue;
+        volume_probe_partition(disk, partition++, starts[i], ends[i]);
+    }
+
+    free(entries);
+    return true;
 }
 
 static FS volume_fs_from_bits(u8 bits) {
@@ -117,6 +258,20 @@ void volume_manager_scan(void) {
             continue;
         }
 
+        bool protective_gpt = false;
+        for (unsigned int partition = 0; partition < VOLUME_PARTITION_COUNT; ++partition) {
+            const u8 *entry = &mbr[MBR_PARTITION_TABLE_OFFSET + partition * MBR_ENTRY_SIZE];
+            if (entry[4] == MBR_GPT_PROTECTIVE) {
+                protective_gpt = true;
+                break;
+            }
+        }
+        if (protective_gpt) {
+            if (!volume_scan_gpt(disk, block_id))
+                diagnostics_log("Volume: GPT metadata failed validation.");
+            continue;
+        }
+
         bool candidate[VOLUME_PARTITION_COUNT] = {false, false, false, false};
         bool rejected[VOLUME_PARTITION_COUNT] = {false, false, false, false};
         u64 starts[VOLUME_PARTITION_COUNT] = {0, 0, 0, 0};
@@ -159,20 +314,8 @@ void volume_manager_scan(void) {
             if (!candidate[partition] || rejected[partition])
                 continue;
 
-            partinfo *part = &disktable[disk].parts[partition];
-            part->loc = starts[partition];
-            part->size = ends[partition] - starts[partition];
-            part->fs = none;
-            part->fsdata = 0;
-
-            fat_native_volume native;
-            if (!fat_native_mount(&native, disk, partition))
-                continue;
-
-            part->fs = volume_fs_from_bits(native.fat_bits);
-            unsigned int assigned_volume = LETTERS;
-            if (part->fs != none)
-                volume_mount_partition(disk, partition, &assigned_volume);
+            volume_probe_partition(
+                disk, partition, starts[partition], ends[partition]);
         }
     }
 }
