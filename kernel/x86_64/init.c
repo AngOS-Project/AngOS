@@ -228,7 +228,9 @@ static void user_demo_entry(void *argument __attribute__((unused))) {
         task_exit();
 }
 
-static bool run_userspace_demo(void) {
+static bool run_userspace_demo(bool syscall_ready) {
+        if (!syscall_ready)
+                return false;
         static const char message[] = "AngOS userspace is alive.\\n";
         u8 program[64] = {
                 0x48, 0xC7, 0xC0, 0x02, 0x00, 0x00, 0x00,
@@ -368,7 +370,9 @@ void init(tosaithe_loader_data *loader_data) {
                 terminal_write("PAGING FAIL\n");
                 diagnostics_panic("Paging initialization failed (software)", 0, 0, false, 0, false, 0);
         }
-        init_syscall();
+        bool syscall_ready = init_syscall();
+        if (!syscall_ready)
+                diagnostics_log("Userspace disabled: CPU NX or syscall support is unavailable.");
         diagnostics_log("Boot checkpoint: paging and heap initialized.");
         diagnostics_log("Boot: paging initialization returned.");
         terminal_write("PAGING PASS\n");
@@ -424,7 +428,7 @@ void init(tosaithe_loader_data *loader_data) {
         terminal_write("ANGOS IS RUNNING\n");
         diagnostics_log("Boot checkpoint: kernel initialization complete.");
 
-        if (run_userspace_demo()) {
+        if (run_userspace_demo(syscall_ready)) {
                 terminal_write("USER MODE PASS\\n");
                 diagnostics_log("Userspace demo entered ring 3, wrote to the console and exited.");
         } else {
