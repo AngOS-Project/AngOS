@@ -28,6 +28,8 @@ bool paging_enable_nx(void) {
 #define FIRST_4GB 0x100000000ULL
 #define USER_ADDRESS_LIMIT 0x0000800000000000ULL
 
+static bool user_slot(u64 address);
+
 static bool paging_canonical(u64 address) {
         u64 upper = address >> 48;
         return ((address >> 47) & 1U)
@@ -126,7 +128,7 @@ bool map_page_flags(void *phys, void *virt, u64 flags) {
                 return false;
 
         bool user = (flags & FLAG_US) != 0;
-        if (user && (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT))
+        if (user && (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT || !user_slot(v)))
                 return false;
 
         unsigned pml4_idx = (v >> 39) & 0x1FF;
@@ -247,49 +249,47 @@ bool paging_query_user(void *virt, bool writable) {
         return (entry & required) == required;
 }
 
-static void free_cloned_tables(struct table *table, unsigned level) {
-        if (level > 1) {
-                for (unsigned i = 0; i < 512; ++i) {
-                        u64 entry = table->entry[i];
-                        if ((entry & FLAG_PRESENT) && !(entry & FLAG_PS))
-                                free_cloned_tables((struct table *)(entry & ADDR_MASK), level - 1);
+#define USER_FIRST_SLOT 2U
+#define USER_LAST_SLOT 256U
+
+static bool user_slot(u64 address) {
+        u64 slot = (address >> 39) & 511;
+        return slot >= USER_FIRST_SLOT && slot < USER_LAST_SLOT;
+}
+
+static void release_user_tree(struct table *table, unsigned level) {
+        for (unsigned i = 0; i < 512; ++i) {
+                u64 entry = table->entry[i];
+                if (!(entry & FLAG_PRESENT))
+                        continue;
+                if (level == 1 || (entry & FLAG_PS)) {
+                        phys_page_free((void *)(entry & ADDR_MASK));
+                } else {
+                        release_user_tree((struct table *)(entry & ADDR_MASK), level - 1);
                 }
         }
         phys_page_free(table);
 }
 
-static struct table *clone_supervisor_tree(struct table *source, unsigned level) {
-        struct table *copy = new_table();
-        if (!copy)
-                return 0;
-        for (unsigned i = 0; i < 512; ++i) {
-                u64 entry = source->entry[i];
-                if (!(entry & FLAG_PRESENT))
-                        continue;
-                if (level == 1 || (entry & FLAG_PS)) {
-                        if (!(entry & FLAG_US))
-                                copy->entry[i] = entry;
-                        continue;
-                }
-                struct table *child = clone_supervisor_tree(
-                        (struct table *)(entry & ADDR_MASK), level - 1);
-                if (!child) {
-                        free_cloned_tables(copy, level);
-                        return 0;
-                }
-                copy->entry[i] = (entry & ~ADDR_MASK) | (u64)child;
-        }
-        return copy;
-}
-
 struct table *paging_create_address_space(void) {
-        return clone_supervisor_tree(&pml4, 4);
+        struct table *root = new_table();
+        if (!root)
+                return 0;
+        for (unsigned i = 0; i < 512; ++i)
+                if (i < USER_FIRST_SLOT || i >= USER_LAST_SLOT)
+                        root->entry[i] = pml4.entry[i];
+        return root;
 }
 
 bool paging_destroy_address_space(struct table *root) {
         if (!root || root == &pml4 || root == active_root)
                 return false;
-        free_cloned_tables(root, 4);
+        for (unsigned i = USER_FIRST_SLOT; i < USER_LAST_SLOT; ++i) {
+                u64 entry = root->entry[i];
+                if (entry & FLAG_PRESENT)
+                        release_user_tree((struct table *)(entry & ADDR_MASK), 3);
+        }
+        phys_page_free(root);
         return true;
 }
 
