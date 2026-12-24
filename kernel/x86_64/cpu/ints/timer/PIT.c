@@ -33,6 +33,6 @@ void sleep(unsigned long ticks)
 {
     u64 end = timerticks + ticks;
 
-    while (timerticks < end)
+    while ((long long)(timerticks - end) < 0)
         __asm__ volatile("hlt");
 }
