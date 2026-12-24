@@ -85,7 +85,7 @@ void init_gdt() {
 	GDT[0] = (gdt_entry){0};					// Null			0x00
 	gdtadd(0, 0xFFFFFFFF, 0x9A, true);		// Code			0x08
 	gdtadd(0, 0xFFFFFFFF, 0x92, false);		// Data			0x10
-	gdtadd(0, 0, 0, false);					// User Base	0x18
+	GDT[GDT_entry++] = (gdt_entry){0};					// User Base	0x18
 	gdtadd(0, 0xFFFFFFFF, 0xF2, false);		// User Data	0x20
 	gdtadd(0, 0xFFFFFFFF, 0xFA, true);		// User Code	0x28
 
