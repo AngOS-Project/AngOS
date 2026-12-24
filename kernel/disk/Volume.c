@@ -498,9 +498,15 @@ void volume_manager_scan(void) {
             volume_probe_partition(disk, partition, starts[partition], ends[partition]);
         }
 
-        if (extended_start && extended_end > extended_start)
+        if (extended_start && extended_end > extended_start) {
+            bool primary_valid[VOLUME_PARTITION_COUNT];
+            for (unsigned int partition = 0;
+                 partition < VOLUME_PARTITION_COUNT; ++partition)
+                primary_valid[partition] =
+                    candidate[partition] && !rejected[partition];
             volume_scan_ebr(disk, extended_start, extended_end,
-                            starts, ends, candidate);
+                            starts, ends, primary_valid);
+        }
     }
 }
 
