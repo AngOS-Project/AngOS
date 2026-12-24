@@ -79,17 +79,15 @@ void process_task_finished(u64 id, int exit_code) {
 }
 
 bool process_terminate(u64 id) {
-    if (!id)
+    process_info info;
+    if (!process_get_info(id, &info) || info.state != PROCESS_RUNNING)
         return false;
     if (id == task_current_id()) {
         process_task_finished(id, -1);
         task_exit();
         return true;
     }
-    if (!task_cancel(id))
-        return false;
-    process_task_finished(id, -1);
-    return true;
+    return task_cancel(id);
 }
 
 static process_context *process_context_acquire(void) {
