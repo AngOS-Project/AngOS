@@ -1,58 +1,89 @@
 #include <types.h>
 #include <cpu/IO.h>
 
-#define EFER	0xC0000080
-#define STAR	0xC0000081
-#define LSTAR	0xC0000082
-#define SFMASK	0xC0000084
+#define EFER 0xC0000080
+#define STAR 0xC0000081
+#define LSTAR 0xC0000082
+#define SFMASK 0xC0000084
 
-void sys_handler() {
-	u64 code;
+static u8 syscall_stack[16384] __attribute__((aligned(16), used));
+u64 syscall_user_rsp;
 
-	u64 arg1;
-	u64 arg2;
-	u64 arg3;
-	u64 arg4;
-	u64 arg5;
-	u64 arg6;
-
-	void *return_addr;
-
-	asm (
-	"cli\n"
-	"mov %%rax, %0\n"
-	"mov %%rcx, %1\n"
-	"mov %%rdi, %2\n"
-	"mov %%rsi, %3\n"
-	"mov %%rdx, %4\n"
-	"mov %%r8,  %5\n"
-	"mov %%r9,  %6\n"
-	"mov %%r10, %7\n"
-	: "=m"(code), "=m"(return_addr), "=m"(arg1), "=m"(arg2), "=m"(arg3), "=m"(arg4), "=m"(arg5), "=m"(arg6));
-
-	switch (code) {
-	}
-
-	asm(
-	"mov %0,   %%rcx\n"
-	"mov $0x2, %%r11\n"
-	"sysretq\n"
-	:: "r"(return_addr));
+static bool user_address(u64 address) {
+	return address && address < 0x0000800000000000ULL;
 }
 
-void init_syscall() {
+u64 syscall_dispatch(u64 number) {
+	(void)number;
+	return (u64)-1;
+}
+
+__asm__(
+	".global sys_handler\n"
+	"sys_handler:\n"
+	"mov %rsp, syscall_user_rsp(%rip)\n"
+	"lea syscall_stack+16384(%rip), %rsp\n"
+	"pushq $0x23\n"
+	"push syscall_user_rsp(%rip)\n"
+	"and $0xCD5, %r11\n"
+	"or $0x202, %r11\n"
+	"push %r11\n"
+	"pushq $0x2B\n"
+	"push %rcx\n"
+	"push %rbx\n"
+	"push %rbp\n"
+	"push %r12\n"
+	"push %r13\n"
+	"push %r14\n"
+	"push %r15\n"
+	"push %rdi\n"
+	"push %rsi\n"
+	"push %rdx\n"
+	"push %r8\n"
+	"push %r9\n"
+	"push %r10\n"
+	"mov %rax, %rdi\n"
+	"cld\n"
+	"call syscall_dispatch\n"
+	"pop %r10\n"
+	"pop %r9\n"
+	"pop %r8\n"
+	"pop %rdx\n"
+	"pop %rsi\n"
+	"pop %rdi\n"
+	"pop %r15\n"
+	"pop %r14\n"
+	"pop %r13\n"
+	"pop %r12\n"
+	"pop %rbp\n"
+	"pop %rbx\n"
+	"iretq\n"
+);
+
+void init_syscall(void) {
+	wrmsr(SFMASK, (1ULL << 9) | (1ULL << 10));
+	wrmsr(STAR, 0x0018000800000000ULL);
+	wrmsr(LSTAR, (u64)sys_handler);
 	wrmsr(EFER, rdmsr(EFER) | 1);
-	wrmsr(SFMASK, 0);
-	wrmsr(STAR, 0x0018000800000000);
-	wrmsr(LSTAR, (u64) sys_handler);
 }
 
-void enter_userspace(void *RIP, void *RSP) {
-	asm (
-	"mov %0, %%rcx\n"
-	"mov %1, %%rax\n"
-	"mov %%rax, %%rsp\n"
-	"mov $0x202, %%r11\n"
-	"sysretq\n"
-	:: "a"(RSP), "c"(RIP));
+__attribute__((naked, noreturn))
+static void userspace_return(u64 rip __attribute__((unused)), u64 rsp __attribute__((unused))) {
+	__asm__ volatile(
+		"mov $0x23, %ax\n"
+		"mov %ax, %ds\n"
+		"mov %ax, %es\n"
+		"pushq $0x23\n"
+		"push %rsi\n"
+		"pushq $0x202\n"
+		"pushq $0x2B\n"
+		"push %rdi\n"
+		"iretq\n"
+	);
+}
+
+void enter_userspace(void *rip, void *rsp) {
+	if (!user_address((u64)rip) || !user_address((u64)rsp))
+		return;
+	userspace_return((u64)rip, (u64)rsp);
 }
