@@ -18,6 +18,7 @@
 typedef struct {
     bool used;
     bool waited;
+    bool orphaned;
     process_info info;
 } process_record;
 
@@ -80,13 +81,14 @@ static void process_record_finish(
             continue;
         record->info.state = state;
         record->info.exit_code = exit_code;
-        if (!record->info.parent_id)
+        if (record->orphaned)
             record->waited = true;
         task_unblock(record->info.parent_id);
         for (u32 child = 0; child < PROCESS_RECORD_COUNT; ++child) {
             process_record *child_record = &process_records[child];
             if (child_record->used && child_record->info.parent_id == id) {
                 child_record->info.parent_id = 0;
+                child_record->orphaned = true;
                 if (child_record->info.state != PROCESS_RUNNING)
                     child_record->waited = true;
             }
