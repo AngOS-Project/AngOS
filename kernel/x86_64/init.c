@@ -294,7 +294,7 @@ static bool run_userspace_demo(bool syscall_ready) {
         if (!task_set_address_space(id, root))
                 return false;
 
-        return task_yield();
+        return task_yield() && syscall_console_write_seen();
 }
 
 void init(tosaithe_loader_data *loader_data) {
