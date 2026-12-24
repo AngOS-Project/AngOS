@@ -100,6 +100,8 @@ bool map_2mb_page(void *phys, void *virt) {
         if (!paging_canonical(v) || (p & ~ADDR_MASK))
                 return false;
 
+        if (active_root != &pml4)
+                return false;
         struct table *pdpt = get_pdpt(pml4_idx, false);
         if (!pdpt)
                 return false;
@@ -128,6 +130,8 @@ bool map_page_flags(void *phys, void *virt, u64 flags) {
                 return false;
 
         bool user = (flags & FLAG_US) != 0;
+        if (!user && active_root != &pml4)
+                return false;
         if (user && (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT || !user_slot(v)))
                 return false;
 
@@ -227,7 +231,7 @@ void *find_physaddr(void *virt) {
 
 bool paging_query_user(void *virt, bool writable) {
         u64 v = (u64)virt;
-        if (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT)
+        if (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT || !user_slot(v))
                 return false;
 
         u64 required = FLAG_PRESENT | FLAG_US | (writable ? FLAG_RW : 0);
@@ -352,6 +356,11 @@ bool paging_activate_address_space(struct table *root) {
         void *physical = find_physaddr(root);
         if (!physical)
                 return false;
+        if (root != &pml4) {
+                for (unsigned i = 0; i < 512; ++i)
+                        if (i < USER_FIRST_SLOT || i >= USER_LAST_SLOT)
+                                root->entry[i] = pml4.entry[i];
+        }
         active_root = root;
         load_pml4((struct table *)physical);
         return true;
