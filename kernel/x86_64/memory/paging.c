@@ -362,10 +362,11 @@ bool unmap_page(void *virt) {
 
 bool paging_activate_address_space(struct table *root) {
         u64 address = (u64)root;
-        if (!address || (address & (PAGE_SIZE - 1)) || address >= FIRST_4GB)
+        if (!address || (address & (PAGE_SIZE - 1)))
                 return false;
         void *physical = find_physaddr(root);
-        if (!physical)
+        if (!physical || ((u64)physical & (PAGE_SIZE - 1)) ||
+            (u64)physical >= FIRST_4GB)
                 return false;
         if (root != &pml4) {
                 for (unsigned i = 0; i < 512; ++i)
