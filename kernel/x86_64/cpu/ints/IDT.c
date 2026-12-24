@@ -94,6 +94,11 @@ WT_NOERR(reserved_31_fault, "Reserved exception vector 31", 0x1F)
 #undef WT_ERR
 
 __attribute__((interrupt))
+static void unexpected_interrupt(void *frame) {
+    diagnostics_panic("Unexpected interrupt vector", 0xFF, frame, false, 0, false, 0);
+}
+
+__attribute__((interrupt))
 void nop_master(void *frame __attribute__((unused))) {
     piceoi(false);
 }
@@ -116,6 +121,9 @@ void addirq(u8 entry, void *offset, u8 type) {
 }
 
 void init_idt(void) {
+    for (u32 i = 0; i < INTS; ++i)
+        addirq((u8)i, unexpected_interrupt, 0x8E);
+
     /* CPU exceptions: 0x00 through 0x1F. */
     addirq(0x00, div_0_fault, 0x8E);
     addirq(0x01, debug_fault, 0x8E);
@@ -160,6 +168,8 @@ void init_idt(void) {
     addirq(0x21, irq1_stub, 0x8E);
 
     remappic(0x20, 0x28);
+    for (u8 i = 0; i < 16; ++i)
+        maskirq(i);
 
     IDTP.offset = IDT;
     IDTP.size = sizeof(IDT) - 1;
