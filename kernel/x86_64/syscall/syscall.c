@@ -54,7 +54,7 @@ __asm__(
 	"lea syscall_stack+16384(%rip), %rsp\n"
 	"pushq $0x23\n"
 	"push syscall_user_rsp(%rip)\n"
-	"and $0xCD5, %r11\n"
+	"and $0x8D5, %r11\n"
 	"or $0x202, %r11\n"
 	"push %r11\n"
 	"pushq $0x2B\n"
