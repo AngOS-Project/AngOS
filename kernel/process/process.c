@@ -177,8 +177,7 @@ u64 process_create_vfs(const char *path) {
     vfs_node_info info;
     if (!path || !vfs_stat(path, &info) ||
         info.type != VFS_NODE_FILE || !info.size ||
-        info.size > 32U * 1024U * 1024U ||
-        info.size > (u64)(size_t)-1)
+        info.size > 32U * 1024U * 1024U)
         return 0;
 
     vfs_file *file = vfs_open(path, VFS_OPEN_READ);
