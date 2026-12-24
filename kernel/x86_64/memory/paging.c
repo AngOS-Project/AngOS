@@ -348,12 +348,10 @@ bool paging_activate_address_space(struct table *root) {
         u64 address = (u64)root;
         if (!address || (address & (PAGE_SIZE - 1)) || address >= FIRST_4GB)
                 return false;
-        active_root = root;
         void *physical = find_physaddr(root);
-        if (!physical) {
-                active_root = &pml4;
+        if (!physical)
                 return false;
-        }
+        active_root = root;
         load_pml4((struct table *)physical);
         return true;
 }
