@@ -2,6 +2,7 @@
 #include <string.h>
 #include <diagnostics.h>
 #include <disk.h>
+#include <block.h>
 #include <FS.h>
 #include <vfs.h>
 #include <Volume.h>
@@ -104,7 +105,12 @@ void volume_manager_scan(void) {
             continue;
 
         u8 mbr[SECTOR_SIZE];
-        if (!disk_read_sector(0, mbr, disk) ||
+        u32 block_id = 0;
+        block_device_info device_info;
+        if (!disk_block_device_id(disk, &block_id) ||
+            !block_get_info(block_id, &device_info) ||
+            device_info.sector_size != SECTOR_SIZE ||
+            !block_read(block_id, 0, 1, mbr) ||
             mbr[MBR_SIGNATURE_OFFSET] != 0x55 ||
             mbr[MBR_SIGNATURE_OFFSET + 1] != 0xAA) {
             diagnostics_log("Volume: disk has no readable MBR partition table.");
