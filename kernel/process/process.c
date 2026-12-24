@@ -156,7 +156,7 @@ static void process_enter(void *argument) {
     u64 stack = context->stack;
     context->used = false;
     enter_userspace((void *)entry, (void *)stack);
-    task_exit();
+    task_exit_with_code(-1);
 }
 
 static bool process_load_segment(
