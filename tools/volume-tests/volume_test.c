@@ -156,6 +156,10 @@ static void test_extended_mbr(void) {
     assert(volume_get_info(0, &info) && info.start_lba == 10);
     assert(volume_get_info(1, &info) && info.start_lba == 201);
     assert(volume_get_info(2, &info) && info.start_lba == 401);
+
+    set_partition(second_ebr, 1, 0x0F, 200, 300);
+    volume_manager_scan();
+    assert(volume_count() == 3);
 }
 
 static void set_gpt_entry(u8 *entry, u64 first, u64 last, u8 type) {
@@ -197,6 +201,10 @@ static void test_gpt(void) {
     volume_info info;
     assert(volume_get_info(0, &info) && info.start_lba == 34);
     assert(volume_get_info(1, &info) && info.start_lba == 200);
+
+    header[16] ^= 1;
+    volume_manager_scan();
+    assert(volume_count() == 0);
 }
 
 int main(void) {
