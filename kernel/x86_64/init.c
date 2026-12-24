@@ -117,7 +117,7 @@ static void fat_runtime_smoke_test(void) {
                 bool boundary_ok = full_read;
                 bool last_ok = false;
 
-                if (full_read && file_size > 512) {
+                if (full_read && file_size >= 514) {
                     u8 actual[4];
                     u32 offset = 510;
                     boundary_ok = fseek(fp, offset, SEEK_SET) == 0 &&
