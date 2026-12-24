@@ -37,15 +37,6 @@ bool block_register(const block_device_operations *operations, void *context, u3
     return false;
 }
 
-bool block_unregister(u32 id) {
-    if (!block_ready || id >= BLOCK_DEVICE_MAX || !devices[id].used)
-        return false;
-    if (!devices[id].operations.flush(devices[id].context))
-        return false;
-    memset(&devices[id], 0, sizeof(devices[id]));
-    return true;
-}
-
 bool block_get_info(u32 id, block_device_info *info) {
     if (!block_ready || id >= BLOCK_DEVICE_MAX || !info || !devices[id].used)
         return false;
