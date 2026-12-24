@@ -14,12 +14,13 @@ static int name_valid(const char *s) {
     return 1;
 }
 static int file_valid(const char *s) {
+    const char *name=s;
     if(!valid(s,12)) return 0;
     size_t base=0,ext=0; int dot=0;
     while(*s) { if(*s=='.') { if(dot||!base) return 0; dot=1; } else if(dot) ++ext; else ++base; ++s; }
     if(base>8||ext!=3) return 0;
-    size_t n=ang_strlen(s);
-    return same(s+n-3,"ELF");
+    size_t n=ang_strlen(name);
+    return same(name+n-3,"ELF");
 }
 static int path(char *out,const char *prefix,const char *name,const char *suffix) {
     size_t n=0;
