@@ -5,5 +5,10 @@
 
 u64 process_create_elf(const void *data, size_t length);
 u64 process_create_vfs(const char *path);
+u64 process_create_vfs_args(
+    const char *path,
+    u32 argument_count,
+    const char *const *arguments
+);
 
 #endif
