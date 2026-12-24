@@ -328,7 +328,6 @@ static bool run_userspace_demo(bool syscall_ready) {
             !syscall_console_write_seen())
                 return false;
 
-        code[0] = isolation_program[0];
         memcpy(code, isolation_program, sizeof(isolation_program));
         u64 sentinel_address = (u64)&userspace_isolation_sentinel;
         memcpy(code + 2, &sentinel_address, sizeof(sentinel_address));
@@ -501,7 +500,7 @@ void init(tosaithe_loader_data *loader_data) {
 
         if (run_userspace_demo(syscall_ready)) {
                 terminal_write("USER MODE PASS\n");
-                diagnostics_log("Userspace demo entered ring 3, wrote to the console and exited.");
+                diagnostics_log("Userspace tests passed: syscall exit, process wait, kernel-memory isolation and W^X checks.");
         } else {
                 terminal_write("USER MODE FAIL\n");
                 diagnostics_log("Userspace demo could not complete.");
