@@ -4,6 +4,23 @@
 #include "paging.h"
 
 struct table pml4;
+static bool nx_enabled;
+
+bool paging_enable_nx(void) {
+        u32 a, b, c, d;
+        __asm__ volatile("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(0x80000000U), "c"(0));
+        if (a < 0x80000001U)
+                return false;
+        __asm__ volatile("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(0x80000001U), "c"(0));
+        if (!(d & (1U << 20)))
+                return false;
+        u32 lo, hi;
+        __asm__ volatile("rdmsr" : "=a"(lo), "=d"(hi) : "c"(0xC0000080U));
+        lo |= 1U << 11;
+        __asm__ volatile("wrmsr" :: "a"(lo), "d"(hi), "c"(0xC0000080U) : "memory");
+        nx_enabled = true;
+        return true;
+}
 
 #define PAGE_2M   0x200000ULL
 #define FIRST_4GB 0x100000000ULL
@@ -95,14 +112,15 @@ bool map_2mb_page(void *phys, void *virt) {
 bool map_page_flags(void *phys, void *virt, u64 flags) {
         u64 p = (u64)phys;
         u64 v = (u64)virt;
-        u64 allowed = FLAG_PRESENT | FLAG_RW | FLAG_US;
+        u64 allowed = FLAG_PRESENT | FLAG_RW | FLAG_US | FLAG_NX;
 
         if ((p & (PAGE_SIZE - 1)) ||
             (v & (PAGE_SIZE - 1)) ||
             (p & ~ADDR_MASK) ||
             !paging_canonical(v) ||
             !(flags & FLAG_PRESENT) ||
-            (flags & ~allowed))
+            (flags & ~allowed) ||
+            ((flags & FLAG_NX) && !nx_enabled))
                 return false;
 
         bool user = (flags & FLAG_US) != 0;
@@ -150,7 +168,13 @@ bool map_page(void *phys, void *virt) {
 }
 
 bool map_user_page(void *phys, void *virt) {
-        return map_page_flags(phys, virt, USER_PAGE_FLAGS);
+        if (!nx_enabled)
+                return false;
+        return map_page_flags(phys, virt, USER_PAGE_FLAGS | FLAG_NX);
+}
+
+bool map_user_code_page(void *phys, void *virt) {
+        return nx_enabled && map_page_flags(phys, virt, FLAG_PRESENT | FLAG_US);
 }
 
 void *find_physaddr(void *virt) {
