@@ -1,5 +1,6 @@
 #include <types.h>
 #include <cpu/IO.h>
+#include <memory/paging.h>
 
 #define EFER 0xC0000080
 #define STAR 0xC0000081
@@ -85,7 +86,9 @@ static void userspace_return(u64 rip __attribute__((unused)), u64 rsp __attribut
 }
 
 void enter_userspace(void *rip, void *rsp) {
-	if (!user_address((u64)rip) || !user_address((u64)rsp))
+	if (!user_address((u64)rip) || !user_address((u64)rsp) ||
+	    !paging_query_user(rip, false) ||
+	    !paging_query_user((void *)((u64)rsp - 1), true))
 		return;
 	userspace_return((u64)rip, (u64)rsp);
 }
