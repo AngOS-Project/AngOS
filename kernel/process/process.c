@@ -6,6 +6,7 @@
 #include <task.h>
 #include <elf64.h>
 #include <process.h>
+#include <syscall.h>
 
 #define PROCESS_MAX_COUNT 32U
 #define PROCESS_STACK_PAGES 8U
