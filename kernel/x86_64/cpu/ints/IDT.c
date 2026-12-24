@@ -22,6 +22,7 @@ typedef struct {
 	u32 offset3;
 	u32 resv;
 } __attribute__((packed)) idt_entry;
+_Static_assert(sizeof(idt_entry) == 16, "Invalid IDT descriptor layout");
 idt_entry IDT[INTS];
 
 static void handle_exception(const char *reason, u8 vector, void *frame,
