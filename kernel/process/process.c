@@ -26,6 +26,7 @@ static process_record process_records[PROCESS_RECORD_COUNT];
 
 typedef struct {
     bool used;
+    u64 task_id;
     u64 entry;
     u64 stack;
 } process_context;
@@ -102,6 +103,12 @@ void process_task_finished(u64 id, int exit_code) {
 }
 
 void process_task_terminated(u64 id) {
+    for (u32 i = 0; i < PROCESS_MAX_COUNT; ++i) {
+        if (process_contexts[i].used && process_contexts[i].task_id == id) {
+            process_contexts[i].used = false;
+            break;
+        }
+    }
     process_record_finish(id, PROCESS_TERMINATED, -1);
 }
 
@@ -352,6 +359,7 @@ static u64 process_create_elf_internal(
         return 0;
     }
 
+    context->task_id = id;
     if (!task_set_address_space(id, root)) {
         task_cancel(id);
         paging_destroy_address_space(root);
