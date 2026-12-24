@@ -21,6 +21,7 @@ bool paging_query_user_code(void *virt);
 bool paging_query_user(void *virt, bool writable);
 bool paging_enable_nx(void);
 struct table *paging_kernel_address_space(void);
+struct table *paging_active_address_space(void);
 struct table *paging_create_address_space(void);
 bool paging_activate_address_space(struct table *root);
 bool paging_destroy_address_space(struct table *root);
