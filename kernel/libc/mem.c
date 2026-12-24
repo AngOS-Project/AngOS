@@ -42,3 +42,29 @@ int strcmp(const char *a, const char *b) {
 
     return (unsigned char)*a - (unsigned char)*b;
 }
+
+size_t strlen(const char *string) {
+    size_t length = 0;
+    while (string[length])
+        ++length;
+    return length;
+}
+
+char *strcpy(char *destination, const char *source) {
+    char *result = destination;
+    while ((*destination++ = *source++) != '\0')
+        ;
+    return result;
+}
+
+char *strncpy(char *destination, const char *source, size_t count) {
+    char *result = destination;
+    size_t i = 0;
+    while (i < count && source[i]) {
+        destination[i] = source[i];
+        ++i;
+    }
+    while (i < count)
+        destination[i++] = '\0';
+    return result;
+}
