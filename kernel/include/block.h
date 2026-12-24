@@ -24,7 +24,6 @@ typedef struct {
 
 bool block_init(void);
 bool block_register(const block_device_operations *operations, void *context, u32 *id);
-bool block_unregister(u32 id);
 bool block_get_info(u32 id, block_device_info *info);
 bool block_read(u32 id, u64 lba, u32 count, void *buffer);
 bool block_write(u32 id, u64 lba, u32 count, const void *buffer);
