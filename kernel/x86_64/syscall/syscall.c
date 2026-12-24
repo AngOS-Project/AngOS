@@ -7,6 +7,7 @@
 #include <memory/paging.h>
 #include <terminal.h>
 #include <vfs.h>
+#include <process.h>
 
 #define EFER 0xC0000080
 #define STAR 0xC0000081
@@ -64,6 +65,23 @@ static bool syscall_copy_to_user(u64 destination, const void *source, size_t len
         return false;
     memcpy((void *)destination, source, length);
     return true;
+}
+
+static bool syscall_copy_user_argument(char output[128], u64 address) {
+    if (!output || address < 0x10000ULL ||
+        address >= SYSCALL_USER_LIMIT)
+        return false;
+
+    for (u32 i = 0; i < 128; ++i) {
+        u64 current = address + i;
+        if (current >= SYSCALL_USER_LIMIT ||
+            !paging_query_user((void *)current, false))
+            return false;
+        output[i] = *(const char *)current;
+        if (!output[i])
+            return true;
+    }
+    return false;
 }
 
 static bool syscall_copy_user_string(char output[VFS_PATH_MAX], u64 address) {
@@ -275,6 +293,47 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
             return (u64)-1;
         return 0;
     }
+    case ANGOS_SYSCALL_EXEC: {
+        char path[VFS_PATH_MAX];
+        char argument_storage[16][128];
+        const char *arguments[16];
+        if (!syscall_copy_user_string(path, arg1))
+            return (u64)-1;
+
+        u32 count = 0;
+        if (arg2) {
+            for (u32 i = 0; i <= 16; ++i) {
+                u64 pointer_address = arg2 + (u64)i * sizeof(u64);
+                u64 argument_address = 0;
+                if (pointer_address < arg2 ||
+                    !syscall_copy_from_user(
+                        &argument_address, pointer_address, sizeof(argument_address)))
+                    return (u64)-1;
+                if (!argument_address)
+                    break;
+                if (i == 16 ||
+                    !syscall_copy_user_argument(
+                        argument_storage[i], argument_address))
+                    return (u64)-1;
+                arguments[i] = argument_storage[i];
+                ++count;
+            }
+            if (count == 16) {
+                u64 terminator = 1;
+                u64 pointer_address = arg2 + 16U * sizeof(u64);
+                if (!syscall_copy_from_user(
+                    &terminator, pointer_address, sizeof(terminator)) || terminator)
+                    return (u64)-1;
+            }
+        }
+
+        u64 process_id = process_create_vfs_args(
+            path, count, count ? arguments : 0);
+        return process_id ? process_id : (u64)-1;
+    }
+    case ANGOS_SYSCALL_YIELD:
+        task_yield();
+        return 0;
     default:
         return (u64)-1;
     }
