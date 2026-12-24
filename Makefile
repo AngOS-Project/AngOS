@@ -171,7 +171,7 @@ test-fat-write:
 .PHONY: test-ata-flush
 test-ata-flush:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -DANGOS_ATA_TEST -Itools/ata-tests/include -Ikernel/include -Ikernel/fs kernel/disk/PIO.c tools/ata-tests/ata_flush_test.c -o $(BUILD)/ata_flush_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -DANGOS_ATA_TEST -Itools/ata-tests/include -Ikernel/include -Ikernel/fs kernel/disk/PIO.c kernel/disk/block.c tools/ata-tests/ata_flush_test.c -o $(BUILD)/ata_flush_test.exe
 	$(BUILD)/ata_flush_test.exe
 
 test-fat-phase2:
