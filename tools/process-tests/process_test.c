@@ -196,13 +196,13 @@ static void test_unstarted_context_reclamation(void) {
         process_task_terminated(id);
     }
 
-    for (u64 id = 2000; id < 2016; ++id)
+    for (u64 id = 2000; id < 2032; ++id)
         assert(process_test_reserve_context(id));
     assert(!process_test_reserve_context(3000));
 
     process_task_terminated(2007);
     assert(process_test_reserve_context(3000));
-    for (u64 id = 2000; id < 2016; ++id)
+    for (u64 id = 2000; id < 2032; ++id)
         process_task_terminated(id);
     process_task_terminated(3000);
 }
