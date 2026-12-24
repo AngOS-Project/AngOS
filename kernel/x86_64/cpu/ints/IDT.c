@@ -29,7 +29,7 @@ static void handle_exception(const char *reason, u8 vector, void *frame,
                              bool has_error, u64 error, bool has_address, u64 address) {
     if (frame && (((const u64 *)frame)[1] & 3) == 3 && task_current_id() != 0) {
         diagnostics_log(reason);
-        task_exit();
+        task_exit_with_code(-1);
     }
     diagnostics_panic(reason, vector, frame, has_error, error, has_address, address);
 }
