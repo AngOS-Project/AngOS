@@ -35,6 +35,7 @@ bool task_cancel(u64 id);
 bool task_block(u64 id);
 bool task_unblock(u64 id);
 void task_exit(void);
+void task_exit_with_code(int exit_code);
 u32 task_count(void);
 u64 task_current_id(void);
 bool task_get_info(u64 id, task_info *info);
