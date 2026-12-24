@@ -245,24 +245,43 @@ bool paging_query_user(void *virt, bool writable) {
         return (entry & required) == required;
 }
 
-struct table *paging_create_address_space(void) {
-        struct table *root = new_table();
-        if (!root)
-                return 0;
-        for (unsigned i = 0; i < 512; ++i) {
-                u64 entry = pml4.entry[i];
-                if (!(entry & FLAG_US))
-                        root->entry[i] = entry;
+static void free_cloned_tables(struct table *table, unsigned level) {
+        if (level > 1) {
+                for (unsigned i = 0; i < 512; ++i) {
+                        u64 entry = table->entry[i];
+                        if ((entry & FLAG_PRESENT) && !(entry & FLAG_PS))
+                                free_cloned_tables((struct table *)(entry & ADDR_MASK), level - 1);
+                }
         }
-        return root;
+        phys_page_free(table);
 }
 
-bool paging_activate_address_space(struct table *root) {
-        u64 address = (u64)root;
-        if (!address || (address & (PAGE_SIZE - 1)) || address >= FIRST_4GB)
-                return false;
-        load_pml4(root);
-        return true;
+static struct table *clone_supervisor_tree(struct table *source, unsigned level) {
+        struct table *copy = new_table();
+        if (!copy)
+                return 0;
+        for (unsigned i = 0; i < 512; ++i) {
+                u64 entry = source->entry[i];
+                if (!(entry & FLAG_PRESENT))
+                        continue;
+                if (level == 1 || (entry & FLAG_PS)) {
+                        if (!(entry & FLAG_US))
+                                copy->entry[i] = entry;
+                        continue;
+                }
+                struct table *child = clone_supervisor_tree(
+                        (struct table *)(entry & ADDR_MASK), level - 1);
+                if (!child) {
+                        free_cloned_tables(copy, level);
+                        return 0;
+                }
+                copy->entry[i] = (entry & ~ADDR_MASK) | (u64)child;
+        }
+        return copy;
+}
+
+struct table *paging_create_address_space(void) {
+        return clone_supervisor_tree(&pml4, 4);
 }
 
 bool paging_query_user_code(void *virt) {
