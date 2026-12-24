@@ -347,6 +347,10 @@ bool syscall_console_write_seen(void) {
     return console_write_seen;
 }
 
+static bool user_address(u64 address) {
+    return address && address < SYSCALL_USER_LIMIT;
+}
+
 __attribute__((naked, noreturn))
 static void userspace_return(u64 rip __attribute__((unused)), u64 rsp __attribute__((unused))) {
     __asm__ volatile(
