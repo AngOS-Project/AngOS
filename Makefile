@@ -46,7 +46,8 @@ KERNEL_C := \
     kernel/fs/FS.c \
     kernel/process/scheduler_core.c \
     kernel/process/task.c \
-    kernel/process/elf64.c
+    kernel/process/elf64.c \
+    kernel/process/process.c
 
 KERNEL_ASM := \
     kernel/x86_64/entry.s \
