@@ -11,6 +11,9 @@ static const char *shell_normalize_command(const char *command);
 #include <memory.h>
 #include <diagnostics.h>
 #include <power.h>
+#include <process.h>
+#include <vfs.h>
+#include <elf64.h>
 #include "../fs/FAT.h"
 
 static int strcmp_local(
@@ -1928,6 +1931,8 @@ static void shell_help(const char *topic) {
         terminal_write("Use: help [command] | h [command] for detailed help.\n");
         terminal_write("Notation: <required> must be supplied; [optional] may be omitted.\n");
         terminal_write("          Do not type the angle brackets or square brackets.\n\n");
+        terminal_write("run                             run <executable> [arguments]\n");
+        terminal_write("install                         install <staged-file> [name]\n");
         terminal_write("COMMAND / ALIAS                 USAGE\n");
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
@@ -2177,12 +2182,125 @@ static void shell_help(const char *topic) {
         terminal_write("Usage: help [command] or h [command]\n");
     }
 }
+
+static bool shell_app_path(const char *name, char path[VFS_PATH_MAX], bool staged) {
+    const char *prefix = staged ? "/vol/A/APPS/" : "/vol/A/";
+    u32 n = 0;
+    while (prefix[n]) { path[n] = prefix[n]; ++n; }
+    if (!name || !*name) return false;
+    if (*name == '/' && !staged) {
+        n = 0;
+        while (name[n] && n < VFS_PATH_MAX - 1) { path[n] = name[n]; ++n; }
+        path[n] = 0;
+        return !name[n];
+    }
+    u32 i = 0;
+    while (name[i] && n < VFS_PATH_MAX - 1) {
+        if (name[i] == '/' || name[i] == '\\' || name[i] == '|' || name[i] == ':')
+            return false;
+        path[n++] = name[i++];
+    }
+    path[n] = 0;
+    return i && !name[i];
+}
+
+static void shell_run_app(const char *argument) {
+    char input[128], path[VFS_PATH_MAX];
+    const char *argv[16];
+    u32 length = 0, argc = 0;
+    while (argument[length] && length < sizeof(input) - 1) {
+        input[length] = argument[length]; ++length;
+    }
+    if (argument[length]) { terminal_write("run: command too long\n"); return; }
+    input[length] = 0;
+    char *p = input;
+    while (*p) {
+        while (*p == ' ' || *p == '\t') ++p;
+        if (!*p) break;
+        if (argc == 16) { terminal_write("run: too many arguments\n"); return; }
+        argv[argc++] = p;
+        while (*p && *p != ' ' && *p != '\t') ++p;
+        if (*p) *p++ = 0;
+    }
+    if (!argc || !shell_app_path(argv[0], path, false)) {
+        terminal_write("Usage: run <executable> [arguments]\n"); return;
+    }
+    u64 id = process_create_vfs_args(path, argc, argv);
+    if (!id) { terminal_write("run: executable not found or invalid\n"); return; }
+    int status;
+    if (!process_wait(id, &status)) {
+        terminal_write("run: process wait failed\n"); return;
+    }
+    terminal_write("run: exit code ");
+    if (status < 0) { terminal_write("-"); print_u64_decimal((u64)(-(long long)status)); }
+    else print_u64_decimal((u64)status);
+    terminal_write("\n");
+}
+
+static void shell_install_app(const char *argument) {
+    char input[128], source[VFS_PATH_MAX], destination[VFS_PATH_MAX];
+    u32 n = 0;
+    while (argument[n] && n < sizeof(input) - 1) { input[n] = argument[n]; ++n; }
+    if (argument[n]) { terminal_write("install: command too long\n"); return; }
+    input[n] = 0;
+    char *p = input;
+    while (*p == ' ' || *p == '\t') ++p;
+    char *name = p;
+    while (*p && *p != ' ' && *p != '\t') ++p;
+    if (*p) *p++ = 0;
+    while (*p == ' ' || *p == '\t') ++p;
+    char *target = *p ? p : name;
+    while (*p && *p != ' ' && *p != '\t') ++p;
+    if (*p) { *p++ = 0; while (*p == ' ' || *p == '\t') ++p; if (*p) { terminal_write("Usage: install <staged-file> [name]\n"); return; } }
+    char fat[11];
+    if (!shell_make_fat83(target, fat) || !shell_app_path(name, source, true) ||
+        !shell_app_path(target, destination, false)) {
+        terminal_write("Usage: install <staged-file> [8.3-name]\n"); return;
+    }
+    vfs_node_info info;
+    if (vfs_stat(destination, &info)) { terminal_write("install: destination exists\n"); return; }
+    if (!vfs_stat(source, &info) || info.type != VFS_NODE_FILE ||
+        !info.size || info.size > 64U * 1024U * 1024U) {
+        terminal_write("install: staged file not found or invalid size\n"); return;
+    }
+    vfs_file *in = vfs_open(source, VFS_OPEN_READ);
+    if (!in) { terminal_write("install: cannot open source\n"); return; }
+    size_t size = (size_t)info.size;
+    u8 *data = malloc(size);
+    if (!data) { vfs_close(in); terminal_write("install: out of memory\n"); return; }
+    size_t read = 0;
+    while (read < size) { size_t count = vfs_read(in, data + read, size - read); if (!count || count > size - read) break; read += count; }
+    int closed = vfs_close(in);
+    elf64_image image;
+    if (closed || read != size || elf64_validate(data, size, &image) != ELF64_OK) {
+        free(data); terminal_write("install: invalid AngOS executable\n"); return;
+    }
+    vfs_file *out = vfs_open(destination, VFS_OPEN_WRITE | VFS_OPEN_CREATE);
+    if (!out) { free(data); terminal_write("install: cannot create destination\n"); return; }
+    size_t written = 0;
+    while (written < size) { size_t count = vfs_write(out, data + written, size - written); if (!count || count > size - written) break; written += count; }
+    closed = vfs_close(out);
+    free(data);
+    if (written != size || closed) {
+        vfs_remove(destination); terminal_write("install: write failed\n"); return;
+    }
+    terminal_write("install: installed "); terminal_write(target); terminal_write("\n");
+}
+
 void execute_command(const char *cmd) {
     cmd = shell_normalize_command(cmd);
     char expanded_command[128];
     cmd = shell_expand_first_word(cmd, expanded_command, sizeof(expanded_command), false);
 
-    if (strcmp_local(cmd, "h") == 0 ||
+    if (strcmp_local(cmd, "run") == 0) {
+        shell_run_app("");
+    } else if (starts_with_local(cmd, "run ")) {
+        shell_run_app(cmd + 4);
+    } else if (strcmp_local(cmd, "install") == 0) {
+        shell_install_app("");
+    } else if (starts_with_local(cmd, "install ")) {
+        shell_install_app(cmd + 8);
+    } else if (strcmp_local(cmd, "h") == 0 ||
         strcmp_local(cmd, "help") == 0) {
         shell_help("");
     } else if (starts_with_local(cmd, "h ")) {

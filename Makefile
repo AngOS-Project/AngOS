@@ -99,7 +99,7 @@ clean:
 	rm -rf $(BUILD)
 	$(MAKE) -C bootloader/uefi clean
 
-deploy: all
+deploy: all userspace
 	cp build/AngOS.efi qemu/EFI/BOOT/BOOTX64.EFI
 	cp build/AngOS.elf qemu/AngOS.elf
 
@@ -108,6 +108,10 @@ run: deploy
 	@mkdir -p build/qemu-fat-root/EFI/BOOT
 	cp build/AngOS.efi build/qemu-fat-root/EFI/BOOT/BOOTX64.EFI
 	cp build/AngOS.elf build/qemu-fat-root/AngOS.elf
+	@mkdir -p build/qemu-fat-root/APPS
+	cp $(USER_DIR)/hello.elf build/qemu-fat-root/APPS/HELLO.ELF
+	cp $(USER_DIR)/args.elf build/qemu-fat-root/APPS/ARGS.ELF
+	cp $(USER_DIR)/exitcode.elf build/qemu-fat-root/APPS/EXITCODE.ELF
 	/mingw64/bin/qemu-system-x86_64.exe \
 		-serial file:angos-serial.log \
 		-drive if=pflash,format=raw,readonly=on,file=/mingw64/share/qemu/edk2-x86_64-code.fd \
