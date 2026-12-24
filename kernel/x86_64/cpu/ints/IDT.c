@@ -4,9 +4,7 @@
 #include <diagnostics.h>
 #include <keyboard.h>
 
-#define INTS 0x30
-
-#include <keyboard.h>
+#define INTS 256
 
 typedef struct {
 	u16 size;
@@ -119,38 +117,38 @@ void addirq(u8 entry, void *offset, u8 type) {
 
 void init_idt(void) {
     /* CPU exceptions: 0x00 through 0x1F. */
-    addirq(0x00, div_0_fault, 0x8F);
-    addirq(0x01, debug_fault, 0x8F);
-    addirq(0x02, non_maskable_interrupt, 0x8F);
-    addirq(0x03, breakpoint_fault, 0x8F);
-    addirq(0x04, overflow_fault, 0x8F);
-    addirq(0x05, bound_fault, 0x8F);
-    addirq(0x06, inv_opcode_fault, 0x8F);
-    addirq(0x07, no_device_fault, 0x8F);
-    addirq(0x08, double_fault, 0x8F);
-    addirq(0x09, reserved_9_fault, 0x8F);
-    addirq(0x0A, inv_tss_fault, 0x8F);
-    addirq(0x0B, no_segment_fault, 0x8F);
-    addirq(0x0C, stack_fault, 0x8F);
-    addirq(0x0D, gp_fault, 0x8F);
-    addirq(0x0E, page_fault, 0x8F);
-    addirq(0x0F, reserved_15_fault, 0x8F);
-    addirq(0x10, x87_fault, 0x8F);
-    addirq(0x11, align_check_fault, 0x8F);
-    addirq(0x12, machine_check_fault, 0x8F);
-    addirq(0x13, simd_fault, 0x8F);
-    addirq(0x14, virtualization_fault, 0x8F);
-    addirq(0x15, control_protection_fault, 0x8F);
-    addirq(0x16, reserved_22_fault, 0x8F);
-    addirq(0x17, reserved_23_fault, 0x8F);
-    addirq(0x18, reserved_24_fault, 0x8F);
-    addirq(0x19, reserved_25_fault, 0x8F);
-    addirq(0x1A, reserved_26_fault, 0x8F);
-    addirq(0x1B, reserved_27_fault, 0x8F);
-    addirq(0x1C, reserved_28_fault, 0x8F);
-    addirq(0x1D, vmm_communication_fault, 0x8F);
-    addirq(0x1E, security_fault, 0x8F);
-    addirq(0x1F, reserved_31_fault, 0x8F);
+    addirq(0x00, div_0_fault, 0x8E);
+    addirq(0x01, debug_fault, 0x8E);
+    addirq(0x02, non_maskable_interrupt, 0x8E);
+    addirq(0x03, breakpoint_fault, 0x8E);
+    addirq(0x04, overflow_fault, 0x8E);
+    addirq(0x05, bound_fault, 0x8E);
+    addirq(0x06, inv_opcode_fault, 0x8E);
+    addirq(0x07, no_device_fault, 0x8E);
+    addirq(0x08, double_fault, 0x8E);
+    addirq(0x09, reserved_9_fault, 0x8E);
+    addirq(0x0A, inv_tss_fault, 0x8E);
+    addirq(0x0B, no_segment_fault, 0x8E);
+    addirq(0x0C, stack_fault, 0x8E);
+    addirq(0x0D, gp_fault, 0x8E);
+    addirq(0x0E, page_fault, 0x8E);
+    addirq(0x0F, reserved_15_fault, 0x8E);
+    addirq(0x10, x87_fault, 0x8E);
+    addirq(0x11, align_check_fault, 0x8E);
+    addirq(0x12, machine_check_fault, 0x8E);
+    addirq(0x13, simd_fault, 0x8E);
+    addirq(0x14, virtualization_fault, 0x8E);
+    addirq(0x15, control_protection_fault, 0x8E);
+    addirq(0x16, reserved_22_fault, 0x8E);
+    addirq(0x17, reserved_23_fault, 0x8E);
+    addirq(0x18, reserved_24_fault, 0x8E);
+    addirq(0x19, reserved_25_fault, 0x8E);
+    addirq(0x1A, reserved_26_fault, 0x8E);
+    addirq(0x1B, reserved_27_fault, 0x8E);
+    addirq(0x1C, reserved_28_fault, 0x8E);
+    addirq(0x1D, vmm_communication_fault, 0x8E);
+    addirq(0x1E, security_fault, 0x8E);
+    addirq(0x1F, reserved_31_fault, 0x8E);
 
     /* Hardware IRQs. Keyboard IRQ1 retains its existing handler. */
     for (u8 i = 0x20; i < 0x28; ++i)
