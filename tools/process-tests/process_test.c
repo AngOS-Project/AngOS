@@ -12,8 +12,10 @@ u64 process_test_register(
 static u64 current_task = 10;
 static u64 unblocked_task;
 static u64 child_to_finish;
+static u64 cancelled_task;
 static int child_exit_code;
 static u32 block_calls;
+static bool block_fails;
 
 u64 task_current_id(void) {
     return current_task;
@@ -33,13 +35,16 @@ bool task_unblock(u64 id) {
 bool task_block(u64 id) {
     assert(id == current_task);
     ++block_calls;
+    if (block_fails)
+        return false;
     process_task_finished(child_to_finish, child_exit_code);
     return true;
 }
 
 bool task_cancel(u64 id) {
-    (void)id;
-    return false;
+    cancelled_task = id;
+    process_task_terminated(id);
+    return true;
 }
 
 static void test_exit_code_and_single_wait(void) {
@@ -76,6 +81,22 @@ static void test_wait_blocks_until_child_finishes(void) {
     assert(unblocked_task == 10);
 }
 
+static void test_wait_recovers_after_block_failure(void) {
+    int exit_code = 0;
+    process_info info;
+
+    assert(process_test_register(41, 10, PROCESS_RUNNING, 0) == 41);
+    block_fails = true;
+    assert(!process_wait(41, &exit_code));
+    assert(process_get_info(41, &info));
+    assert(info.state == PROCESS_RUNNING);
+
+    block_fails = false;
+    process_task_finished(41, 24);
+    assert(process_wait(41, &exit_code));
+    assert(exit_code == 24);
+}
+
 static void test_terminated_child(void) {
     int exit_code = 0;
     process_info info;
@@ -86,6 +107,25 @@ static void test_terminated_child(void) {
     assert(info.state == PROCESS_TERMINATED);
     assert(info.exit_code == -1);
     assert(process_wait(50, &exit_code));
+    assert(exit_code == -1);
+}
+
+static void test_terminate_requires_parent(void) {
+    int exit_code = 0;
+    process_info info;
+
+    assert(process_test_register(51, 10, PROCESS_RUNNING, 0) == 51);
+    current_task = 11;
+    assert(!process_terminate(51));
+    assert(cancelled_task == 0);
+
+    current_task = 10;
+    assert(process_terminate(51));
+    assert(cancelled_task == 51);
+    assert(process_get_info(51, &info));
+    assert(info.state == PROCESS_TERMINATED);
+    assert(info.exit_code == -1);
+    assert(process_wait(51, &exit_code));
     assert(exit_code == -1);
 }
 
@@ -103,11 +143,44 @@ static void test_orphan_reparenting(void) {
     assert(info.exit_code == 5);
 }
 
+static void test_completed_record_reuse(void) {
+    for (u64 id = 100; id < 200; ++id) {
+        int exit_code = -1;
+        assert(process_test_register(id, 10, PROCESS_RUNNING, 0) == id);
+        process_task_finished(id, (int)(id - 100));
+        assert(process_wait(id, &exit_code));
+        assert(exit_code == (int)(id - 100));
+    }
+}
+
+static void test_invalid_waits_and_duplicate_finish(void) {
+    int exit_code = 0;
+    process_info info;
+
+    assert(process_test_register(300, 10, PROCESS_RUNNING, 0) == 300);
+    assert(!process_wait(300, 0));
+    assert(!process_wait(10, &exit_code));
+    assert(!process_get_info(0, &info));
+    assert(!process_get_info(999, &info));
+
+    process_task_finished(300, 8);
+    process_task_finished(300, 99);
+    assert(process_get_info(300, &info));
+    assert(info.state == PROCESS_EXITED);
+    assert(info.exit_code == 8);
+    assert(process_wait(300, &exit_code));
+    assert(exit_code == 8);
+}
+
 int main(void) {
     test_exit_code_and_single_wait();
     test_parent_ownership();
     test_wait_blocks_until_child_finishes();
+    test_wait_recovers_after_block_failure();
     test_terminated_child();
+    test_terminate_requires_parent();
     test_orphan_reparenting();
+    test_completed_record_reuse();
+    test_invalid_waits_and_duplicate_finish();
     return 0;
 }
