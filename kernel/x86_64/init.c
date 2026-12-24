@@ -16,6 +16,7 @@
 #include <power.h>
 #include <FS.h>
 #include <task.h>
+#include <memory/paging.h>
 #include "init.h"
 
 static void fat_runtime_smoke_test(void) {
@@ -217,6 +218,83 @@ static void fat_runtime_smoke_test(void) {
         diagnostics_log("FAT test: a nonexistent path was accepted or cleanup failed.");
     }
 }
+
+#define USER_DEMO_CODE  0x0000010000000000ULL
+#define USER_DEMO_STACK (USER_DEMO_CODE + 0x10000ULL)
+#define USER_DEMO_TOP   (USER_DEMO_STACK + PAGE_SIZE)
+
+static void user_demo_entry(void *argument __attribute__((unused))) {
+        enter_userspace((void *)USER_DEMO_CODE, (void *)USER_DEMO_TOP);
+        task_exit();
+}
+
+static bool run_userspace_demo(void) {
+        static const char message[] = "AngOS userspace is alive.\\n";
+        u8 program[64] = {
+                0x48, 0xC7, 0xC0, 0x02, 0x00, 0x00, 0x00,
+                0x48, 0xBF, 0, 0, 0, 0, 0, 0, 0, 0,
+                0x48, 0xC7, 0xC6, 0, 0, 0, 0,
+                0x0F, 0x05,
+                0x48, 0xC7, 0xC0, 0x01, 0x00, 0x00, 0x00,
+                0x0F, 0x05,
+                0x0F, 0x0B
+        };
+        const u64 message_address = USER_DEMO_CODE + 37;
+        const u32 message_length = sizeof(message) - 1;
+        memcpy(program + 9, &message_address, sizeof(message_address));
+        memcpy(program + 20, &message_length, sizeof(message_length));
+        memcpy(program + 37, message, sizeof(message));
+
+        struct table *root = paging_create_address_space();
+        if (!root)
+                return false;
+
+        void *code_page = phys_page_alloc();
+        void *stack_page = phys_page_alloc();
+        if (!code_page || !stack_page) {
+                if (code_page)
+                        phys_page_free(code_page);
+                if (stack_page)
+                        phys_page_free(stack_page);
+                paging_destroy_address_space(root);
+                return false;
+        }
+
+        memset(code_page, 0, PAGE_SIZE);
+        memset(stack_page, 0, PAGE_SIZE);
+        memcpy(code_page, program, sizeof(program));
+
+        bool code_mapped = false;
+        bool stack_mapped = false;
+        bool activated = paging_activate_address_space(root);
+        if (activated) {
+                code_mapped = map_user_code_page(code_page, (void *)USER_DEMO_CODE);
+                if (code_mapped)
+                        stack_mapped = map_user_page(stack_page, (void *)USER_DEMO_STACK);
+                if (!paging_activate_address_space(paging_kernel_address_space()))
+                        diagnostics_panic("Unable to restore kernel address space", 0, 0, false, 0, false, 0);
+        }
+
+        if (!activated || !code_mapped || !stack_mapped) {
+                if (!code_mapped)
+                        phys_page_free(code_page);
+                if (!stack_mapped)
+                        phys_page_free(stack_page);
+                paging_destroy_address_space(root);
+                return false;
+        }
+
+        u64 id = task_create(user_demo_entry, 0, 0);
+        if (!id) {
+                paging_destroy_address_space(root);
+                return false;
+        }
+        if (!task_set_address_space(id, root))
+                return false;
+
+        return task_yield();
+}
+
 void init(tosaithe_loader_data *loader_data) {
         __asm__ volatile("cli" ::: "memory");
         diagnostics_init();
@@ -345,6 +423,14 @@ void init(tosaithe_loader_data *loader_data) {
         diagnostics_log("Boot: kernel initialization complete.");
         terminal_write("ANGOS IS RUNNING\n");
         diagnostics_log("Boot checkpoint: kernel initialization complete.");
+
+        if (run_userspace_demo()) {
+                terminal_write("USER MODE PASS\\n");
+                diagnostics_log("Userspace demo entered ring 3, wrote to the console and exited.");
+        } else {
+                terminal_write("USER MODE FAIL\\n");
+                diagnostics_log("Userspace demo could not complete.");
+        }
 
         __asm__ volatile("sti");
 }
