@@ -94,6 +94,7 @@ static bool volume_scan_gpt(unsigned int disk, u32 block_id) {
     if (revision < 0x00010000U || header_size < 92 ||
         header_size > SECTOR_SIZE || current_lba != 1 ||
         backup_lba >= disktable[disk].blocks || backup_lba == current_lba ||
+        backup_lba <= last_usable ||
         first_usable < 2 || first_usable > last_usable ||
         last_usable >= disktable[disk].blocks ||
         entries_lba < 2 || entry_count == 0 || entry_count > 128 ||
