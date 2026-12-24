@@ -16,6 +16,7 @@
 #include <power.h>
 #include <FS.h>
 #include <task.h>
+#include <process.h>
 #include <memory/paging.h>
 #include "init.h"
 
@@ -219,79 +220,76 @@ static void fat_runtime_smoke_test(void) {
     }
 }
 
-#define USER_DEMO_CODE  0x0000010000000000ULL
-#define USER_DEMO_STACK (USER_DEMO_CODE + 0x10000ULL)
-#define USER_DEMO_TOP   (USER_DEMO_STACK + PAGE_SIZE)
+static void process_write_u16(u8 *data, u16 value) {
+        data[0] = (u8)value;
+        data[1] = (u8)(value >> 8);
+}
 
-static void user_demo_entry(void *argument __attribute__((unused))) {
-        enter_userspace((void *)USER_DEMO_CODE, (void *)USER_DEMO_TOP);
-        task_exit();
+static void process_write_u32(u8 *data, u32 value) {
+        for (u32 i = 0; i < 4; ++i)
+                data[i] = (u8)(value >> (i * 8));
+}
+
+static void process_write_u64(u8 *data, u64 value) {
+        for (u32 i = 0; i < 8; ++i)
+                data[i] = (u8)(value >> (i * 8));
 }
 
 static bool run_userspace_demo(bool syscall_ready) {
         if (!syscall_ready)
                 return false;
-        static const char message[] = "AngOS userspace is alive.\\n";
-        u8 program[64] = {
+
+        static const char message[] = "AngOS userspace is alive.\n";
+        static u8 image[4096 + 128];
+        static const u8 program[] = {
                 0x48, 0xC7, 0xC0, 0x02, 0x00, 0x00, 0x00,
                 0x48, 0xBF, 0, 0, 0, 0, 0, 0, 0, 0,
-                0x48, 0xC7, 0xC6, 0, 0, 0, 0,
+                0xBE, 0, 0, 0, 0,
                 0x0F, 0x05,
                 0x48, 0xC7, 0xC0, 0x01, 0x00, 0x00, 0x00,
                 0x0F, 0x05,
                 0x0F, 0x0B
         };
-        const u64 message_address = USER_DEMO_CODE + 37;
+
+        memset(image, 0, sizeof(image));
+        memcpy(image, "\x7F" "ELF", 4);
+        image[4] = 2;
+        image[5] = 1;
+        image[6] = 1;
+        process_write_u16(image + 16, 2);
+        process_write_u16(image + 18, 62);
+        process_write_u32(image + 20, 1);
+
+        const u64 entry = ELF64_USER_BASE + 0x1000;
+        const u64 message_address = entry + 64;
         const u32 message_length = sizeof(message) - 1;
-        memcpy(program + 9, &message_address, sizeof(message_address));
-        memcpy(program + 20, &message_length, sizeof(message_length));
-        memcpy(program + 37, message, sizeof(message));
+        process_write_u64(image + 24, entry);
+        process_write_u64(image + 32, 64);
+        process_write_u16(image + 52, 64);
+        process_write_u16(image + 54, 56);
+        process_write_u16(image + 56, 1);
 
-        struct table *root = paging_create_address_space();
-        if (!root)
-                return false;
+        u8 *header = image + 64;
+        process_write_u32(header, 1);
+        process_write_u32(header + 4, 5);
+        process_write_u64(header + 8, 0x1000);
+        process_write_u64(header + 16, entry);
+        process_write_u64(header + 32, 64 + message_length);
+        process_write_u64(header + 40, PAGE_SIZE);
+        process_write_u64(header + 48, PAGE_SIZE);
 
-        void *code_page = phys_page_alloc_below(0x100000000ULL);
-        void *stack_page = phys_page_alloc_below(0x100000000ULL);
-        if (!code_page || !stack_page) {
-                if (code_page)
-                        phys_page_free(code_page);
-                if (stack_page)
-                        phys_page_free(stack_page);
-                paging_destroy_address_space(root);
-                return false;
-        }
+        u8 code[sizeof(program)];
+        memcpy(code, program, sizeof(program));
+        memcpy(code + 9, &message_address, sizeof(message_address));
+        memcpy(code + 19, &message_length, sizeof(message_length));
+        memcpy(image + 0x1000, code, sizeof(code));
+        memcpy(image + 0x1000 + 64, message, sizeof(message));
 
-        memset(code_page, 0, PAGE_SIZE);
-        memset(stack_page, 0, PAGE_SIZE);
-        memcpy(code_page, program, sizeof(program));
-
-        bool code_mapped = false;
-        bool stack_mapped = false;
-        bool activated = paging_activate_address_space(root);
-        if (activated) {
-                code_mapped = map_user_code_page(code_page, (void *)USER_DEMO_CODE);
-                if (code_mapped)
-                        stack_mapped = map_user_page(stack_page, (void *)USER_DEMO_STACK);
-                if (!paging_activate_address_space(paging_kernel_address_space()))
-                        diagnostics_panic("Unable to restore kernel address space", 0, 0, false, 0, false, 0);
-        }
-
-        if (!activated || !code_mapped || !stack_mapped) {
-                if (!code_mapped)
-                        phys_page_free(code_page);
-                if (!stack_mapped)
-                        phys_page_free(stack_page);
-                paging_destroy_address_space(root);
-                return false;
-        }
-
-        u64 id = task_create(user_demo_entry, 0, 0);
-        if (!id) {
-                paging_destroy_address_space(root);
-                return false;
-        }
-        if (!task_set_address_space(id, root))
+        u64 process_id = process_create_elf(
+                image,
+                0x1000 + 64 + message_length
+        );
+        if (!process_id)
                 return false;
 
         return task_yield() && syscall_console_write_seen();
