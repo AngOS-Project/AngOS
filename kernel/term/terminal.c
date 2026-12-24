@@ -185,10 +185,10 @@ void terminal_putchar(char c) {
 
         cursor_x -= CHAR_W;
 
-        for (u32 gy = 0; gy < GLYPH_H; ++gy) {
+        for (u32 gy = 0; gy < CHAR_H; ++gy) {
             pixel_t *row = row_ptr((u32)(cursor_y + gy));
 
-            for (u32 gx = 0; gx < GLYPH_W; ++gx)
+            for (u32 gx = 0; gx < CHAR_W && cursor_x + gx < fb_w; ++gx)
                 row[cursor_x + gx] = BG;
         }
 
