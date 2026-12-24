@@ -6,6 +6,18 @@
 #define ANGOS_SYSCALL_GET_TASK_ID 0
 #define ANGOS_SYSCALL_EXIT 1
 #define ANGOS_SYSCALL_WRITE 2
+#define ANGOS_SYSCALL_OPEN 3
+#define ANGOS_SYSCALL_CLOSE 4
+#define ANGOS_SYSCALL_READ 5
+#define ANGOS_SYSCALL_FILE_WRITE 6
+#define ANGOS_SYSCALL_SEEK 7
+#define ANGOS_SYSCALL_STAT 8
+#define ANGOS_SYSCALL_OPENDIR 9
+#define ANGOS_SYSCALL_READDIR 10
+#define ANGOS_SYSCALL_REMOVE 11
+#define ANGOS_SYSCALL_MKDIR 12
+#define ANGOS_SYSCALL_RMDIR 13
+#define ANGOS_SYSCALL_RENAME 14
 
 #ifdef __cplusplus
 extern "C" {
@@ -13,6 +25,7 @@ extern "C" {
 
 bool init_syscall(void);
 bool syscall_console_write_seen(void);
+void syscall_task_cleanup(u64 owner);
 void sys_handler(void);
 void enter_userspace(void *RIP, void *RSP);
 
