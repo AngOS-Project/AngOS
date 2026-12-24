@@ -92,6 +92,24 @@ int main(void){
     assert(vfs_readdir(directory,&entry)==0);
     assert(vfs_unmount("/mnt/test")==false);
     assert(vfs_closedir(directory)==0);
+
+    vfs_operations read_only=operations;
+    read_only.write=0;
+    read_only.seek=0;
+    read_only.remove=0;
+    read_only.mkdir=0;
+    read_only.rmdir=0;
+    read_only.rename=0;
+    mock_volume read_only_volume={0};
+    assert(vfs_mount("/readonly",&read_only,&read_only_volume));
+    file=vfs_open("/readonly/file",VFS_OPEN_READ);
+    assert(file);
+    assert(!vfs_open("/readonly/file",VFS_OPEN_WRITE));
+    assert(vfs_write(file,"x",1)==0);
+    assert(vfs_seek(file,0,0)==-1);
+    assert(vfs_remove("/readonly/file")==-1);
+    assert(vfs_close(file)==0);
+    assert(vfs_unmount("/readonly"));
     assert(vfs_unmount("/mnt/test"));
     return 0;
 }
