@@ -11,7 +11,7 @@ CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
           -Ikernel/include \
           -Ikernel/x86_64
 
-ASFLAGS := --target=$(TARGET) -m64 -ffreestanding
+ASFLAGS := --target=$(TARGET) -m64
 
 BUILD := build
 KERNEL := $(BUILD)/AngOS.elf

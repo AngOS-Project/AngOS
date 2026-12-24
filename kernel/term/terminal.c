@@ -148,7 +148,8 @@ void terminal_init(void) {
 }
 
 void terminal_putchar(char c) {
-    if (!fb_addr || !fb_w || !fb_h || !fb_pixperline)
+    if (!fb_addr || fb_w < GLYPH_W || fb_h < CHAR_H ||
+        !fb_pixperline)
         return;
 
     if (c == '\r') {
