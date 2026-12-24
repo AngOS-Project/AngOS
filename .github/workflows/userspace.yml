@@ -6,6 +6,8 @@ on:
     paths:
       - 'userspace/**'
       - 'tools/test_userspace.py'
+      - 'tools/test_native_disk.py'
+      - 'tools/make_fat32_test_disk.py'
       - 'kernel/x86_64/entry.c'
       - 'Makefile'
       - '.github/workflows/userspace.yml'
@@ -19,3 +21,5 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang lld make nasm
       - run: make test-userspace
       - run: make kernel
+      - run: make stage-apps
+      - run: python tools/test_native_disk.py
