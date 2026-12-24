@@ -218,9 +218,11 @@ static void fat_runtime_smoke_test(void) {
     }
 }
 void init(tosaithe_loader_data *loader_data) {
+        __asm__ volatile("cli" ::: "memory");
         diagnostics_init();
         diagnostics_log("Boot: kernel init entered.");
-        if (!loader_data || !loader_data->kern_map || !loader_data->kern_map_entries)
+        if (!loader_data || !loader_data->kern_map || !loader_data->kern_map_entries ||
+            !loader_data->memmap || !loader_data->memmap_entries)
                 diagnostics_panic("Invalid kernel loader data", 0, 0, false, 0, false, 0);
 
         power_init(loader_data->efi_system_table);
@@ -238,6 +240,11 @@ void init(tosaithe_loader_data *loader_data) {
         for (u32 i = 0; i < loader_data->kern_map_entries; ++i) {
                 const tsbp_kernel_mapping *mapping =
                         &loader_data->kern_map[i];
+
+                if (!mapping->length ||
+                    mapping->base_virt > ~(u64)0 - mapping->length ||
+                    mapping->base_phys > ~(u64)0 - mapping->length)
+                        diagnostics_panic("Invalid kernel mapping", 0, 0, false, 0, false, 0);
 
                 if (mapping->base_virt < lowest_vaddr) {
                         lowest_vaddr = mapping->base_virt;
