@@ -17,6 +17,7 @@
 
 bool map_page(void *phys, void *virt);
 bool map_page_flags(void *phys, void *virt, u64 flags);
+bool paging_query_user_code(void *virt);
 bool paging_query_user(void *virt, bool writable);
 bool paging_enable_nx(void);
 bool map_user_code_page(void *phys, void *virt);
