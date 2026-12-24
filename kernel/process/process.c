@@ -13,6 +13,15 @@
 #define PROCESS_STACK_PAGES 8U
 #define PROCESS_STACK_TOP (ELF64_USER_LIMIT - 0x10000ULL)
 #define PROCESS_PHYSICAL_LIMIT 0x100000000ULL
+#define PROCESS_RECORD_COUNT 64U
+
+typedef struct {
+    bool used;
+    process_info info;
+} process_record;
+
+static process_record process_records[PROCESS_RECORD_COUNT];
+
 typedef struct {
     bool used;
     u64 entry;
@@ -20,6 +29,68 @@ typedef struct {
 } process_context;
 
 static process_context process_contexts[PROCESS_MAX_COUNT];
+
+static process_record *process_record_acquire(void) {
+    for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
+        if (!process_records[i].used ||
+            process_records[i].info.state != PROCESS_RUNNING) {
+            memset(&process_records[i], 0, sizeof(process_records[i]));
+            process_records[i].used = true;
+            return &process_records[i];
+        }
+    }
+    return 0;
+}
+
+u64 process_current_id(void) {
+    return task_current_id();
+}
+
+bool process_get_info(u64 id, process_info *info) {
+    if (!id || !info)
+        return false;
+
+    for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
+        if (process_records[i].used && process_records[i].info.id == id) {
+            *info = process_records[i].info;
+            task_info task;
+            if (info->state == PROCESS_RUNNING && task_get_info(id, &task)) {
+                info->switches = task.switches;
+                info->stack_size = task.stack_size;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+void process_task_finished(u64 id, int exit_code) {
+    if (!id)
+        return;
+    for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
+        process_record *record = &process_records[i];
+        if (!record->used || record->info.id != id ||
+            record->info.state != PROCESS_RUNNING)
+            continue;
+        record->info.state = exit_code ? PROCESS_TERMINATED : PROCESS_EXITED;
+        record->info.exit_code = exit_code;
+        return;
+    }
+}
+
+bool process_terminate(u64 id) {
+    if (!id)
+        return false;
+    if (id == task_current_id()) {
+        process_task_finished(id, -1);
+        task_exit();
+        return true;
+    }
+    if (!task_cancel(id))
+        return false;
+    process_task_finished(id, -1);
+    return true;
+}
 
 static process_context *process_context_acquire(void) {
     for (u32 i = 0; i < PROCESS_MAX_COUNT; ++i) {
@@ -212,6 +283,13 @@ static u64 process_create_elf_internal(
         return 0;
     }
 
+    process_record *record = process_record_acquire();
+    if (!record) {
+        paging_destroy_address_space(root);
+        context->used = false;
+        return 0;
+    }
+
     context->entry = image.entry;
     context->stack = stack_pointer;
 
@@ -219,6 +297,7 @@ static u64 process_create_elf_internal(
     if (!id) {
         paging_destroy_address_space(root);
         context->used = false;
+        record->used = false;
         return 0;
     }
 
@@ -226,9 +305,19 @@ static u64 process_create_elf_internal(
         task_cancel(id);
         paging_destroy_address_space(root);
         context->used = false;
+        record->used = false;
         return 0;
     }
 
+    task_info task;
+    memset(&record->info, 0, sizeof(record->info));
+    record->info.id = id;
+    record->info.parent_id = task_current_id();
+    record->info.state = PROCESS_RUNNING;
+    if (task_get_info(id, &task)) {
+        record->info.switches = task.switches;
+        record->info.stack_size = task.stack_size;
+    }
     return id;
 }
 
