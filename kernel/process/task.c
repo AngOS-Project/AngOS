@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <task.h>
+#include <memory/paging.h>
 #include "scheduler_core.h"
 
 typedef struct {
@@ -13,6 +14,7 @@ typedef struct {
     size_t stack_size;
     task_entry entry;
     void *argument;
+    struct table *address_space;
 } task_record;
 
 static task_record task_table[TASK_MAX_COUNT];
@@ -29,6 +31,8 @@ static void task_reap_finished(void) {
         if (i == current_task || task->state != TASK_FINISHED)
             continue;
 
+        if (task->address_space && task->address_space != paging_kernel_address_space())
+            paging_destroy_address_space(task->address_space);
         if (task->stack_allocation)
             free(task->stack_allocation);
 
@@ -66,6 +70,13 @@ static bool task_switch(bool requeue_current) {
     }
 
     task_record *next_task = &task_table[next];
+    struct table *root = next_task->address_space ? next_task->address_space : paging_kernel_address_space();
+    if (!paging_activate_address_space(root)) {
+        if (old_task->state == TASK_READY)
+            old_task->state = TASK_RUNNING;
+        return false;
+    }
+
     next_task->state = TASK_RUNNING;
     ++next_task->switches;
     current_task = next;
@@ -255,5 +266,18 @@ bool task_get_info(u64 id, task_info *info) {
         return true;
     }
 
+    return false;
+}
+
+bool task_set_address_space(u64 id, struct table *root) {
+    if (!root || root == paging_kernel_address_space())
+        return false;
+    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+        task_record *task = &task_table[i];
+        if (task->id == id && task->state == TASK_READY && !task->address_space) {
+            task->address_space = root;
+            return true;
+        }
+    }
     return false;
 }
