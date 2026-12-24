@@ -28,6 +28,13 @@ bool process_terminate(u64 id) {
     return id == 77;
 }
 
+bool process_wait(u64 id, int *exit_code) {
+    if (id != 77 || !exit_code)
+        return false;
+    *exit_code = 9;
+    return true;
+}
+
 u64 process_create_vfs_args(
     const char *path,
     u32 argument_count,
@@ -249,6 +256,19 @@ int main(void) {
     assert(process->state == PROCESS_RUNNING && process->stack_size == 16384);
     assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 77, 0, 0) == 0);
     assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 78, 0, 0) == (u64)-1);
+    assert(syscall_dispatch(
+        ANGOS_SYSCALL_PROCESS_WAIT,
+        77,
+        (u64)(user_memory + 2500),
+        0
+    ) == 0);
+    assert(*(int *)(user_memory + 2500) == 9);
+    assert(syscall_dispatch(
+        ANGOS_SYSCALL_PROCESS_WAIT,
+        77,
+        0x2000,
+        0
+    ) == (u64)-1);
     assert(syscall_dispatch(
         ANGOS_SYSCALL_EXEC,
         (u64)(user_memory + 1800),
