@@ -5,6 +5,7 @@
 
 struct table pml4;
 static bool nx_enabled;
+static struct table *active_root = &pml4;
 
 bool paging_enable_nx(void) {
         u32 a, b, c, d;
@@ -44,7 +45,7 @@ static struct table *new_table(void) {
 }
 
 static struct table *get_pdpt(u64 pml4_idx, bool user) {
-        if (!(pml4.entry[pml4_idx] & FLAG_PRESENT)) {
+        if (!(active_root->entry[pml4_idx] & FLAG_PRESENT)) {
                 struct table *pdpt = new_table();
 
                 if (!pdpt)
@@ -227,7 +228,7 @@ bool paging_query_user(void *virt, bool writable) {
                 return false;
 
         u64 required = FLAG_PRESENT | FLAG_US | (writable ? FLAG_RW : 0);
-        u64 entry = pml4.entry[(v >> 39) & 0x1FF];
+        u64 entry = active_root->entry[(v >> 39) & 0x1FF];
         if ((entry & required) != required)
                 return false;
         struct table *pdpt = (struct table *)(entry & ADDR_MASK);
@@ -336,7 +337,17 @@ bool unmap_page(void *virt) {
         return true;
 }
 
+bool paging_activate_address_space(struct table *root) {
+        u64 address = (u64)root;
+        if (!address || (address & (PAGE_SIZE - 1)) || address >= FIRST_4GB)
+                return false;
+        active_root = root;
+        load_pml4(root);
+        return true;
+}
+
 bool init_paging(const tosaithe_loader_data *loader_data) {
+        active_root = &pml4;
         if (!loader_data || !loader_data->kern_map || !loader_data->kern_map_entries)
                 return false;
 
@@ -424,6 +435,7 @@ bool init_paging(const tosaithe_loader_data *loader_data) {
         if (!pml4_phys)
                 return false;
 
-        load_pml4((struct table *)pml4_phys);
+        if (!paging_activate_address_space((struct table *)pml4_phys))
+                return false;
         return true;
 }
