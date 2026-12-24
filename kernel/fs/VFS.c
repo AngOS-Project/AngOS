@@ -280,7 +280,7 @@ static int vfs_path_operation(
     u64 flags = vfs_irq_save();
     const char *relative;
     vfs_mount_record *mount = vfs_ready ? vfs_resolve(normalized, &relative) : 0;
-    if (!mount || mount->open_handles == 0xFFFFFFFFU) {
+    if (!mount || !relative[0] || mount->open_handles == 0xFFFFFFFFU) {
         vfs_irq_restore(flags);
         return -1;
     }
