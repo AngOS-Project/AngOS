@@ -167,6 +167,9 @@ void init_idt(void) {
     addirq(0x1D, vmm_communication_fault, 0x8E);
     addirq(0x1E, security_fault, 0x8E);
     addirq(0x1F, reserved_31_fault, 0x8E);
+    IDT[0x02].ist = 2;
+    IDT[0x08].ist = 1;
+    IDT[0x12].ist = 3;
 
     /* Hardware IRQs. Keyboard IRQ1 retains its existing handler. */
     for (u8 i = 0x20; i < 0x28; ++i)
