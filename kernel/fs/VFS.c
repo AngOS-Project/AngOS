@@ -28,8 +28,10 @@ static bool vfs_normalize(const char *input, char output[VFS_PATH_MAX]) {
     if (!input || input[0] != '/')
         return false;
 
-    u32 out = 0;
+    u32 out = 1;
     u32 i = 0;
+    output[0] = '/';
+
     while (input[i]) {
         while (input[i] == '/')
             ++i;
@@ -42,14 +44,16 @@ static bool vfs_normalize(const char *input, char output[VFS_PATH_MAX]) {
                 return false;
             ++i;
         }
+
         u32 length = i - start;
         if (length == 1 && input[start] == '.')
             continue;
         if (length == 2 && input[start] == '.' && input[start + 1] == '.')
             return false;
-        if (!length || out + length + 1 >= VFS_PATH_MAX)
+        if (!length || out + length + (out > 1 ? 1U : 0U) >= VFS_PATH_MAX)
             return false;
-        if (out)
+
+        if (out > 1)
             output[out++] = '/';
         memcpy(output + out, input + start, length);
         out += length;
@@ -74,22 +78,27 @@ static vfs_mount_record *vfs_resolve(const char *path, const char **relative) {
         u32 length = 0;
         while (mount->path[length])
             ++length;
-        bool matches = true;
-        for (u32 j = 0; j < length; ++j) {
-            if (path[j] != mount->path[j]) {
-                matches = false;
-                break;
+        bool root_mount = length == 1 && mount->path[0] == '/';
+        bool matches = root_mount;
+        if (!root_mount) {
+            matches = true;
+            for (u32 j = 0; j < length; ++j) {
+                if (path[j] != mount->path[j]) {
+                    matches = false;
+                    break;
+                }
             }
+            if (!matches || (path[length] && path[length] != '/'))
+                continue;
         }
-        if (!matches || (path[length] && path[length] != '/'))
-            continue;
         if (length < best_length)
             continue;
         best = mount;
         best_length = length;
     }
     if (best && relative) {
-        const char *suffix = path + best_length;
+        const char *suffix = path +
+            ((best_length == 1 && best->path[0] == '/') ? 1U : best_length);
         while (*suffix == '/')
             ++suffix;
         *relative = suffix;
