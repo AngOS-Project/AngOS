@@ -64,6 +64,8 @@ __asm__(
 );
 
 void init_syscall(void) {
+	if (!paging_enable_nx())
+		return;
 	wrmsr(SFMASK, (1ULL << 9) | (1ULL << 10));
 	wrmsr(STAR, 0x0018000800000000ULL);
 	wrmsr(LSTAR, (u64)sys_handler);
