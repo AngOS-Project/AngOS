@@ -8,12 +8,18 @@ static int valid(const char *s,size_t max) {
     while(s[n]) { char c=s[n]; if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_'||c=='-'||c=='.')) return 0; ++n; }
     return n>0&&n<=max;
 }
-static int name_valid(const char *s) { return valid(s,8); }
+static int name_valid(const char *s) {
+    if(!valid(s,8)) return 0;
+    while(*s) if(*s++=='.') return 0;
+    return 1;
+}
 static int file_valid(const char *s) {
     if(!valid(s,12)) return 0;
     size_t base=0,ext=0; int dot=0;
     while(*s) { if(*s=='.') { if(dot||!base) return 0; dot=1; } else if(dot) ++ext; else ++base; ++s; }
-    return base<=8&&ext>0&&ext<=3;
+    if(base>8||ext!=3) return 0;
+    size_t n=ang_strlen(s);
+    return same(s+n-3,"ELF");
 }
 static int path(char *out,const char *prefix,const char *name,const char *suffix) {
     size_t n=0;

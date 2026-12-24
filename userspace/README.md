@@ -4,6 +4,7 @@ Build and validate: make test-userspace
 Boot the explicit FAT32 image: make run-fat32
 
 Install staged applications with install HELLO.ELF, then run HELLO.ELF.
+For the package-manager example, start with HELLO.ELF not installed.
 The examples are HELLO.ELF, ARGS.ELF, EXITCODE.ELF, INPUT.ELF,
 FILES.ELF and PKG.ELF.
 
