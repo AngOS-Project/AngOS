@@ -20,7 +20,7 @@ bool map_user_page(void *phys, void *virt);
 bool map_2mb_page(void *phys, void *virt);
 void *find_physaddr(void *virt);
 bool unmap_page(void *virt);
-bool init_paging(void);
+bool init_paging(const tosaithe_loader_data *loader_data);
 
 extern void load_pml4(struct table *pml4);
 
