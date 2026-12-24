@@ -182,6 +182,7 @@ bool block_write(u32 id, u64 lba, u32 count, const void *buffer) {
         block_irq_restore(flags);
         return false;
     }
+    block_cache_invalidate(id, lba, count);
     if (!devices[id].operations.write(devices[id].context, lba, count, buffer)) {
         last_error = BLOCK_ERROR_IO;
         block_irq_restore(flags);
@@ -189,8 +190,6 @@ bool block_write(u32 id, u64 lba, u32 count, const void *buffer) {
     }
     if (count == 1)
         block_cache_store(id, lba, buffer);
-    else
-        block_cache_invalidate(id, lba, count);
     last_error = BLOCK_ERROR_NONE;
     block_irq_restore(flags);
     return true;
