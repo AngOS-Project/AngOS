@@ -42,6 +42,7 @@ static u8 privilege_stack[16384] __attribute__((aligned(16)));
 static u8 double_fault_stack[16384] __attribute__((aligned(16)));
 static u8 nmi_stack[16384] __attribute__((aligned(16)));
 static u8 machine_check_stack[16384] __attribute__((aligned(16)));
+static u8 page_fault_stack[16384] __attribute__((aligned(16)));
 _Static_assert(sizeof(TSS_t) == 104, "Invalid x86-64 TSS layout");
 
 void flushregs();
@@ -73,6 +74,7 @@ static void init_tss(void) {
 	TSS.IST1 = double_fault_stack + sizeof(double_fault_stack);
 	TSS.IST2 = nmi_stack + sizeof(nmi_stack);
 	TSS.IST3 = machine_check_stack + sizeof(machine_check_stack);
+	TSS.IST4 = page_fault_stack + sizeof(page_fault_stack);
 	TSS.IOPB = sizeof(TSS);
 
 	u64 base = (u64)&TSS;
