@@ -111,7 +111,8 @@ u64 process_create_elf(const void *data_ptr, size_t length) {
         return 0;
 
     elf64_image image;
-    if (elf64_validate(data_ptr, length, &image) != ELF64_OK)
+    if (elf64_validate(data_ptr, length, &image) != ELF64_OK ||
+        image.image_end > PROCESS_STACK_TOP - PROCESS_STACK_PAGES * PAGE_SIZE)
         return 0;
 
     process_context *context = process_context_acquire();
