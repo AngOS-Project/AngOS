@@ -44,6 +44,7 @@ KERNEL_C := \
     kernel/fs/FATFormat.c \
     kernel/fs/FAT.c \
     kernel/fs/FS.c \
+    kernel/fs/VFS.c \
     kernel/process/scheduler_core.c \
     kernel/process/task.c \
     kernel/process/elf64.c \
