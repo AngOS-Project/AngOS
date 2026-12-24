@@ -1966,7 +1966,7 @@ static void shell_help(const char *topic) {
         terminal_write("powerdown / pd                  powerdown\n");
         return;
     }
-    if (strcmp_local(topic, "h") == 0)    if (strcmp_local(topic, "h") == 0) {
+    if (strcmp_local(topic, "h") == 0) {
         terminal_write("Command : help | h\n");
         terminal_write("Purpose : Show the complete command reference or help for one command.\n");
         terminal_write("Usage: help [command] | h [command]\n");
