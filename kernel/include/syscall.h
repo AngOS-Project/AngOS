@@ -12,6 +12,7 @@ extern "C" {
 #endif
 
 bool init_syscall(void);
+bool syscall_console_write_seen(void);
 void sys_handler(void);
 void enter_userspace(void *RIP, void *RSP);
 
