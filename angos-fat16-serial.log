@@ -14,13 +14,14 @@ Loading AngOS kernel...
 [WATCHTOWER] Boot: IDT initialized.
 [WATCHTOWER] Boot checkpoint: paging and heap initialized.
 [WATCHTOWER] Boot: paging initialization returned.
+[WATCHTOWER] Boot checkpoint: cooperative task system initialized.
 [WATCHTOWER] Boot checkpoint: keyboard initialized.
 [WATCHTOWER] Boot: keyboard initialized.
 [WATCHTOWER] Boot checkpoint: timer initialized.
 [WATCHTOWER] Boot: timer initialized.
 [WATCHTOWER] Boot: initializing disk/filesystem.
-[WATCHTOWER] Disk: primary filesystem mounted.
-[WATCHTOWER] Disk: additional filesystem mounted.
+[WATCHTOWER] Volume: partition assigned a drive letter.
+[WATCHTOWER] Volume: partition assigned a drive letter.
 [WATCHTOWER] Boot checkpoint: disk and filesystem initialization finished.
 [WATCHTOWER] FAT test: root directory opened, enumerated and closed.
 [WATCHTOWER] FAT test: nested directory opened and closed.
@@ -30,4 +31,3 @@ Loading AngOS kernel...
 [WATCHTOWER] Boot: disk initialization returned.
 [WATCHTOWER] Boot: kernel initialization complete.
 [WATCHTOWER] Boot checkpoint: kernel initialization complete.
-[WATCHTOWER] remove: FAT16 delete routine entered.
