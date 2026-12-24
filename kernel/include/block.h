@@ -15,6 +15,15 @@ typedef struct {
     bool (*flush)(void *context);
 } block_device_operations;
 
+typedef enum {
+    BLOCK_ERROR_NONE = 0,
+    BLOCK_ERROR_INVALID_DEVICE,
+    BLOCK_ERROR_INVALID_ARGUMENT,
+    BLOCK_ERROR_OUT_OF_RANGE,
+    BLOCK_ERROR_READ_ONLY,
+    BLOCK_ERROR_IO
+} block_error;
+
 typedef struct {
     u32 id;
     u64 sector_count;
@@ -28,5 +37,6 @@ bool block_get_info(u32 id, block_device_info *info);
 bool block_read(u32 id, u64 lba, u32 count, void *buffer);
 bool block_write(u32 id, u64 lba, u32 count, const void *buffer);
 bool block_flush(u32 id);
+block_error block_last_error(void);
 
 #endif
