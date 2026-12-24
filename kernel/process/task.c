@@ -171,7 +171,7 @@ u64 task_create(task_entry entry, void *argument, size_t stack_size) {
     memset(task, 0, sizeof(*task));
     task->id = next_task_id++;
     task->state = TASK_READY;
-    task->rflags = 0x202;
+    task->rflags = task_read_flags();
     task->stack_pointer = (u64)saved;
     task->stack_allocation = stack;
     task->stack_size = stack_size;
