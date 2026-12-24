@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <task.h>
+#include <syscall.h>
 #include <memory/paging.h>
 #include "scheduler_core.h"
 
@@ -220,6 +221,7 @@ void task_exit(void) {
             __asm__ volatile("cli; hlt");
     }
 
+    syscall_task_cleanup(task_table[current_task].id);
     task_table[current_task].state = TASK_FINISHED;
 
     if (!task_switch(false)) {
@@ -279,6 +281,7 @@ bool task_cancel(u64 id) {
             (task->state != TASK_READY && task->state != TASK_BLOCKED))
             continue;
 
+        syscall_task_cleanup(task->id);
         task->state = TASK_FINISHED;
         task_reap_finished();
         return task_table[i].state == TASK_UNUSED;
