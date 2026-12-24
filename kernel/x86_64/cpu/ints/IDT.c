@@ -170,6 +170,7 @@ void init_idt(void) {
     IDT[0x02].ist = 2;
     IDT[0x08].ist = 1;
     IDT[0x12].ist = 3;
+    IDT[0x0E].ist = 4;
 
     /* Hardware IRQs. Keyboard IRQ1 retains its existing handler. */
     for (u8 i = 0x20; i < 0x28; ++i)
