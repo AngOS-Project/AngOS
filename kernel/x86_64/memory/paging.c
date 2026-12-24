@@ -335,15 +335,21 @@ bool unmap_page(void *virt) {
         u64 v = (u64)virt;
         if (!paging_canonical(v))
                 return false;
+
+        bool user = user_slot(v);
+        if (user && active_root == &pml4)
+                return false;
+
+        struct table *root = user ? active_root : &pml4;
         unsigned pml4_idx = (v >> 39) & 0x1FF;
         unsigned pdpt_idx = (v >> 30) & 0x1FF;
         unsigned pd_idx = (v >> 21) & 0x1FF;
         unsigned pt_idx = (v >> 12) & 0x1FF;
 
-        if (!(active_root->entry[pml4_idx] & FLAG_PRESENT))
+        if (!(root->entry[pml4_idx] & FLAG_PRESENT))
                 return false;
 
-        struct table *pdpt = (struct table *)(active_root->entry[pml4_idx] & ADDR_MASK);
+        struct table *pdpt = (struct table *)(root->entry[pml4_idx] & ADDR_MASK);
         if (!(pdpt->entry[pdpt_idx] & FLAG_PRESENT) ||
             (pdpt->entry[pdpt_idx] & FLAG_PS))
                 return false;
@@ -357,6 +363,8 @@ bool unmap_page(void *virt) {
                 return false;
 
         pt->entry[pt_idx] = 0;
+        if (!user && active_root != &pml4)
+                active_root->entry[pml4_idx] = pml4.entry[pml4_idx];
         __asm__ volatile("invlpg (%0)" :: "r"(virt) : "memory");
         return true;
 }
