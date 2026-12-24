@@ -47,23 +47,23 @@ static struct table *new_table(void) {
         return (struct table *)page;
 }
 
-static struct table *get_pdpt(u64 pml4_idx, bool user) {
-        if (!(active_root->entry[pml4_idx] & FLAG_PRESENT)) {
+static struct table *get_pdpt(struct table *root, u64 pml4_idx, bool user) {
+        if (!(root->entry[pml4_idx] & FLAG_PRESENT)) {
                 struct table *pdpt = new_table();
 
                 if (!pdpt)
                         return 0;
 
-                active_root->entry[pml4_idx] =
+                root->entry[pml4_idx] =
                         ((u64)pdpt & ADDR_MASK) |
                         KERNEL_PAGE_FLAGS |
                         (user ? FLAG_US : 0);
         } else {
                 if (user)
-                        active_root->entry[pml4_idx] |= FLAG_US;
+                        root->entry[pml4_idx] |= FLAG_US;
         }
 
-        return (struct table *)(active_root->entry[pml4_idx] & ADDR_MASK);
+        return (struct table *)(root->entry[pml4_idx] & ADDR_MASK);
 }
 
 static struct table *get_pd(struct table *pdpt, u64 pdpt_idx, bool user) {
@@ -103,7 +103,7 @@ bool map_2mb_page(void *phys, void *virt) {
 
         if (active_root != &pml4)
                 return false;
-        struct table *pdpt = get_pdpt(pml4_idx, false);
+        struct table *pdpt = get_pdpt(&pml4, pml4_idx, false);
         if (!pdpt)
                 return false;
 
@@ -141,7 +141,8 @@ bool map_page_flags(void *phys, void *virt, u64 flags) {
         unsigned pd_idx = (v >> 21) & 0x1FF;
         unsigned pt_idx = (v >> 12) & 0x1FF;
 
-        struct table *pdpt = get_pdpt(pml4_idx, user);
+        struct table *target_root = user ? active_root : &pml4;
+        struct table *pdpt = get_pdpt(target_root, pml4_idx, user);
         if (!pdpt)
                 return false;
 
@@ -169,6 +170,10 @@ bool map_page_flags(void *phys, void *virt, u64 flags) {
                 return false;
 
         pt->entry[pt_idx] = (p & ADDR_MASK) | flags;
+        if (!user && active_root != &pml4) {
+                active_root->entry[pml4_idx] = pml4.entry[pml4_idx];
+                __asm__ volatile("invlpg (%0)" :: "r"(virt) : "memory");
+        }
         return true;
 }
 
