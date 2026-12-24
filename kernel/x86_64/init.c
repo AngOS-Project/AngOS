@@ -255,7 +255,7 @@ static size_t process_build_test_elf(
                 return 0;
 
         memset(image, 0, 4096 + 128);
-        memcpy(image, "\\x7F" "ELF", 4);
+        memcpy(image, "\x7F" "ELF", 4);
         image[4] = 2;
         image[5] = 1;
         image[6] = 1;
