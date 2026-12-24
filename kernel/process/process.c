@@ -66,7 +66,11 @@ bool process_get_info(u64 id, process_info *info) {
     return false;
 }
 
-void process_task_finished(u64 id, int exit_code) {
+static void process_record_finish(
+    u64 id,
+    process_state state,
+    int exit_code
+) {
     if (!id)
         return;
     for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
@@ -74,7 +78,7 @@ void process_task_finished(u64 id, int exit_code) {
         if (!record->used || record->info.id != id ||
             record->info.state != PROCESS_RUNNING)
             continue;
-        record->info.state = exit_code ? PROCESS_TERMINATED : PROCESS_EXITED;
+        record->info.state = state;
         record->info.exit_code = exit_code;
         if (!record->info.parent_id)
             record->waited = true;
@@ -88,6 +92,14 @@ void process_task_finished(u64 id, int exit_code) {
         }
         return;
     }
+}
+
+void process_task_finished(u64 id, int exit_code) {
+    process_record_finish(id, PROCESS_EXITED, exit_code);
+}
+
+void process_task_terminated(u64 id) {
+    process_record_finish(id, PROCESS_TERMINATED, -1);
 }
 
 bool process_terminate(u64 id) {
