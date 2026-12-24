@@ -30,6 +30,8 @@ jobs:
         run: make test-memory
       - name: Test scheduler core
         run: make test-scheduler
+      - name: Test task lifecycle
+        run: make test-task
       - name: Test ELF64 validation
         run: make test-elf64
       - name: Test syscall interface
