@@ -26,11 +26,11 @@ bool process_get_info(u64 id, process_info *info) {
 }
 
 bool process_terminate(u64 id) {
-    return id == 77;
+    return id == 77 && current_task == 42;
 }
 
 bool process_wait(u64 id, int *exit_code) {
-    if (id != 77 || !exit_code)
+    if (id != 77 || current_task != 42 || !exit_code)
         return false;
     *exit_code = 9;
     return true;
@@ -268,6 +268,7 @@ int main(void) {
         (u64)(user_memory + 2600),
         0
     ) == (u64)-1);
+    assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 77, 0, 0) == (u64)-1);
     current_task = 42;
     assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 77, 0, 0) == 0);
     assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 78, 0, 0) == (u64)-1);
