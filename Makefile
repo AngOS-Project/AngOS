@@ -232,3 +232,24 @@ test-syscall:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86_64 kernel/x86_64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
 	$(BUILD)/syscall_test.exe
+
+USER_CC := $(CC)
+USER_LD := $(LD)
+USER_DIR := $(BUILD)/userspace
+USER_FLAGS := --target=$(TARGET) -m64 -mcmodel=large -mno-red-zone -ffreestanding -fno-stack-protector -fno-pie -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Werror -Iuserspace/include
+USER_APPS := hello args exitcode
+.PHONY: userspace userspace-clean
+userspace: $(addprefix $(USER_DIR)/,$(addsuffix .elf,$(USER_APPS)))
+userspace-clean:
+	rm -rf $(USER_DIR)
+$(USER_DIR)/startup.o: userspace/startup.S
+	@mkdir -p $(dir $@)
+	$(USER_CC) $(USER_FLAGS) -c $< -o $@
+$(USER_DIR)/libc.o: userspace/libc.c userspace/include/angos.h
+	@mkdir -p $(dir $@)
+	$(USER_CC) $(USER_FLAGS) -c $< -o $@
+$(USER_DIR)/%.o: userspace/apps/%.c userspace/include/angos.h
+	@mkdir -p $(dir $@)
+	$(USER_CC) $(USER_FLAGS) -c $< -o $@
+$(USER_DIR)/%.elf: $(USER_DIR)/%.o $(USER_DIR)/startup.o $(USER_DIR)/libc.o userspace/linker.ld
+	$(USER_LD) -m elf_x86_64 -nostdlib -static -z max-page-size=4096 -T userspace/linker.ld $(filter %.o,$^) -o $@
