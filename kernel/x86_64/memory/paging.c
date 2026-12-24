@@ -285,6 +285,13 @@ struct table *paging_create_address_space(void) {
         return clone_supervisor_tree(&pml4, 4);
 }
 
+bool paging_destroy_address_space(struct table *root) {
+        if (!root || root == &pml4 || root == active_root)
+                return false;
+        free_cloned_tables(root, 4);
+        return true;
+}
+
 bool paging_query_user_code(void *virt) {
         u64 v = (u64)virt;
         if (!nx_enabled || !paging_query_user(virt, false))
