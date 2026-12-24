@@ -127,9 +127,19 @@ run: deploy
 		-D qemu/qemu.log
 
 .PHONY: run-fat32
-run-fat32: deploy
+stage-apps: userspace
+	@mkdir -p build/staged-apps
+	cp $(USER_DIR)/hello.elf build/staged-apps/HELLO.ELF
+	cp $(USER_DIR)/args.elf build/staged-apps/ARGS.ELF
+	cp $(USER_DIR)/exitcode.elf build/staged-apps/EXITCODE.ELF
+	cp $(USER_DIR)/input.elf build/staged-apps/INPUT.ELF
+	cp $(USER_DIR)/files.elf build/staged-apps/FILES.ELF
+	cp $(USER_DIR)/pkg.elf build/staged-apps/PKG.ELF
+	cp userspace/packages/hello.pkg build/staged-apps/HELLO.PKG
+
+run-fat32: deploy stage-apps
 	@mkdir -p build
-	python tools/make_fat32_test_disk.py build/fat32-test-disk.img build/AngOS.efi build/AngOS.elf
+	python tools/make_fat32_test_disk.py build/fat32-test-disk.img build/AngOS.efi build/AngOS.elf build/staged-apps
 	cp qemu/UEFI_VARS.fd build/UEFI_VARS_FAT32.fd
 	/mingw64/bin/qemu-system-x86_64.exe \
 		-serial file:angos-fat32-serial.log \
