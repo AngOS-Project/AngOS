@@ -292,6 +292,9 @@ bool init_paging(const tosaithe_loader_data *loader_data) {
                 u64 span = (fb_size + page_offset + PAGE_SIZE - 1) &
                         ~(u64)(PAGE_SIZE - 1);
 
+                if (!span || span - 1 > ~(u64)0 - fb_phys)
+                        return false;
+
                 for (u64 offset = 0; offset < span; offset += PAGE_SIZE) {
                         if (!map_page(
                                 (void *)(fb_phys + offset),
