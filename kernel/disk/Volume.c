@@ -3,6 +3,7 @@
 #include <diagnostics.h>
 #include <disk.h>
 #include <FS.h>
+#include <vfs.h>
 #include <Volume.h>
 #include "../fs/FATCore.h"
 
@@ -202,8 +203,13 @@ bool volume_unmount(unsigned int volume) {
     if (!volume_slot_mounted(volume) || fs_volume_busy(volume))
         return false;
 
-    if (disk_flush_all() != 0)
+    if (!vfs_unmount_volume(volume))
         return false;
+
+    if (disk_flush_all() != 0) {
+        vfs_mount_volume(volume);
+        return false;
+    }
 
     fs_volume_invalidate(volume);
     volumes[volume].disk = VOLUME_DISK_COUNT;
