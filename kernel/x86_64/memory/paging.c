@@ -131,9 +131,8 @@ bool map_page_flags(void *phys, void *virt, u64 flags) {
                 return false;
 
         bool user = (flags & FLAG_US) != 0;
-        if (!user && active_root != &pml4)
-                return false;
-        if (user && (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT || !user_slot(v)))
+        if ((!user && user_slot(v)) ||
+            (user && (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT || !user_slot(v)))
                 return false;
 
         unsigned pml4_idx = (v >> 39) & 0x1FF;
