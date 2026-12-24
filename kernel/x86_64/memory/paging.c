@@ -197,6 +197,30 @@ void *find_physaddr(void *virt) {
         );
 }
 
+bool paging_query_user(void *virt, bool writable) {
+        u64 v = (u64)virt;
+        if (v < 0x10000ULL || v >= USER_ADDRESS_LIMIT)
+                return false;
+
+        u64 required = FLAG_PRESENT | FLAG_US | (writable ? FLAG_RW : 0);
+        u64 entry = pml4.entry[(v >> 39) & 0x1FF];
+        if ((entry & required) != required)
+                return false;
+        struct table *pdpt = (struct table *)(entry & ADDR_MASK);
+        entry = pdpt->entry[(v >> 30) & 0x1FF];
+        if ((entry & required) != required || (entry & FLAG_PS))
+                return false;
+        struct table *pd = (struct table *)(entry & ADDR_MASK);
+        entry = pd->entry[(v >> 21) & 0x1FF];
+        if ((entry & required) != required)
+                return false;
+        if (entry & FLAG_PS)
+                return true;
+        struct table *pt = (struct table *)(entry & ADDR_MASK);
+        entry = pt->entry[(v >> 12) & 0x1FF];
+        return (entry & required) == required;
+}
+
 bool unmap_page(void *virt) {
         u64 v = (u64)virt;
         if (!paging_canonical(v))
