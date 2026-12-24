@@ -8,17 +8,6 @@
 #include "FATCore.h"
 #include <terminal.h>
 
-static void wcatomba(u8 *dest, const wchar *src, size_t count) {
-    for (size_t i = 0; i < count; ++i) {
-        u16 c = src[i];
-
-        if (c <= 0x7F)
-            dest[i] = (u8)c;
-        else
-            dest[i] = '?';
-    }
-}
-
 bool fat_setup(unsigned int disk, unsigned int part) {
     if (!disktable || disk >= 4 || part >= 4) {
         diagnostics_log("FAT32 setup: invalid disk or partition index.");

@@ -10,6 +10,14 @@
 static size_t cursor_x;
 static size_t cursor_y;
 
+static bool framebuffer_valid(void) {
+    if (!fb_addr || !fb_w || !fb_h || !fb_pixperline)
+        return false;
+    if ((size_t)fb_w > (size_t)fb_pixperline / sizeof(pixel_t))
+        return false;
+    return (size_t)fb_h <= fb_size / fb_pixperline;
+}
+
 static const u8 font_upper[26][7] = {
     {14, 17, 17, 31, 17, 17, 17}, {30, 17, 17, 30, 17, 17, 30},
     {14, 17, 16, 16, 16, 17, 14}, {30, 17, 17, 17, 17, 17, 30},
@@ -117,6 +125,9 @@ static void clear_row(u32 y) {
 }
 
 void terminal_clear(void) {
+    if (!framebuffer_valid())
+        return;
+
     for (u32 y = 0; y < fb_h; ++y)
         clear_row(y);
 
@@ -125,10 +136,12 @@ void terminal_clear(void) {
 }
 
 static void scroll(void) {
-    if (fb_h <= CHAR_H)
+    if (fb_h < CHAR_H)
         return;
 
-    for (u32 y = 0; y + CHAR_H < fb_h; ++y) {
+    u32 text_height = (fb_h / CHAR_H) * CHAR_H;
+
+    for (u32 y = 0; y < text_height - CHAR_H; ++y) {
         pixel_t *dst = row_ptr(y);
         pixel_t *src = row_ptr(y + CHAR_H);
 
@@ -136,19 +149,19 @@ static void scroll(void) {
             dst[x] = src[x];
     }
 
-    for (u32 y = fb_h - CHAR_H; y < fb_h; ++y)
+    for (u32 y = text_height - CHAR_H; y < fb_h; ++y)
         clear_row(y);
 }
 
 void terminal_init(void) {
-    if (!fb_addr || !fb_w || !fb_h || !fb_pixperline)
+    if (!framebuffer_valid())
         return;
 
     terminal_clear();
 }
 
 void terminal_putchar(char c) {
-    if (!fb_addr || !fb_w || !fb_h || !fb_pixperline)
+    if (!framebuffer_valid() || fb_w < GLYPH_W || fb_h < CHAR_H)
         return;
 
     if (c == '\r') {
@@ -158,24 +171,24 @@ void terminal_putchar(char c) {
 
     if (c == '\n') {
         cursor_x = 0;
-        cursor_y += CHAR_H;
-
-        if (cursor_y + GLYPH_H > fb_h) {
+        if (cursor_y + CHAR_H + GLYPH_H > fb_h)
             scroll();
-            cursor_y = fb_h - CHAR_H;
-        }
+        else
+            cursor_y += CHAR_H;
 
         return;
     }
 
     if (c == '\b') {
-        if (cursor_x >= CHAR_W)
-            cursor_x -= CHAR_W;
+        if (cursor_x < CHAR_W)
+            return;
 
-        for (u32 gy = 0; gy < GLYPH_H; ++gy) {
+        cursor_x -= CHAR_W;
+
+        for (u32 gy = 0; gy < CHAR_H; ++gy) {
             pixel_t *row = row_ptr((u32)(cursor_y + gy));
 
-            for (u32 gx = 0; gx < GLYPH_W; ++gx)
+            for (u32 gx = 0; gx < CHAR_W && cursor_x + gx < fb_w; ++gx)
                 row[cursor_x + gx] = BG;
         }
 
@@ -184,12 +197,10 @@ void terminal_putchar(char c) {
 
     if (cursor_x + GLYPH_W > fb_w) {
         cursor_x = 0;
-        cursor_y += CHAR_H;
-    }
-
-    if (cursor_y + GLYPH_H > fb_h) {
-        scroll();
-        cursor_y = fb_h - CHAR_H;
+        if (cursor_y + CHAR_H + GLYPH_H > fb_h)
+            scroll();
+        else
+            cursor_y += CHAR_H;
     }
 
     for (unsigned gy = 0; gy < GLYPH_H; ++gy) {

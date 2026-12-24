@@ -11,7 +11,7 @@ CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
           -Ikernel/include \
           -Ikernel/x86_64
 
-ASFLAGS := --target=$(TARGET) -m64 -ffreestanding
+ASFLAGS := --target=$(TARGET) -m64
 
 BUILD := build
 KERNEL := $(BUILD)/AngOS.elf
@@ -36,6 +36,7 @@ KERNEL_C := \
     kernel/libc/kernel.c \
     kernel/libc/mem.c \
     kernel/disk/PIO.c \
+    kernel/disk/block.c \
     kernel/disk/Volume.c \
     kernel/fs/FATCore.c \
     kernel/fs/FATNode.c \
@@ -44,9 +45,12 @@ KERNEL_C := \
     kernel/fs/FATFormat.c \
     kernel/fs/FAT.c \
     kernel/fs/FS.c \
+    kernel/fs/VFS.c \
+    kernel/fs/VFSFAT.c \
     kernel/process/scheduler_core.c \
     kernel/process/task.c \
-    kernel/process/elf64.c
+    kernel/process/elf64.c \
+    kernel/process/process.c
 
 KERNEL_ASM := \
     kernel/x86_64/entry.s \
@@ -63,7 +67,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-elf64
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-task test-elf64 test-process
 
 all: kernel uefi
 
@@ -167,7 +171,7 @@ test-fat-write:
 .PHONY: test-ata-flush
 test-ata-flush:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -DANGOS_ATA_TEST -Itools/ata-tests/include -Ikernel/include -Ikernel/fs kernel/disk/PIO.c tools/ata-tests/ata_flush_test.c -o $(BUILD)/ata_flush_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -DANGOS_ATA_TEST -DANGOS_BLOCK_TEST -Itools/ata-tests/include -Ikernel/include -Ikernel/fs kernel/disk/PIO.c kernel/disk/block.c tools/ata-tests/ata_flush_test.c -o $(BUILD)/ata_flush_test.exe
 	$(BUILD)/ata_flush_test.exe
 
 test-fat-phase2:
@@ -180,12 +184,51 @@ test-memory:
 	$(CC) -std=c11 -Wall -Wextra -DANGOS_MEMORY_TEST -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/memory-tests/physical_memory_test.c -o $(BUILD)/physical_memory_test.exe
 	$(BUILD)/physical_memory_test.exe
 
+test-heap:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/heap-tests/heap_test.c -o $(BUILD)/heap_test.exe
+	$(BUILD)/heap_test.exe
+
 test-scheduler:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/process kernel/process/scheduler_core.c tools/scheduler-tests/scheduler_core_test.c -o $(BUILD)/scheduler_core_test.exe
 	$(BUILD)/scheduler_core_test.exe
 
+test-task:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Ikernel/include -Ikernel/process -Ikernel/x86_64 kernel/process/task.c kernel/process/scheduler_core.c tools/task-tests/task_test.c -Wl,--gc-sections -o $(BUILD)/task_test.exe
+	$(BUILD)/task_test.exe
+
 test-elf64:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/process/elf64.c tools/elf64-tests/elf64_test.c -o $(BUILD)/elf64_test.exe
 	$(BUILD)/elf64_test.exe
+
+test-process:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -DANGOS_PROCESS_TEST -Ikernel/include -Ikernel/x86_64 kernel/process/process.c tools/process-tests/process_test.c -Wl,--gc-sections -o $(BUILD)/process_test.exe
+	$(BUILD)/process_test.exe
+
+.PHONY: test-vfs
+test-vfs:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -DANGOS_VFS_TEST -Ikernel/include kernel/libc/mem.c kernel/fs/VFS.c tools/vfs-tests/vfs_test.c -o $(BUILD)/vfs_test.exe
+	$(BUILD)/vfs_test.exe
+
+.PHONY: test-block
+test-block:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -DANGOS_BLOCK_TEST -Ikernel/include kernel/disk/block.c tools/block-tests/block_test.c -o $(BUILD)/block_test.exe
+	$(BUILD)/block_test.exe
+
+.PHONY: test-volume
+test-volume:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -fno-builtin -Ikernel/include -Ikernel/fs kernel/disk/Volume.c tools/volume-tests/volume_test.c -o $(BUILD)/volume_test.exe
+	$(BUILD)/volume_test.exe
+
+.PHONY: test-syscall
+test-syscall:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86_64 kernel/x86_64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
+	$(BUILD)/syscall_test.exe

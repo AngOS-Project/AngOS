@@ -123,17 +123,23 @@ void *malloc_heap(size_t size, int heap) {
                 return 0;
 
         void *addr = freespace[heap][space].addr;
+        if ((u64)addr > ~(u64)0 - size)
+                return 0;
+
         freespace[heap][space].addr = (void *)((u64)addr + size);
         freespace[heap][space].size -= size;
         allocations[heap][allocation].addr = addr;
         allocations[heap][allocation].size = size;
 
         u64 first_page = (u64)addr & ~(u64)(PAGE_SIZE - 1);
-        u64 end_page = ((u64)addr + size + PAGE_SIZE - 1) & ~(u64)(PAGE_SIZE - 1);
-        for (u64 page_addr = first_page; page_addr < end_page; page_addr += PAGE_SIZE) {
+        u64 end_page = ((u64)addr + size - 1) & ~(u64)(PAGE_SIZE - 1);
+        for (u64 page_addr = first_page;; page_addr += PAGE_SIZE) {
                 void *virt = (void *)page_addr;
-                if (find_physaddr(virt))
+                if (find_physaddr(virt)) {
+                        if (page_addr == end_page)
+                                break;
                         continue;
+                }
                 void *phys = phys_page_alloc();
                 if (!phys) {
                         diagnostics_log("Memory: no physical page was available for a heap mapping.");
@@ -150,6 +156,8 @@ void *malloc_heap(size_t size, int heap) {
                         free(addr);
                         return 0;
                 }
+                if (page_addr == end_page)
+                        break;
         }
         return addr;
 }
@@ -198,27 +206,27 @@ void free(void *addr) {
         allocations[heap][allocation].size = 0;
 
         u64 first_page = address & ~(u64)(PAGE_SIZE - 1);
-        u64 end_page = (address + size + PAGE_SIZE - 1) & ~(u64)(PAGE_SIZE - 1);
-        for (u64 page_addr = first_page; page_addr < end_page; page_addr += PAGE_SIZE) {
+        u64 end_page = (address + size - 1) & ~(u64)(PAGE_SIZE - 1);
+        for (u64 page_addr = first_page;; page_addr += PAGE_SIZE) {
                 bool used = false;
-                u64 page_end = page_addr + PAGE_SIZE;
+                u64 page_last = page_addr + PAGE_SIZE - 1;
                 for (int i = 0; i < ALLOCATIONS; ++i) {
                         if (allocations[heap][i].size == 0)
                                 continue;
                         u64 other_start = (u64)allocations[heap][i].addr;
-                        u64 other_end = other_start + allocations[heap][i].size;
-                        if (other_start < page_end && other_end > page_addr) {
+                        u64 other_last = other_start + allocations[heap][i].size - 1;
+                        if (other_start <= page_last && other_last >= page_addr) {
                                 used = true;
                                 break;
                         }
                 }
-                if (used)
-                        continue;
-                void *phys = find_physaddr((void *)page_addr);
-                if (!phys)
-                        continue;
-                if (unmap_page((void *)page_addr))
-                        phys_page_free((void *)((u64)phys & ~(u64)(PAGE_SIZE - 1)));
+                if (!used) {
+                        void *phys = find_physaddr((void *)page_addr);
+                        if (phys && unmap_page((void *)page_addr))
+                                phys_page_free((void *)((u64)phys & ~(u64)(PAGE_SIZE - 1)));
+                }
+                if (page_addr == end_page)
+                        break;
         }
 }
 
@@ -534,10 +542,10 @@ void init_malloc() {
 	freespace[1][0].size = userspace_stack - userspace_heap;
 }
 
-bool init_paging(void);
+bool init_paging(const tosaithe_loader_data *loader_data);
 
-bool init_memory(void) {
-	if (!init_paging())
+bool init_memory(const tosaithe_loader_data *loader_data) {
+	if (!init_paging(loader_data))
 		return false;
 	init_malloc();
 	return true;

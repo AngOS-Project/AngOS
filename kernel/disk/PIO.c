@@ -6,19 +6,12 @@
 #ifdef ANGOS_ATA_TEST
 #include <ata_test_io.h>
 #else
-#ifdef ANGOS_ATA_TEST
-#include <ata_test_io.h>
-#else
-#ifdef ANGOS_ATA_TEST
-#include <ata_test_io.h>
-#else
 #include <cpu/IO.h>
-#endif
-#endif
 #endif
 #include <syscall.h>
 #include <FS.h>
 #include <Volume.h>
+#include <block.h>
 
 #define PRIMARY 0x1F0
 #define SECOND  0x170
@@ -54,6 +47,9 @@
 
 static u64 disk_capacity[DISKS];
 static u8 disk_flush_flags[DISKS];
+static u32 disk_block_ids[DISKS];
+static bool disk_block_registered[DISKS];
+static unsigned int disk_block_contexts[DISKS];
 
 diskdata *disktable;
 volume_t *volumes;
@@ -222,7 +218,7 @@ bool disk_probe(unsigned int disk, u64 *blocks) {
     return true;
 }
 
-bool disk_read_sector(u64 LBA, void *buffer, unsigned int disk) {
+static bool ata_read_sector_raw(u64 LBA, void *buffer, unsigned int disk) {
     if (!buffer)
         return false;
     if (!ata_request_valid(LBA, 1, disk))
@@ -259,7 +255,7 @@ bool disk_read_sector(u64 LBA, void *buffer, unsigned int disk) {
     return true;
 }
 
-bool disk_write_sector(u64 LBA, const void *buffer, unsigned int disk) {
+static bool ata_write_sector_raw(u64 LBA, const void *buffer, unsigned int disk) {
     if (!buffer || !ata_request_valid(LBA, 1, disk)) {
         diagnostics_log("Disk: rejected a sector write request.");
         return false;
@@ -304,7 +300,7 @@ bool disk_write_sector(u64 LBA, const void *buffer, unsigned int disk) {
     return true;
 }
 
-bool readsectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+static bool ata_read_sectors_raw(u64 LBA, u16 count, void *buffer, unsigned int disk) {
     if (!buffer || !ata_request_valid(LBA, count, disk))
         return false;
 
@@ -355,7 +351,7 @@ bool readsectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
     return true;
 }
 
-bool writesectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+static bool ata_write_sectors_raw(u64 LBA, u16 count, const void *buffer, unsigned int disk) {
     if (!buffer || !ata_request_valid(LBA, count, disk))
         return false;
 
@@ -421,32 +417,109 @@ static bool ata_flush_cache_command(unsigned int disk, u8 command) {
         !(status & (BSY | ERROR | DF));
 }
 
+static bool disk_flush_one(unsigned int disk) {
+    if (disk >= DISKS || disk_capacity[disk] == 0)
+        return false;
+
+    u8 flags = disk_flush_flags[disk];
+    if (!(flags & DISK_WRITE_CACHE_ENABLED))
+        return true;
+
+    bool flushed = false;
+    if (flags & DISK_FLUSH_CACHE_EXT)
+        flushed = ata_flush_cache_command(disk, 0xEA);
+    if (!flushed && (flags & DISK_FLUSH_CACHE))
+        flushed = ata_flush_cache_command(disk, 0xE7);
+    return flushed;
+}
+
 u32 disk_flush_all(void) {
     u32 failures = 0;
-
     for (unsigned int disk = 0; disk < DISKS; ++disk) {
-        if (disk_capacity[disk] == 0)
+        if (!disk_capacity[disk] ||
+            !(disk_flush_flags[disk] & DISK_WRITE_CACHE_ENABLED))
             continue;
-
-        u8 flags = disk_flush_flags[disk];
-        if (!(flags & DISK_WRITE_CACHE_ENABLED))
-            continue;
-
-        bool flushed = false;
-
-        if (flags & DISK_FLUSH_CACHE_EXT)
-            flushed = ata_flush_cache_command(disk, 0xEA);
-
-        if (!flushed && (flags & DISK_FLUSH_CACHE))
-            flushed = ata_flush_cache_command(disk, 0xE7);
-
+        u32 block_id = 0;
+        bool flushed = disk_block_device_id(disk, &block_id)
+            ? block_flush(block_id) : disk_flush_one(disk);
         if (!flushed) {
             diagnostics_log("Disk: cached writes could not be flushed during shutdown.");
             ++failures;
         }
     }
-
     return failures;
+}
+
+static bool ata_block_read(void *context, u64 lba, u32 count, void *buffer) {
+    unsigned int disk = *(unsigned int *)context;
+    return ata_read_sectors_raw(lba, (u16)count, buffer, disk);
+}
+
+static bool ata_block_write(void *context, u64 lba, u32 count, const void *buffer) {
+    unsigned int disk = *(unsigned int *)context;
+    return ata_write_sectors_raw(lba, (u16)count, buffer, disk);
+}
+
+static bool ata_block_flush(void *context) {
+    unsigned int disk = *(unsigned int *)context;
+    return disk_flush_one(disk);
+}
+
+bool disk_block_device_id(unsigned int disk, u32 *id) {
+    if (disk >= DISKS || !id || !disk_block_registered[disk])
+        return false;
+    *id = disk_block_ids[disk];
+    return true;
+}
+
+static void disk_register_block_devices(void) {
+    if (!block_init())
+        return;
+    const block_device_operations operations = {
+        .sector_count = 0,
+        .sector_size = SECTOR_SIZE,
+        .read = ata_block_read,
+        .write = ata_block_write,
+        .flush = ata_block_flush
+    };
+
+    for (unsigned int disk = 0; disk < DISKS; ++disk) {
+        if (!disk_capacity[disk] || disk_block_registered[disk])
+            continue;
+        block_device_operations device = operations;
+        device.sector_count = disk_capacity[disk];
+        disk_block_contexts[disk] = disk;
+        if (block_register(&device, &disk_block_contexts[disk], &disk_block_ids[disk]))
+            disk_block_registered[disk] = true;
+    }
+}
+
+bool disk_read_sector(u64 LBA, void *buffer, unsigned int disk) {
+    u32 id;
+    if (disk_block_device_id(disk, &id))
+        return block_read(id, LBA, 1, buffer);
+    return ata_read_sector_raw(LBA, buffer, disk);
+}
+
+bool disk_write_sector(u64 LBA, const void *buffer, unsigned int disk) {
+    u32 id;
+    if (disk_block_device_id(disk, &id))
+        return block_write(id, LBA, 1, buffer);
+    return ata_write_sector_raw(LBA, buffer, disk);
+}
+
+bool readsectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+    u32 id;
+    if (disk_block_device_id(disk, &id))
+        return block_read(id, LBA, count, buffer);
+    return ata_read_sectors_raw(LBA, count, buffer, disk);
+}
+
+bool writesectorpio(u64 LBA, u16 count, void *buffer, unsigned int disk) {
+    u32 id;
+    if (disk_block_device_id(disk, &id))
+        return block_write(id, LBA, count, buffer);
+    return ata_write_sectors_raw(LBA, count, buffer, disk);
 }
 
 void init_disk(void) {
@@ -477,6 +550,8 @@ void init_disk(void) {
         if (disk_probe(disk, &detected_blocks))
             disktable[disk].blocks = detected_blocks;
     }
+
+    disk_register_block_devices();
 
 #ifndef ANGOS_ATA_TEST
     volume_manager_scan();

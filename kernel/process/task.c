@@ -2,17 +2,22 @@
 #include <stdlib.h>
 #include <string.h>
 #include <task.h>
+#include <syscall.h>
+#include <process.h>
+#include <memory/paging.h>
 #include "scheduler_core.h"
 
 typedef struct {
     u64 id;
     task_state state;
     u64 switches;
+    u64 rflags;
     u64 stack_pointer;
     void *stack_allocation;
     size_t stack_size;
     task_entry entry;
     void *argument;
+    struct table *address_space;
 } task_record;
 
 static task_record task_table[TASK_MAX_COUNT];
@@ -22,6 +27,16 @@ static bool task_system_ready;
 
 extern void task_context_switch(u64 *old_stack_pointer, u64 new_stack_pointer);
 
+static u64 task_read_flags(void) {
+    u64 flags;
+    __asm__ volatile("pushfq; pop %0" : "=r"(flags));
+    return flags;
+}
+
+static void task_restore_flags(u64 flags) {
+    __asm__ volatile("push %0; popfq" :: "r"(flags) : "memory", "cc");
+}
+
 static void task_reap_finished(void) {
     for (u32 i = 0; i < TASK_MAX_COUNT; ++i) {
         task_record *task = &task_table[i];
@@ -29,6 +44,8 @@ static void task_reap_finished(void) {
         if (i == current_task || task->state != TASK_FINISHED)
             continue;
 
+        if (task->address_space && task->address_space != paging_kernel_address_space())
+            paging_destroy_address_space(task->address_space);
         if (task->stack_allocation)
             free(task->stack_allocation);
 
@@ -53,6 +70,7 @@ static u32 task_pick_next(void) {
 static bool task_switch(bool requeue_current) {
     u32 previous = current_task;
     task_record *old_task = &task_table[previous];
+    old_task->rflags = task_read_flags();
 
     if (requeue_current && old_task->state == TASK_RUNNING)
         old_task->state = TASK_READY;
@@ -66,19 +84,30 @@ static bool task_switch(bool requeue_current) {
     }
 
     task_record *next_task = &task_table[next];
+    struct table *root = next_task->address_space ? next_task->address_space : paging_kernel_address_space();
+    if (!paging_activate_address_space(root)) {
+        if (old_task->state == TASK_READY)
+            old_task->state = TASK_RUNNING;
+        return false;
+    }
+
     next_task->state = TASK_RUNNING;
     ++next_task->switches;
     current_task = next;
 
     task_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
     task_reap_finished();
+    task_restore_flags(task_table[current_task].rflags);
     return true;
 }
 
 static void task_bootstrap(void) {
+    task_reap_finished();
     task_record *task = &task_table[current_task];
     task_entry entry = task->entry;
     void *argument = task->argument;
+    u64 flags = task->rflags;
+    task_restore_flags(flags);
 
     if (entry)
         entry(argument);
@@ -128,7 +157,7 @@ u64 task_create(task_entry entry, void *argument, size_t stack_size) {
         return 0;
 
     u64 top = ((u64)stack + stack_size) & ~(u64)15U;
-    top -= 2U * sizeof(u64);
+    top -= sizeof(u64);
     u64 *saved = (u64 *)top;
 
     *--saved = (u64)task_bootstrap;
@@ -143,6 +172,7 @@ u64 task_create(task_entry entry, void *argument, size_t stack_size) {
     memset(task, 0, sizeof(*task));
     task->id = next_task_id++;
     task->state = TASK_READY;
+    task->rflags = task_read_flags();
     task->stack_pointer = (u64)saved;
     task->stack_allocation = stack;
     task->stack_size = stack_size;
@@ -160,10 +190,10 @@ bool task_yield(void) {
 }
 
 bool task_block(u64 id) {
-    if (!task_system_ready || id == 0)
+    if (!task_system_ready)
         return false;
 
-    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+    for (u32 i = 0; i < TASK_MAX_COUNT; ++i) {
         task_record *task = &task_table[i];
 
         if (task->id != id || task->state == TASK_UNUSED ||
@@ -188,10 +218,10 @@ bool task_block(u64 id) {
 }
 
 bool task_unblock(u64 id) {
-    if (!task_system_ready || id == 0)
+    if (!task_system_ready)
         return false;
 
-    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+    for (u32 i = 0; i < TASK_MAX_COUNT; ++i) {
         task_record *task = &task_table[i];
 
         if (task->id == id && task->state == TASK_BLOCKED) {
@@ -203,12 +233,14 @@ bool task_unblock(u64 id) {
     return false;
 }
 
-void task_exit(void) {
+void task_exit_with_code(int exit_code) {
     if (!task_system_ready || current_task == 0) {
         for (;;)
             __asm__ volatile("cli; hlt");
     }
 
+    syscall_task_cleanup(task_table[current_task].id);
+    process_task_finished(task_table[current_task].id, exit_code);
     task_table[current_task].state = TASK_FINISHED;
 
     if (!task_switch(false)) {
@@ -218,6 +250,10 @@ void task_exit(void) {
 
     for (;;)
         __asm__ volatile("cli; hlt");
+}
+
+void task_exit(void) {
+    task_exit_with_code(0);
 }
 
 u32 task_count(void) {
@@ -255,5 +291,45 @@ bool task_get_info(u64 id, task_info *info) {
         return true;
     }
 
+    return false;
+}
+
+bool task_cancel(u64 id) {
+    if (!task_system_ready || id == 0)
+        return false;
+
+    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+        task_record *task = &task_table[i];
+        if (task->id != id ||
+            (task->state != TASK_READY && task->state != TASK_BLOCKED))
+            continue;
+
+        syscall_task_cleanup(task->id);
+        process_task_terminated(task->id);
+        task->state = TASK_FINISHED;
+        task_reap_finished();
+        return task_table[i].state == TASK_UNUSED;
+    }
+
+    return false;
+}
+
+bool task_set_address_space(u64 id, struct table *root) {
+    if (!root || root == paging_kernel_address_space() ||
+        ((u64)root & (PAGE_SIZE - 1)) || !find_physaddr(root))
+        return false;
+
+    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+        if (task_table[i].address_space == root)
+            return false;
+    }
+
+    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+        task_record *task = &task_table[i];
+        if (task->id == id && task->state == TASK_READY && !task->address_space) {
+            task->address_space = root;
+            return true;
+        }
+    }
     return false;
 }
