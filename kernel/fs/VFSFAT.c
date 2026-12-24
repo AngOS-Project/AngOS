@@ -64,6 +64,11 @@ static size_t vfs_fat_write(void *context, void *handle, const void *buffer, siz
     return fwrite(buffer, size, (FILE *)handle);
 }
 
+static int vfs_fat_seek(void *context, void *handle, long long offset, u32 origin) {
+    (void)context;
+    return fseek((FILE *)handle, offset, (fpos_t)origin);
+}
+
 static int vfs_fat_close(void *context, void *handle) {
     (void)context;
     return fclose((FILE *)handle);
@@ -90,6 +95,34 @@ static bool vfs_fat_stat(void *opaque, const char *path, vfs_node_info *info) {
     info->size = fsize(file);
     info->type = VFS_NODE_FILE;
     return fclose(file) == 0;
+}
+
+static int vfs_fat_remove(void *opaque, const char *path) {
+    vfs_fat_context *context = opaque;
+    char full_path[VFS_PATH_MAX];
+    return vfs_fat_path(context, path, full_path) &&
+        fremove(full_path) == FREMOVE_OK ? 0 : -1;
+}
+
+static int vfs_fat_mkdir(void *opaque, const char *path) {
+    vfs_fat_context *context = opaque;
+    char full_path[VFS_PATH_MAX];
+    return vfs_fat_path(context, path, full_path) &&
+        fnewdirectory(full_path) == FNEWDIRECTORY_OK ? 0 : -1;
+}
+
+static int vfs_fat_rmdir(void *opaque, const char *path) {
+    vfs_fat_context *context = opaque;
+    char full_path[VFS_PATH_MAX];
+    return vfs_fat_path(context, path, full_path) &&
+        fremovedirectory(full_path) == FREMOVEDIRECTORY_OK ? 0 : -1;
+}
+
+static int vfs_fat_rename(void *opaque, const char *path, const char *new_name) {
+    vfs_fat_context *context = opaque;
+    char full_path[VFS_PATH_MAX];
+    return vfs_fat_path(context, path, full_path) &&
+        frename(full_path, (char *)new_name) == FRENAME_OK ? 0 : -1;
 }
 
 static bool vfs_fat_opendir(void *opaque, const char *path, void **handle) {
@@ -130,8 +163,13 @@ static const vfs_operations fat_operations = {
     .open = vfs_fat_open,
     .read = vfs_fat_read,
     .write = vfs_fat_write,
+    .seek = vfs_fat_seek,
     .close = vfs_fat_close,
     .stat = vfs_fat_stat,
+    .remove = vfs_fat_remove,
+    .mkdir = vfs_fat_mkdir,
+    .rmdir = vfs_fat_rmdir,
+    .rename = vfs_fat_rename,
     .opendir = vfs_fat_opendir,
     .readdir = vfs_fat_readdir,
     .closedir = vfs_fat_closedir
