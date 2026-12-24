@@ -59,6 +59,11 @@ void task_exit(void) {
     assert(0);
 }
 
+void task_exit_with_code(int exit_code) {
+    (void)exit_code;
+    assert(0);
+}
+
 bool paging_query_user(void *address, bool writable) {
     (void)writable;
     u64 value = (u64)address;
