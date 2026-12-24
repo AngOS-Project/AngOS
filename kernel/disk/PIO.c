@@ -425,31 +425,33 @@ static bool ata_flush_cache_command(unsigned int disk, u8 command) {
         !(status & (BSY | ERROR | DF));
 }
 
+static bool disk_flush_one(unsigned int disk) {
+    if (disk >= DISKS || disk_capacity[disk] == 0)
+        return false;
+
+    u8 flags = disk_flush_flags[disk];
+    if (!(flags & DISK_WRITE_CACHE_ENABLED))
+        return true;
+
+    bool flushed = false;
+    if (flags & DISK_FLUSH_CACHE_EXT)
+        flushed = ata_flush_cache_command(disk, 0xEA);
+    if (!flushed && (flags & DISK_FLUSH_CACHE))
+        flushed = ata_flush_cache_command(disk, 0xE7);
+    return flushed;
+}
+
 u32 disk_flush_all(void) {
     u32 failures = 0;
-
     for (unsigned int disk = 0; disk < DISKS; ++disk) {
-        if (disk_capacity[disk] == 0)
+        if (!disk_capacity[disk] ||
+            !(disk_flush_flags[disk] & DISK_WRITE_CACHE_ENABLED))
             continue;
-
-        u8 flags = disk_flush_flags[disk];
-        if (!(flags & DISK_WRITE_CACHE_ENABLED))
-            continue;
-
-        bool flushed = false;
-
-        if (flags & DISK_FLUSH_CACHE_EXT)
-            flushed = ata_flush_cache_command(disk, 0xEA);
-
-        if (!flushed && (flags & DISK_FLUSH_CACHE))
-            flushed = ata_flush_cache_command(disk, 0xE7);
-
-        if (!flushed) {
+        if (!disk_flush_one(disk)) {
             diagnostics_log("Disk: cached writes could not be flushed during shutdown.");
             ++failures;
         }
     }
-
     return failures;
 }
 
@@ -464,8 +466,8 @@ static bool ata_block_write(void *context, u64 lba, u32 count, const void *buffe
 }
 
 static bool ata_block_flush(void *context) {
-    (void)context;
-    return disk_flush_all() == 0;
+    unsigned int disk = *(unsigned int *)context;
+    return disk_flush_one(disk);
 }
 
 bool disk_block_device_id(unsigned int disk, u32 *id) {
