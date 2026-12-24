@@ -2284,6 +2284,32 @@ static void shell_install_app(const char *argument) {
     if (written != size || closed) {
         vfs_remove(destination); terminal_write("install: write failed\n"); return;
     }
+    vfs_file *verify = vfs_open(destination, VFS_OPEN_READ);
+    if (!verify) {
+        vfs_remove(destination);
+        terminal_write("install: cannot verify installation\n"); return;
+    }
+    vfs_file *original = vfs_open(source, VFS_OPEN_READ);
+    if (!original) {
+        vfs_close(verify); vfs_remove(destination);
+        terminal_write("install: cannot reopen source\n"); return;
+    }
+    bool valid = true;
+    u8 a[512], b[512];
+    size_t remaining = size;
+    while (remaining) {
+        size_t n = remaining > sizeof(a) ? sizeof(a) : remaining;
+        size_t x = vfs_read(original, a, n), y = vfs_read(verify, b, n);
+        if (x != n || y != n) { valid = false; break; }
+        for (size_t i = 0; i < n; ++i) if (a[i] != b[i]) { valid = false; break; }
+        if (!valid) break;
+        remaining -= n;
+    }
+    if (vfs_close(original) || vfs_close(verify)) valid = false;
+    if (!valid) {
+        vfs_remove(destination);
+        terminal_write("install: verification failed\n"); return;
+    }
     terminal_write("install: installed "); terminal_write(target); terminal_write("\n");
 }
 
