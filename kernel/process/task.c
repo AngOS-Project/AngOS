@@ -3,6 +3,7 @@
 #include <string.h>
 #include <task.h>
 #include <syscall.h>
+#include <process.h>
 #include <memory/paging.h>
 #include "scheduler_core.h"
 
@@ -239,6 +240,7 @@ void task_exit(void) {
     }
 
     syscall_task_cleanup(task_table[current_task].id);
+    process_task_finished(task_table[current_task].id, 0);
     task_table[current_task].state = TASK_FINISHED;
 
     if (!task_switch(false)) {
@@ -299,6 +301,7 @@ bool task_cancel(u64 id) {
             continue;
 
         syscall_task_cleanup(task->id);
+        process_task_finished(task->id, -1);
         task->state = TASK_FINISHED;
         task_reap_finished();
         return task_table[i].state == TASK_UNUSED;
