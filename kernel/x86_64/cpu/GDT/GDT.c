@@ -41,7 +41,9 @@ TSS_t TSS;
 
 void flushregs();
 
-void gdtadd(u32 base, u32 size, u8 access, bool longcode) {
+static void gdtadd(u32 base, u32 size, u8 access, bool longcode) {
+	if (GDT_entry >= ENTRIES)
+		return;
 	gdt_entry *sector = &GDT[GDT_entry];
 
 	size >>= 12;
