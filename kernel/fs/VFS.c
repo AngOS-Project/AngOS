@@ -64,8 +64,9 @@ static bool vfs_normalize(const char *input, char output[VFS_PATH_MAX]) {
 }
 
 static bool vfs_valid_ops(const vfs_operations *ops) {
-    return ops && ops->open && ops->read && ops->write && ops->close &&
-        ops->stat && ops->opendir && ops->readdir && ops->closedir;
+    return ops && ops->open && ops->read && ops->write && ops->seek &&
+        ops->close && ops->stat && ops->remove && ops->mkdir && ops->rmdir &&
+        ops->rename && ops->opendir && ops->readdir && ops->closedir;
 }
 
 static vfs_mount_record *vfs_resolve(const char *path, const char **relative) {
@@ -198,6 +199,55 @@ size_t vfs_write(vfs_file *file, const void *buffer, size_t size) {
         return 0;
     return file->mount->operations->write(
         file->mount->context, file->handle, buffer, size);
+}
+
+int vfs_seek(vfs_file *file, long long offset, u32 origin) {
+    if (!file || !file->mount || !file->handle || origin > 2U)
+        return -1;
+    return file->mount->operations->seek(
+        file->mount->context, file->handle, offset, origin);
+}
+
+static int vfs_path_operation(
+    const char *path,
+    int operation,
+    const char *new_name
+) {
+    if (!vfs_ready)
+        return -1;
+    char normalized[VFS_PATH_MAX];
+    const char *relative;
+    if (!vfs_normalize(path, normalized))
+        return -1;
+    vfs_mount_record *mount = vfs_resolve(normalized, &relative);
+    if (!mount)
+        return -1;
+    switch (operation) {
+        case 0: return mount->operations->remove(mount->context, relative);
+        case 1: return mount->operations->mkdir(mount->context, relative);
+        case 2: return mount->operations->rmdir(mount->context, relative);
+        case 3:
+            if (!new_name || !new_name[0])
+                return -1;
+            return mount->operations->rename(mount->context, relative, new_name);
+        default: return -1;
+    }
+}
+
+int vfs_remove(const char *path) {
+    return vfs_path_operation(path, 0, 0);
+}
+
+int vfs_mkdir(const char *path) {
+    return vfs_path_operation(path, 1, 0);
+}
+
+int vfs_rmdir(const char *path) {
+    return vfs_path_operation(path, 2, 0);
+}
+
+int vfs_rename(const char *path, const char *new_name) {
+    return vfs_path_operation(path, 3, new_name);
 }
 
 int vfs_close(vfs_file *file) {
