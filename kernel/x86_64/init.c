@@ -251,8 +251,8 @@ static bool run_userspace_demo(bool syscall_ready) {
         if (!root)
                 return false;
 
-        void *code_page = phys_page_alloc();
-        void *stack_page = phys_page_alloc();
+        void *code_page = phys_page_alloc_below(0x100000000ULL);
+        void *stack_page = phys_page_alloc_below(0x100000000ULL);
         if (!code_page || !stack_page) {
                 if (code_page)
                         phys_page_free(code_page);
