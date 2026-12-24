@@ -278,7 +278,7 @@ void init(tosaithe_loader_data *loader_data) {
         diagnostics_log("Boot: IDT initialized.");
         terminal_write("IDT PASS\n");
 
-        if (!init_memory()) {
+        if (!init_memory(loader_data)) {
                 diagnostics_log("Boot failure: paging or heap initialization failed.");
                 terminal_write("PAGING FAIL\n");
                 diagnostics_panic("Paging initialization failed (software)", 0, 0, false, 0, false, 0);
