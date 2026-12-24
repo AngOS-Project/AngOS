@@ -227,7 +227,10 @@ bool unmap_page(void *virt) {
         return true;
 }
 
-bool init_paging(void) {
+bool init_paging(const tosaithe_loader_data *loader_data) {
+        if (!loader_data || !loader_data->kern_map || !loader_data->kern_map_entries)
+                return false;
+
         memset(&pml4, 0, sizeof(pml4));
 
         for (u64 addr = 0;
@@ -237,15 +240,45 @@ bool init_paging(void) {
                         return false;
         }
 
-        for (size_t offset = 0;
-             offset < kernel_size;
-             offset += PAGE_SIZE) {
-                if (!map_page(
-                        (void *)((u64)kernel_paddr + offset),
-                        (void *)((u64)kernel_vaddr + offset)
-                ))
+        for (u32 i = 0; i < loader_data->kern_map_entries; ++i) {
+                const tsbp_kernel_mapping *mapping = &loader_data->kern_map[i];
+                u64 phys = mapping->base_phys;
+                u64 virt = mapping->base_virt;
+                u64 length = mapping->length;
+                u64 offset = virt & (PAGE_SIZE - 1);
+
+                if (!length || (phys & (PAGE_SIZE - 1)) != offset ||
+                    length > ~(u64)0 - offset - (PAGE_SIZE - 1))
                         return false;
+
+                u64 span = (length + offset + PAGE_SIZE - 1) &
+                        ~(u64)(PAGE_SIZE - 1);
+                phys -= offset;
+                virt -= offset;
+
+                if (span - 1 > ~(u64)0 - phys ||
+                    span - 1 > ~(u64)0 - virt)
+                        return false;
+
+                for (u64 page = 0; page < span; page += PAGE_SIZE) {
+                        void *v = (void *)(virt + page);
+                        void *p = (void *)(phys + page);
+                        void *existing = find_physaddr(v);
+                        if (existing) {
+                                if (existing != p)
+                                        return false;
+                        } else if (!map_page(p, v)) {
+                                return false;
+                        }
+                }
         }
+
+        u64 stack;
+        __asm__ volatile("mov %%rsp, %0" : "=r"(stack));
+        if (!find_physaddr((void *)&pml4) ||
+            !find_physaddr((void *)&init_paging) ||
+            !find_physaddr((void *)stack))
+                return false;
 
         if (fb_addr && fb_size) {
                 u64 address = (u64)fb_addr;
