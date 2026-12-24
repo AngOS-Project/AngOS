@@ -26,8 +26,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y clang lld nasm make
-      - name: Test memory management
+      - name: Test physical memory management
         run: make test-memory
+      - name: Test kernel heap
+        run: make test-heap
       - name: Test scheduler core
         run: make test-scheduler
       - name: Test task lifecycle
