@@ -173,8 +173,16 @@ static u64 process_create_elf_internal(
     if (!context)
         return 0;
 
+    struct table *previous_root = paging_active_address_space();
+    if (!previous_root ||
+        !paging_activate_address_space(paging_kernel_address_space())) {
+        context->used = false;
+        return 0;
+    }
+
     struct table *root = paging_create_address_space();
     if (!root) {
+        paging_activate_address_space(previous_root);
         context->used = false;
         return 0;
     }
@@ -196,7 +204,7 @@ static u64 process_create_elf_internal(
     if (loaded)
         loaded = paging_query_user_code((void *)image.entry);
 
-    if (!paging_activate_address_space(paging_kernel_address_space())) {
+    if (!paging_activate_address_space(previous_root)) {
         for (;;)
             __asm__ volatile("cli; hlt");
     }
