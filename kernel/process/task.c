@@ -88,6 +88,7 @@ static bool task_switch(bool requeue_current) {
 }
 
 static void task_bootstrap(void) {
+    task_reap_finished();
     task_record *task = &task_table[current_task];
     task_entry entry = task->entry;
     void *argument = task->argument;
