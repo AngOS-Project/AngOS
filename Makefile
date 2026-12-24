@@ -67,7 +67,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-vfs test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-elf64
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-elf64
 
 all: kernel uefi
 
@@ -199,3 +199,9 @@ test-vfs:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/fs/VFS.c tools/vfs-tests/vfs_test.c -o $(BUILD)/vfs_test.exe
 	$(BUILD)/vfs_test.exe
+
+.PHONY: test-block
+test-block:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/disk/block.c tools/block-tests/block_test.c -o $(BUILD)/block_test.exe
+	$(BUILD)/block_test.exe
