@@ -77,6 +77,8 @@ int main(void){
     assert(vfs_seek(file,0,0)==0);
     assert(vfs_close(file)==0);
     assert(vfs_mkdir("/mnt/test/newdir")==0);
+    assert(vfs_remove("/mnt/test")==-1);
+    assert(vfs_rmdir("/mnt/test")==-1);
     assert(vfs_remove("/mnt/test/file")==0);
     assert(vfs_rename("/mnt/test/file","renamed")==0);
 
