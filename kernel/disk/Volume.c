@@ -59,12 +59,16 @@ static bool volume_probe_partition(
     part->fsdata = 0;
 
     fat_native_volume native;
-    if (!fat_native_mount(&native, disk, partition))
+    if (!fat_native_mount(&native, disk, partition)) {
+        memset(part, 0, sizeof(*part));
         return false;
+    }
 
     part->fs = volume_fs_from_bits(native.fat_bits);
-    if (part->fs == none)
+    if (part->fs == none) {
+        memset(part, 0, sizeof(*part));
         return false;
+    }
     unsigned int assigned_volume = LETTERS;
     return volume_mount_partition(disk, partition, &assigned_volume);
 }
@@ -188,6 +192,110 @@ static bool volume_partition_type_supported(u8 type) {
         type != MBR_GPT_PROTECTIVE;
 }
 
+static bool volume_is_extended_type(u8 type) {
+    return type == MBR_EXTENDED_CHS || type == MBR_EXTENDED_LBA ||
+        type == MBR_LINUX_EXTENDED;
+}
+
+static bool volume_ranges_overlap(u64 first_start, u64 first_end,
+                                  u64 second_start, u64 second_end) {
+    return first_start < second_end && second_start < first_end;
+}
+
+static int volume_find_free_partition(unsigned int disk) {
+    for (unsigned int i = 0; i < VOLUME_PARTITION_COUNT; ++i) {
+        if (disktable[disk].parts[i].loc == 0 &&
+            disktable[disk].parts[i].size == 0)
+            return (int)i;
+    }
+    return -1;
+}
+
+static bool volume_partition_overlaps(
+    unsigned int disk,
+    u64 start,
+    u64 end
+) {
+    for (unsigned int i = 0; i < VOLUME_PARTITION_COUNT; ++i) {
+        const partinfo *part = &disktable[disk].parts[i];
+        if (!part->loc || !part->size ||
+            part->loc > 0xFFFFFFFFFFFFFFFFULL - part->size)
+            continue;
+        if (volume_ranges_overlap(start, end, part->loc, part->loc + part->size))
+            return true;
+    }
+    return false;
+}
+
+static void volume_scan_ebr(
+    unsigned int disk,
+    u64 extended_start,
+    u64 extended_end
+) {
+    u64 current_ebr = extended_start;
+    u64 visited[128];
+    u32 visited_count = 0;
+
+    while (visited_count < 128) {
+        if (current_ebr < extended_start || current_ebr >= extended_end ||
+            current_ebr >= disktable[disk].blocks)
+            break;
+
+        bool repeated = false;
+        for (u32 i = 0; i < visited_count; ++i) {
+            if (visited[i] == current_ebr) {
+                repeated = true;
+                break;
+            }
+        }
+        if (repeated)
+            break;
+        visited[visited_count++] = current_ebr;
+
+        u8 ebr[SECTOR_SIZE];
+        if (!disk_read_sector(current_ebr, ebr, disk) ||
+            ebr[MBR_SIGNATURE_OFFSET] != 0x55 ||
+            ebr[MBR_SIGNATURE_OFFSET + 1] != 0xAA)
+            break;
+
+        const u8 *logical = &ebr[MBR_PARTITION_TABLE_OFFSET];
+        u8 logical_type = logical[4];
+        u32 logical_offset = volume_read_u32(&logical[8]);
+        u32 logical_count = volume_read_u32(&logical[12]);
+        if (volume_partition_type_supported(logical_type) &&
+            !volume_is_extended_type(logical_type) &&
+            logical_offset && logical_count) {
+            u64 logical_start = current_ebr + (u64)logical_offset;
+            u64 logical_end = logical_start + (u64)logical_count;
+            if (logical_start > current_ebr && logical_end > logical_start &&
+                logical_start >= extended_start && logical_end <= extended_end &&
+                logical_end <= disktable[disk].blocks &&
+                !volume_partition_overlaps(disk, logical_start, logical_end)) {
+                int slot = volume_find_free_partition(disk);
+                if (slot >= 0)
+                    volume_probe_partition(disk, (unsigned int)slot,
+                                           logical_start, logical_end);
+            }
+        }
+
+        const u8 *link = logical + MBR_ENTRY_SIZE;
+        u8 link_type = link[4];
+        u32 link_offset = volume_read_u32(&link[8]);
+        u32 link_count = volume_read_u32(&link[12]);
+        if (!volume_is_extended_type(link_type) ||
+            !link_offset || !link_count)
+            break;
+
+        u64 next_ebr = extended_start + (u64)link_offset;
+        u64 link_end = next_ebr + (u64)link_count;
+        if (next_ebr <= extended_start || link_end <= next_ebr ||
+            next_ebr < extended_start || link_end > extended_end ||
+            link_end > disktable[disk].blocks)
+            break;
+        current_ebr = next_ebr;
+    }
+}
+
 static bool volume_slot_mounted(unsigned int volume) {
     if (!volumes || volume >= LETTERS)
         return false;
@@ -249,6 +357,8 @@ void volume_manager_scan(void) {
         if (disktable[disk].blocks == 0)
             continue;
 
+        memset(disktable[disk].parts, 0, sizeof(disktable[disk].parts));
+
         u8 mbr[SECTOR_SIZE];
         u32 block_id = 0;
         block_device_info device_info;
@@ -280,6 +390,8 @@ void volume_manager_scan(void) {
         bool rejected[VOLUME_PARTITION_COUNT] = {false, false, false, false};
         u64 starts[VOLUME_PARTITION_COUNT] = {0, 0, 0, 0};
         u64 ends[VOLUME_PARTITION_COUNT] = {0, 0, 0, 0};
+        u64 extended_start = 0;
+        u64 extended_end = 0;
 
         for (unsigned int partition = 0; partition < VOLUME_PARTITION_COUNT; ++partition) {
             const u8 *entry = &mbr[MBR_PARTITION_TABLE_OFFSET + partition * MBR_ENTRY_SIZE];
@@ -289,8 +401,17 @@ void volume_manager_scan(void) {
             u32 sector_count = volume_read_u32(&entry[12]);
             u64 end_lba = (u64)start_lba + (u64)sector_count;
 
-            if ((boot_flag != 0x00 && boot_flag != 0x80) ||
-                !volume_partition_type_supported(type) ||
+            if (boot_flag != 0x00 && boot_flag != 0x80)
+                continue;
+            if (volume_is_extended_type(type)) {
+                if (start_lba && sector_count && end_lba > start_lba &&
+                    end_lba <= disktable[disk].blocks && !extended_start) {
+                    extended_start = start_lba;
+                    extended_end = end_lba;
+                }
+                continue;
+            }
+            if (!volume_partition_type_supported(type) ||
                 start_lba == 0 || sector_count == 0 ||
                 end_lba > 0x100000000ULL ||
                 end_lba > disktable[disk].blocks)
@@ -307,7 +428,8 @@ void volume_manager_scan(void) {
             for (unsigned int right = left + 1; right < VOLUME_PARTITION_COUNT; ++right) {
                 if (!candidate[right])
                     continue;
-                if (starts[left] < ends[right] && starts[right] < ends[left]) {
+                if (volume_ranges_overlap(starts[left], ends[left],
+                                          starts[right], ends[right])) {
                     rejected[left] = true;
                     rejected[right] = true;
                 }
@@ -317,10 +439,11 @@ void volume_manager_scan(void) {
         for (unsigned int partition = 0; partition < VOLUME_PARTITION_COUNT; ++partition) {
             if (!candidate[partition] || rejected[partition])
                 continue;
-
-            volume_probe_partition(
-                disk, partition, starts[partition], ends[partition]);
+            volume_probe_partition(disk, partition, starts[partition], ends[partition]);
         }
+
+        if (extended_start && extended_end > extended_start)
+            volume_scan_ebr(disk, extended_start, extended_end);
     }
 }
 
