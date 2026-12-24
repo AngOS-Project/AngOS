@@ -67,12 +67,15 @@ static bool syscall_copy_to_user(u64 destination, const void *source, size_t len
     return true;
 }
 
-static bool syscall_copy_user_argument(char output[128], u64 address) {
+static bool syscall_copy_user_argument(
+    char output[PROCESS_ARGUMENT_LENGTH],
+    u64 address
+) {
     if (!output || address < 0x10000ULL ||
         address >= SYSCALL_USER_LIMIT)
         return false;
 
-    for (u32 i = 0; i < 128; ++i) {
+    for (u32 i = 0; i < PROCESS_ARGUMENT_LENGTH; ++i) {
         u64 current = address + i;
         if (current >= SYSCALL_USER_LIMIT ||
             !paging_query_user((void *)current, false))
