@@ -31,7 +31,7 @@ static void build_header(u8 *image, u16 program_count) {
     put16(image + 16, 2);
     put16(image + 18, 62);
     put32(image + 20, 1);
-    put64(image + 24, 0x400000U);
+    put64(image + 24, ELF64_USER_BASEU);
     put64(image + 32, 64);
     put16(image + 52, 64);
     put16(image + 54, 56);
@@ -61,17 +61,17 @@ int main(void) {
     elf64_image parsed;
 
     build_header(image, 1);
-    build_load_header(image + 64, 5, 0x100, 0x400000, 4, 8);
+    build_load_header(image + 64, 5, 0x100, ELF64_USER_BASE, 4, 8);
     image[0x100] = 0x11;
     image[0x101] = 0x22;
     image[0x102] = 0x33;
     image[0x103] = 0x44;
 
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_OK ||
-        parsed.entry != 0x400000 ||
+        parsed.entry != ELF64_USER_BASE ||
         parsed.segment_count != 1 ||
-        parsed.image_start != 0x400000 ||
-        parsed.image_end != 0x400008)
+        parsed.image_start != ELF64_USER_BASE ||
+        parsed.image_end != (ELF64_USER_BASE + 8U))
         return 1;
 
     u8 loaded[8];
@@ -95,45 +95,45 @@ int main(void) {
     image[0] = 0x7F;
 
     build_header(image, 1);
-    build_load_header(image + 64, 7, 0x100, 0x400000, 4, 8);
+    build_load_header(image + 64, 7, 0x100, ELF64_USER_BASE, 4, 8);
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_LAYOUT)
         return 5;
 
     build_header(image, 1);
-    build_load_header(image + 64, 5, 0x1FF, 0x400000, 8, 8);
+    build_load_header(image + 64, 5, 0x1FF, ELF64_USER_BASE, 8, 8);
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_BOUNDS)
         return 6;
 
     build_header(image, 1);
-    build_load_header(image + 64, 5, 0x100, 0x400000, 9, 8);
+    build_load_header(image + 64, 5, 0x100, ELF64_USER_BASE, 9, 8);
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_BOUNDS)
         return 7;
 
     build_header(image, 2);
-    build_load_header(image + 64, 5, 0x100, 0x400000, 4, 8);
-    build_load_header(image + 120, 6, 0x108, 0x400008, 4, 8);
-    put64(image + 24, 0x400000);
+    build_load_header(image + 64, 5, 0x100, ELF64_USER_BASE, 4, 8);
+    build_load_header(image + 120, 6, 0x108, (ELF64_USER_BASE + 8U), 4, 8);
+    put64(image + 24, ELF64_USER_BASE);
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_OK ||
         parsed.segment_count != 2)
         return 8;
 
     build_header(image, 2);
-    build_load_header(image + 64, 5, 0x100, 0x400000, 4, 8);
-    build_load_header(image + 120, 6, 0x108, 0x400008, 4, 8);
-    put64(image + 24, 0x400000);
-    put64(image + 120 + 16, 0x400004);
+    build_load_header(image + 64, 5, 0x100, ELF64_USER_BASE, 4, 8);
+    build_load_header(image + 120, 6, 0x108, (ELF64_USER_BASE + 8U), 4, 8);
+    put64(image + 24, ELF64_USER_BASE);
+    put64(image + 120 + 16, (ELF64_USER_BASE + 4U));
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_LAYOUT)
         return 9;
 
     build_header(image, 1);
-    build_load_header(image + 64, 5, 0x100, 0x400000, 4, 8);
-    put64(image + 24, 0x500000);
+    build_load_header(image + 64, 5, 0x100, ELF64_USER_BASE, 4, 8);
+    put64(image + 24, (ELF64_USER_BASE + 0x100000U));
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_LAYOUT)
         return 10;
 
     build_header(image, 1);
     put16(image + 18, 3);
-    build_load_header(image + 64, 5, 0x100, 0x400000, 4, 8);
+    build_load_header(image + 64, 5, 0x100, ELF64_USER_BASE, 4, 8);
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_INVALID)
         return 11;
 
