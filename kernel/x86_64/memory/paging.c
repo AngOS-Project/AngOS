@@ -264,7 +264,11 @@ bool init_paging(const tosaithe_loader_data *loader_data) {
                         void *v = (void *)(virt + page);
                         void *p = (void *)(phys + page);
                         void *existing = find_physaddr(v);
-                        if (existing) {
+
+                        if ((u64)v < FIRST_4GB) {
+                                if ((u64)p != (u64)v)
+                                        return false;
+                        } else if (existing) {
                                 if (existing != p)
                                         return false;
                         } else if (!map_page(p, v)) {
