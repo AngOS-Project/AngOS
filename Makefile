@@ -215,5 +215,5 @@ test-volume:
 .PHONY: test-syscall
 test-syscall:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/x86_64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86_64 kernel/x86_64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
 	$(BUILD)/syscall_test.exe
