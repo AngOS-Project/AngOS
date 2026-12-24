@@ -31,6 +31,7 @@ bool task_init(void);
 u64 task_create(task_entry entry, void *argument, size_t stack_size);
 bool task_yield(void);
 bool task_set_address_space(u64 id, struct table *root);
+bool task_cancel(u64 id);
 bool task_block(u64 id);
 bool task_unblock(u64 id);
 void task_exit(void);
