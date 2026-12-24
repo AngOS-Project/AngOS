@@ -54,15 +54,16 @@ static struct table *get_pdpt(u64 pml4_idx, bool user) {
                 if (!pdpt)
                         return 0;
 
-                pml4.entry[pml4_idx] =
+                active_root->entry[pml4_idx] =
                         ((u64)pdpt & ADDR_MASK) |
                         KERNEL_PAGE_FLAGS |
                         (user ? FLAG_US : 0);
-        } else if (user) {
-                pml4.entry[pml4_idx] |= FLAG_US;
+        } else {
+                if (user)
+                        active_root->entry[pml4_idx] |= FLAG_US;
         }
 
-        return (struct table *)(pml4.entry[pml4_idx] & ADDR_MASK);
+        return (struct table *)(active_root->entry[pml4_idx] & ADDR_MASK);
 }
 
 static struct table *get_pd(struct table *pdpt, u64 pdpt_idx, bool user) {
@@ -195,11 +196,11 @@ void *find_physaddr(void *virt) {
         unsigned pd_idx   = (v >> 21) & 0x1FF;
         unsigned pt_idx   = (v >> 12) & 0x1FF;
 
-        if (!(pml4.entry[pml4_idx] & FLAG_PRESENT))
+        if (!(active_root->entry[pml4_idx] & FLAG_PRESENT))
                 return 0;
 
         struct table *pdpt =
-                (struct table *)(pml4.entry[pml4_idx] & ADDR_MASK);
+                (struct table *)(active_root->entry[pml4_idx] & ADDR_MASK);
 
         if (!(pdpt->entry[pdpt_idx] & FLAG_PRESENT) ||
             (pdpt->entry[pdpt_idx] & FLAG_PS))
@@ -307,7 +308,7 @@ bool paging_query_user_code(void *virt) {
         u64 v = (u64)virt;
         if (!nx_enabled || !paging_query_user(virt, false))
                 return false;
-        u64 entry = pml4.entry[(v >> 39) & 0x1FF];
+        u64 entry = active_root->entry[(v >> 39) & 0x1FF];
         if (entry & FLAG_NX)
                 return false;
         struct table *pdpt = (struct table *)(entry & ADDR_MASK);
@@ -334,10 +335,10 @@ bool unmap_page(void *virt) {
         unsigned pd_idx = (v >> 21) & 0x1FF;
         unsigned pt_idx = (v >> 12) & 0x1FF;
 
-        if (!(pml4.entry[pml4_idx] & FLAG_PRESENT))
+        if (!(active_root->entry[pml4_idx] & FLAG_PRESENT))
                 return false;
 
-        struct table *pdpt = (struct table *)(pml4.entry[pml4_idx] & ADDR_MASK);
+        struct table *pdpt = (struct table *)(active_root->entry[pml4_idx] & ADDR_MASK);
         if (!(pdpt->entry[pdpt_idx] & FLAG_PRESENT) ||
             (pdpt->entry[pdpt_idx] & FLAG_PS))
                 return false;
