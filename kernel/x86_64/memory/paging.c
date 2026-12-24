@@ -342,7 +342,12 @@ bool paging_activate_address_space(struct table *root) {
         if (!address || (address & (PAGE_SIZE - 1)) || address >= FIRST_4GB)
                 return false;
         active_root = root;
-        load_pml4(root);
+        void *physical = find_physaddr(root);
+        if (!physical) {
+                active_root = &pml4;
+                return false;
+        }
+        load_pml4((struct table *)physical);
         return true;
 }
 
@@ -435,7 +440,7 @@ bool init_paging(const tosaithe_loader_data *loader_data) {
         if (!pml4_phys)
                 return false;
 
-        if (!paging_activate_address_space((struct table *)pml4_phys))
-                return false;
+        active_root = &pml4;
+        load_pml4((struct table *)pml4_phys);
         return true;
 }
