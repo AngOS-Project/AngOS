@@ -245,6 +245,28 @@ bool paging_query_user(void *virt, bool writable) {
         return (entry & required) == required;
 }
 
+bool paging_query_user_code(void *virt) {
+        u64 v = (u64)virt;
+        if (!nx_enabled || !paging_query_user(virt, false))
+                return false;
+        u64 entry = pml4.entry[(v >> 39) & 0x1FF];
+        if (entry & FLAG_NX)
+                return false;
+        struct table *pdpt = (struct table *)(entry & ADDR_MASK);
+        entry = pdpt->entry[(v >> 30) & 0x1FF];
+        if (entry & FLAG_NX)
+                return false;
+        struct table *pd = (struct table *)(entry & ADDR_MASK);
+        entry = pd->entry[(v >> 21) & 0x1FF];
+        if (entry & FLAG_NX)
+                return false;
+        if (entry & FLAG_PS)
+                return !(entry & FLAG_RW);
+        struct table *pt = (struct table *)(entry & ADDR_MASK);
+        entry = pt->entry[(v >> 12) & 0x1FF];
+        return !(entry & (FLAG_NX | FLAG_RW));
+}
+
 bool unmap_page(void *virt) {
         u64 v = (u64)virt;
         if (!paging_canonical(v))
