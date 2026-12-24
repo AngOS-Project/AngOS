@@ -1,5 +1,8 @@
 name: Kernel Phase 3-5
 on:
+  push:
+    branches:
+      - angos-stability-overhaul
   pull_request:
     paths:
       - 'kernel/include/memory.h'
@@ -29,6 +32,8 @@ jobs:
         run: make test-scheduler
       - name: Test ELF64 validation
         run: make test-elf64
+      - name: Test syscall interface
+        run: make test-syscall
       - name: Run existing filesystem tests
         run: make test-fat-core test-fat-node test-fs-api test-fat-write test-ata-flush test-fat-phase2
       - name: Build kernel
