@@ -269,6 +269,24 @@ bool task_get_info(u64 id, task_info *info) {
     return false;
 }
 
+bool task_cancel(u64 id) {
+    if (!task_system_ready || id == 0)
+        return false;
+
+    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+        task_record *task = &task_table[i];
+        if (task->id != id ||
+            (task->state != TASK_READY && task->state != TASK_BLOCKED))
+            continue;
+
+        task->state = TASK_FINISHED;
+        task_reap_finished();
+        return task_table[i].state == TASK_UNUSED;
+    }
+
+    return false;
+}
+
 bool task_set_address_space(u64 id, struct table *root) {
     if (!root || root == paging_kernel_address_space() ||
         ((u64)root & (PAGE_SIZE - 1)) || !find_physaddr(root))
