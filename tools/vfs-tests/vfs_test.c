@@ -8,6 +8,7 @@ typedef struct {
     char data[64];
     size_t size;
     bool directory;
+    bool directory_read;
 } mock_volume;
 
 static bool mock_open(void *opaque,const char *path,u32 flags,void **handle){
@@ -45,16 +46,17 @@ static bool mock_stat(void *opaque,const char *path,vfs_node_info *info){
 static bool mock_opendir(void *opaque,const char *path,void **handle){
     mock_volume *volume=opaque;
     if(strcmp(path,"")!=0)return false;
-    volume->directory=true;*handle=volume;return true;
+    volume->directory=true;volume->directory_read=false;*handle=volume;return true;
 }
 static int mock_readdir(void *opaque,void *handle,vfs_dir_entry *entry){
     mock_volume *volume=opaque;(void)handle;
     if(!volume->directory)return -1;
+    if(volume->directory_read)return 0;
     memset(entry,0,sizeof(*entry));
     strcpy(entry->name,"file");entry->type=VFS_NODE_FILE;entry->size=volume->size;
-    volume->directory=false;return 1;
+    volume->directory_read=true;return 1;
 }
-static int mock_closedir(void *opaque,void *handle){(void)opaque;(void)handle;return 0;}
+static int mock_closedir(void *opaque,void *handle){mock_volume *volume=opaque;(void)handle;volume->directory=false;return 0;}
 
 static const vfs_operations operations={
     mock_open,mock_read,mock_write,mock_seek,mock_close,mock_stat,
