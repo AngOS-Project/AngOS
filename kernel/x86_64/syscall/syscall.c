@@ -104,15 +104,15 @@ static syscall_handle *syscall_handle_find(u64 owner, u64 descriptor) {
     return handle->used && handle->owner == owner ? handle : 0;
 }
 
-static void syscall_handle_release(u64 owner, u64 descriptor) {
+static int syscall_handle_release(u64 owner, u64 descriptor) {
     syscall_handle *handle = syscall_handle_find(owner, descriptor);
     if (!handle)
-        return;
-    if (handle->directory)
-        vfs_closedir(handle->handle.directory_handle);
-    else
-        vfs_close(handle->handle.file);
+        return -1;
+    int result = handle->directory
+        ? vfs_closedir(handle->handle.directory_handle)
+        : vfs_close(handle->handle.file);
     memset(handle, 0, sizeof(*handle));
+    return result;
 }
 
 static u64 syscall_open_file(u64 owner, const char *path, u32 flags) {
@@ -191,10 +191,7 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
         return syscall_open_file(owner, path, (u32)arg2);
     }
     case ANGOS_SYSCALL_CLOSE:
-        if (!syscall_handle_find(owner, arg1))
-            return (u64)-1;
-        syscall_handle_release(owner, arg1);
-        return 0;
+        return syscall_handle_release(owner, arg1) == 0 ? 0 : (u64)-1;
     case ANGOS_SYSCALL_READ: {
         syscall_handle *handle = syscall_handle_find(owner, arg1);
         if (!handle || handle->directory || !arg3 ||
