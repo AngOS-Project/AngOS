@@ -438,10 +438,10 @@ void init(tosaithe_loader_data *loader_data) {
         diagnostics_log("Boot checkpoint: kernel initialization complete.");
 
         if (run_userspace_demo(syscall_ready)) {
-                terminal_write("USER MODE PASS\\n");
+                terminal_write("USER MODE PASS\n");
                 diagnostics_log("Userspace demo entered ring 3, wrote to the console and exited.");
         } else {
-                terminal_write("USER MODE FAIL\\n");
+                terminal_write("USER MODE FAIL\n");
                 diagnostics_log("Userspace demo could not complete.");
         }
 
