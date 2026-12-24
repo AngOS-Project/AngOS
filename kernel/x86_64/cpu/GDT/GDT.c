@@ -17,6 +17,7 @@ typedef struct {
 	u8 flags;
 	u8 base3;
 } __attribute__((packed)) gdt_entry;
+_Static_assert(sizeof(gdt_entry) == 8, "Invalid GDT descriptor layout");
 gdt_entry GDT[ENTRIES] __attribute__((aligned(16)));
 u8 GDT_entry = 0;
 
