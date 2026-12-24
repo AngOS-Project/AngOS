@@ -190,10 +190,10 @@ bool task_yield(void) {
 }
 
 bool task_block(u64 id) {
-    if (!task_system_ready || id == 0)
+    if (!task_system_ready)
         return false;
 
-    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+    for (u32 i = 0; i < TASK_MAX_COUNT; ++i) {
         task_record *task = &task_table[i];
 
         if (task->id != id || task->state == TASK_UNUSED ||
@@ -218,10 +218,10 @@ bool task_block(u64 id) {
 }
 
 bool task_unblock(u64 id) {
-    if (!task_system_ready || id == 0)
+    if (!task_system_ready)
         return false;
 
-    for (u32 i = 1; i < TASK_MAX_COUNT; ++i) {
+    for (u32 i = 0; i < TASK_MAX_COUNT; ++i) {
         task_record *task = &task_table[i];
 
         if (task->id == id && task->state == TASK_BLOCKED) {
