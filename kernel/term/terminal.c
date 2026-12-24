@@ -125,7 +125,7 @@ void terminal_clear(void) {
 }
 
 static void scroll(void) {
-    if (fb_h <= CHAR_H)
+    if (fb_h < CHAR_H)
         return;
 
     for (u32 y = 0; y + CHAR_H < fb_h; ++y) {
@@ -159,19 +159,19 @@ void terminal_putchar(char c) {
 
     if (c == '\n') {
         cursor_x = 0;
-        cursor_y += CHAR_H;
-
-        if (cursor_y + GLYPH_H > fb_h) {
+        if (cursor_y + CHAR_H + GLYPH_H > fb_h)
             scroll();
-            cursor_y = fb_h - CHAR_H;
-        }
+        else
+            cursor_y += CHAR_H;
 
         return;
     }
 
     if (c == '\b') {
-        if (cursor_x >= CHAR_W)
-            cursor_x -= CHAR_W;
+        if (cursor_x < CHAR_W)
+            return;
+
+        cursor_x -= CHAR_W;
 
         for (u32 gy = 0; gy < GLYPH_H; ++gy) {
             pixel_t *row = row_ptr((u32)(cursor_y + gy));
@@ -185,12 +185,10 @@ void terminal_putchar(char c) {
 
     if (cursor_x + GLYPH_W > fb_w) {
         cursor_x = 0;
-        cursor_y += CHAR_H;
-    }
-
-    if (cursor_y + GLYPH_H > fb_h) {
-        scroll();
-        cursor_y = fb_h - CHAR_H;
+        if (cursor_y + CHAR_H + GLYPH_H > fb_h)
+            scroll();
+        else
+            cursor_y += CHAR_H;
     }
 
     for (unsigned gy = 0; gy < GLYPH_H; ++gy) {
