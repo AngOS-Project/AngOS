@@ -81,8 +81,8 @@ void init_tss() {
 }
 
 void init_gdt() {
-	// TODO: Setup actual sections
-	gdtadd(0, 0, 0, false);					// Null			0x00
+	GDT_entry = 1;
+	GDT[0] = (gdt_entry){0};					// Null			0x00
 	gdtadd(0, 0xFFFFFFFF, 0x9A, true);		// Code			0x08
 	gdtadd(0, 0xFFFFFFFF, 0x92, false);		// Data			0x10
 	gdtadd(0, 0, 0, false);					// User Base	0x18
