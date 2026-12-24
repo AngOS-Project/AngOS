@@ -1,0 +1,4 @@
+name=HELLO
+version=1.0
+file=HELLO.ELF
+depends=

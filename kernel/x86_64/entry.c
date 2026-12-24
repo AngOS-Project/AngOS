@@ -12,6 +12,7 @@ static const char *shell_normalize_command(const char *command);
 #include <diagnostics.h>
 #include <power.h>
 #include <process.h>
+#include <syscall.h>
 #include <vfs.h>
 #include <elf64.h>
 #include "../fs/FAT.h"
