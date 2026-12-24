@@ -2,7 +2,6 @@
 #define MEMORY_H
 #include <types.h>
 #include <tosaithe.h>
-#include <tosaithe.h>
 
 #define PAGE_SIZE 4096
 
@@ -33,7 +32,7 @@ typedef struct {
     u64 free_regions;
 } physical_memory_stats;
 
-bool init_memory(void);
+bool init_memory(const tosaithe_loader_data *loader_data);
 bool phys_memory_get_stats(physical_memory_stats *stats);
 bool map_page(void *phys, void *virt);
 bool map_user_page(void *phys, void *virt);

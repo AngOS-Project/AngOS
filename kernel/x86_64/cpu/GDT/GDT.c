@@ -17,7 +17,8 @@ typedef struct {
 	u8 flags;
 	u8 base3;
 } __attribute__((packed)) gdt_entry;
-gdt_entry GDT[ENTRIES];
+_Static_assert(sizeof(gdt_entry) == 8, "Invalid GDT descriptor layout");
+gdt_entry GDT[ENTRIES] __attribute__((aligned(16)));
 u8 GDT_entry = 0;
 
 typedef struct {
@@ -38,10 +39,18 @@ typedef struct {
 	u16 IOPB;
 } __attribute__((packed)) TSS_t;
 TSS_t TSS;
+static u8 privilege_stack[16384] __attribute__((aligned(16)));
+static u8 double_fault_stack[16384] __attribute__((aligned(16)));
+static u8 nmi_stack[16384] __attribute__((aligned(16)));
+static u8 machine_check_stack[16384] __attribute__((aligned(16)));
+static u8 page_fault_stack[16384] __attribute__((aligned(16)));
+_Static_assert(sizeof(TSS_t) == 104, "Invalid x86-64 TSS layout");
 
 void flushregs();
 
-void gdtadd(u32 base, u32 size, u8 access, bool longcode) {
+static void gdtadd(u32 base, u32 size, u8 access, bool longcode) {
+	if (GDT_entry >= ENTRIES)
+		return;
 	gdt_entry *sector = &GDT[GDT_entry];
 
 	size >>= 12;
@@ -60,24 +69,21 @@ void gdtadd(u32 base, u32 size, u8 access, bool longcode) {
 	++GDT_entry;
 }
 
-void init_tss() {
-//	memset(&TSS, 0, sizeof(TSS));
-//	TSS.IOPB = sizeof(TSS);
-//	IST1_addr = alloc_page() + PAGE_SIZE;
-//	TSS.IST1 = &IST1_addr;
+static void init_tss(void) {
+	TSS = (TSS_t){0};
+	TSS.RSP0 = privilege_stack + sizeof(privilege_stack);
+	TSS.IST1 = double_fault_stack + sizeof(double_fault_stack);
+	TSS.IST2 = nmi_stack + sizeof(nmi_stack);
+	TSS.IST3 = machine_check_stack + sizeof(machine_check_stack);
+	TSS.IST4 = page_fault_stack + sizeof(page_fault_stack);
+	TSS.IOPB = sizeof(TSS);
 
-	u64 *entry = (u64 *) &GDT[GDT_entry];
-
-	*entry = 0;
-
-//	*entry |= sizeof(TSS);
-//	*entry |= ((u64) &TSS & 0xFFFFFF) << 16;
-	*entry |= (u64) 0x89 << 40;
-	*entry |= (u64) 0x40 << 48;
-//	*entry |= ((u64) &TSS & 0xFF000000) << 56;
-	++entry;
-//	*entry |= (u64) &TSS >> 32;
-	GDT_entry += 2;
+	u64 base = (u64)&TSS;
+	u64 limit = sizeof(TSS) - 1;
+	u64 *descriptor = (u64 *)&GDT[6];
+	descriptor[0] = limit | ((base & 0xFFFFFF) << 16) |
+		((u64)0x89 << 40) | ((base & 0xFF000000) << 32);
+	descriptor[1] = base >> 32;
 }
 
 void init_gdt() {
@@ -85,15 +91,17 @@ void init_gdt() {
 	GDT[0] = (gdt_entry){0};					// Null			0x00
 	gdtadd(0, 0xFFFFFFFF, 0x9A, true);		// Code			0x08
 	gdtadd(0, 0xFFFFFFFF, 0x92, false);		// Data			0x10
-	gdtadd(0, 0, 0, false);					// User Base	0x18
+	GDT[GDT_entry++] = (gdt_entry){0};					// User Base	0x18
 	gdtadd(0, 0xFFFFFFFF, 0xF2, false);		// User Data	0x20
 	gdtadd(0, 0xFFFFFFFF, 0xFA, true);		// User Code	0x28
 
-//	init_tss();								// TSS			0x30
+init_tss();
 
 	GDTP.offset = &GDT;
 	GDTP.size = sizeof(GDT) - 1;
 
 	__asm__("lgdt (%0)" :: "r"(&GDTP));
 	flushregs();
+	u16 selector = 0x30;
+	__asm__ volatile("ltr %0" :: "r"(selector) : "memory");
 }

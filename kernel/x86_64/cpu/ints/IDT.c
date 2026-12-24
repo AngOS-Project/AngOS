@@ -1,12 +1,11 @@
 #include <types.h>
+#include <task.h>
 #include <syscall.h>
 #include <cpu/IDT.h>
 #include <diagnostics.h>
 #include <keyboard.h>
 
-#define INTS 0x30
-
-#include <keyboard.h>
+#define INTS 256
 
 typedef struct {
 	u16 size;
@@ -23,7 +22,17 @@ typedef struct {
 	u32 offset3;
 	u32 resv;
 } __attribute__((packed)) idt_entry;
+_Static_assert(sizeof(idt_entry) == 16, "Invalid IDT descriptor layout");
 idt_entry IDT[INTS];
+
+static void handle_exception(const char *reason, u8 vector, void *frame,
+                             bool has_error, u64 error, bool has_address, u64 address) {
+    if (frame && (((const u64 *)frame)[1] & 3) == 3 && task_current_id() != 0) {
+        diagnostics_log(reason);
+        task_exit_with_code(-1);
+    }
+    diagnostics_panic(reason, vector, frame, has_error, error, has_address, address);
+}
 
 /*
  * AngOS Watchtower exception reporting.
@@ -33,12 +42,12 @@ idt_entry IDT[INTS];
  */
 #define WT_NOERR(name, description, vector) \
     __attribute__((interrupt)) void name(void *frame) { \
-        diagnostics_panic(description, vector, frame, false, 0, false, 0); \
+        handle_exception(description, vector, frame, false, 0, false, 0); \
     }
 
 #define WT_ERR(name, description, vector) \
     __attribute__((interrupt)) void name(void *frame, u64 error_code) { \
-        diagnostics_panic(description, vector, frame, true, error_code, false, 0); \
+        handle_exception(description, vector, frame, true, error_code, false, 0); \
     }
 
 WT_NOERR(div_0_fault, "Divide error (#DE)", 0x00)
@@ -63,7 +72,7 @@ void page_fault(void *frame, u64 error_code) {
     u64 fault_address;
     __asm__ volatile("mov %%cr2, %0" : "=r"(fault_address));
 
-    diagnostics_panic(
+    handle_exception(
         "Page fault (#PF)",
         0x0E,
         frame,
@@ -96,6 +105,11 @@ WT_NOERR(reserved_31_fault, "Reserved exception vector 31", 0x1F)
 #undef WT_ERR
 
 __attribute__((interrupt))
+static void unexpected_interrupt(void *frame) {
+    diagnostics_panic("Unexpected interrupt vector", 0xFF, frame, false, 0, false, 0);
+}
+
+__attribute__((interrupt))
 void nop_master(void *frame __attribute__((unused))) {
     piceoi(false);
 }
@@ -118,39 +132,46 @@ void addirq(u8 entry, void *offset, u8 type) {
 }
 
 void init_idt(void) {
+    for (u32 i = 0; i < INTS; ++i)
+        addirq((u8)i, unexpected_interrupt, 0x8E);
+
     /* CPU exceptions: 0x00 through 0x1F. */
-    addirq(0x00, div_0_fault, 0x8F);
-    addirq(0x01, debug_fault, 0x8F);
-    addirq(0x02, non_maskable_interrupt, 0x8F);
-    addirq(0x03, breakpoint_fault, 0x8F);
-    addirq(0x04, overflow_fault, 0x8F);
-    addirq(0x05, bound_fault, 0x8F);
-    addirq(0x06, inv_opcode_fault, 0x8F);
-    addirq(0x07, no_device_fault, 0x8F);
-    addirq(0x08, double_fault, 0x8F);
-    addirq(0x09, reserved_9_fault, 0x8F);
-    addirq(0x0A, inv_tss_fault, 0x8F);
-    addirq(0x0B, no_segment_fault, 0x8F);
-    addirq(0x0C, stack_fault, 0x8F);
-    addirq(0x0D, gp_fault, 0x8F);
-    addirq(0x0E, page_fault, 0x8F);
-    addirq(0x0F, reserved_15_fault, 0x8F);
-    addirq(0x10, x87_fault, 0x8F);
-    addirq(0x11, align_check_fault, 0x8F);
-    addirq(0x12, machine_check_fault, 0x8F);
-    addirq(0x13, simd_fault, 0x8F);
-    addirq(0x14, virtualization_fault, 0x8F);
-    addirq(0x15, control_protection_fault, 0x8F);
-    addirq(0x16, reserved_22_fault, 0x8F);
-    addirq(0x17, reserved_23_fault, 0x8F);
-    addirq(0x18, reserved_24_fault, 0x8F);
-    addirq(0x19, reserved_25_fault, 0x8F);
-    addirq(0x1A, reserved_26_fault, 0x8F);
-    addirq(0x1B, reserved_27_fault, 0x8F);
-    addirq(0x1C, reserved_28_fault, 0x8F);
-    addirq(0x1D, vmm_communication_fault, 0x8F);
-    addirq(0x1E, security_fault, 0x8F);
-    addirq(0x1F, reserved_31_fault, 0x8F);
+    addirq(0x00, div_0_fault, 0x8E);
+    addirq(0x01, debug_fault, 0x8E);
+    addirq(0x02, non_maskable_interrupt, 0x8E);
+    addirq(0x03, breakpoint_fault, 0x8E);
+    addirq(0x04, overflow_fault, 0x8E);
+    addirq(0x05, bound_fault, 0x8E);
+    addirq(0x06, inv_opcode_fault, 0x8E);
+    addirq(0x07, no_device_fault, 0x8E);
+    addirq(0x08, double_fault, 0x8E);
+    addirq(0x09, reserved_9_fault, 0x8E);
+    addirq(0x0A, inv_tss_fault, 0x8E);
+    addirq(0x0B, no_segment_fault, 0x8E);
+    addirq(0x0C, stack_fault, 0x8E);
+    addirq(0x0D, gp_fault, 0x8E);
+    addirq(0x0E, page_fault, 0x8E);
+    addirq(0x0F, reserved_15_fault, 0x8E);
+    addirq(0x10, x87_fault, 0x8E);
+    addirq(0x11, align_check_fault, 0x8E);
+    addirq(0x12, machine_check_fault, 0x8E);
+    addirq(0x13, simd_fault, 0x8E);
+    addirq(0x14, virtualization_fault, 0x8E);
+    addirq(0x15, control_protection_fault, 0x8E);
+    addirq(0x16, reserved_22_fault, 0x8E);
+    addirq(0x17, reserved_23_fault, 0x8E);
+    addirq(0x18, reserved_24_fault, 0x8E);
+    addirq(0x19, reserved_25_fault, 0x8E);
+    addirq(0x1A, reserved_26_fault, 0x8E);
+    addirq(0x1B, reserved_27_fault, 0x8E);
+    addirq(0x1C, reserved_28_fault, 0x8E);
+    addirq(0x1D, vmm_communication_fault, 0x8E);
+    addirq(0x1E, security_fault, 0x8E);
+    addirq(0x1F, reserved_31_fault, 0x8E);
+    IDT[0x02].ist = 2;
+    IDT[0x08].ist = 1;
+    IDT[0x12].ist = 3;
+    IDT[0x0E].ist = 4;
 
     /* Hardware IRQs. Keyboard IRQ1 retains its existing handler. */
     for (u8 i = 0x20; i < 0x28; ++i)
@@ -162,6 +183,8 @@ void init_idt(void) {
     addirq(0x21, irq1_stub, 0x8E);
 
     remappic(0x20, 0x28);
+    for (u8 i = 0; i < 16; ++i)
+        maskirq(i);
 
     IDTP.offset = IDT;
     IDTP.size = sizeof(IDT) - 1;
