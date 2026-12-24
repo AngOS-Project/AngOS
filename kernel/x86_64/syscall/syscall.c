@@ -220,7 +220,7 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
         size_t count = copied
             ? vfs_write(handle->handle.file, buffer, (size_t)arg3) : 0;
         free(buffer);
-        return copied ? count : (u64)-1;
+        return copied && count <= arg3 ? count : (u64)-1;
     }
     case ANGOS_SYSCALL_SEEK: {
         syscall_handle *handle = syscall_handle_find(owner, arg1);
