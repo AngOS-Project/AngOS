@@ -47,6 +47,11 @@ bool task_cancel(u64 id) {
     return true;
 }
 
+void task_exit_with_code(int exit_code) {
+    (void)exit_code;
+    assert(0);
+}
+
 static void test_exit_code_and_single_wait(void) {
     int exit_code = -99;
 
