@@ -2,6 +2,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <task.h>
+#include <syscall.h>
 #include <cpu/IO.h>
 #include <memory/paging.h>
 #include <terminal.h>
