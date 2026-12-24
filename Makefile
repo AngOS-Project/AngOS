@@ -67,7 +67,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-volume test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-elf64
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-scheduler test-elf64
 
 all: kernel uefi
 
@@ -211,3 +211,9 @@ test-volume:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/fs kernel/disk/Volume.c tools/volume-tests/volume_test.c -o $(BUILD)/volume_test.exe
 	$(BUILD)/volume_test.exe
+
+.PHONY: test-syscall
+test-syscall:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/x86_64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
+	$(BUILD)/syscall_test.exe
