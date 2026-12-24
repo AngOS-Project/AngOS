@@ -237,7 +237,7 @@ static void volume_scan_ebr(
     u64 logical_starts[128];
     u64 logical_ends[128];
     u32 visited_count = 0;
-    u32 logical_count = 0;
+    u32 logical_seen_count = 0;
 
     while (visited_count < 128) {
         if (current_ebr < extended_start || current_ebr >= extended_end ||
@@ -245,7 +245,7 @@ static void volume_scan_ebr(
             volume_partition_overlaps(disk, current_ebr, current_ebr + 1))
             break;
         bool ebr_overlaps_logical = false;
-        for (u32 i = 0; i < logical_count; ++i) {
+        for (u32 i = 0; i < logical_seen_count; ++i) {
             if (volume_ranges_overlap(current_ebr, current_ebr + 1,
                                       logical_starts[i], logical_ends[i])) {
                 ebr_overlaps_logical = true;
@@ -275,14 +275,14 @@ static void volume_scan_ebr(
         const u8 *logical = &ebr[MBR_PARTITION_TABLE_OFFSET];
         u8 logical_type = logical[4];
         u32 logical_offset = volume_read_u32(&logical[8]);
-        u32 logical_count = volume_read_u32(&logical[12]);
+        u32 logical_sector_count = volume_read_u32(&logical[12]);
         u8 logical_boot = logical[0];
         if ((logical_boot == 0x00 || logical_boot == 0x80) &&
             volume_partition_type_supported(logical_type) &&
             !volume_is_extended_type(logical_type) &&
-            logical_offset && logical_count) {
+            logical_offset && logical_sector_count) {
             u64 logical_start = current_ebr + (u64)logical_offset;
-            u64 logical_end = logical_start + (u64)logical_count;
+            u64 logical_end = logical_start + (u64)logical_sector_count;
             bool overlaps_previous = volume_partition_overlaps(
                 disk, logical_start, logical_end);
             for (u32 i = 0; i < logical_count; ++i) {
@@ -293,9 +293,9 @@ static void volume_scan_ebr(
             if (logical_start > current_ebr && logical_end > logical_start &&
                 logical_start >= extended_start && logical_end <= extended_end &&
                 logical_end <= disktable[disk].blocks && !overlaps_previous) {
-                logical_starts[logical_count] = logical_start;
-                logical_ends[logical_count] = logical_end;
-                ++logical_count;
+                logical_starts[logical_seen_count] = logical_start;
+                logical_ends[logical_seen_count] = logical_end;
+                ++logical_seen_count;
                 int slot = volume_find_free_partition(disk);
                 if (slot >= 0)
                     volume_probe_partition(disk, (unsigned int)slot,
