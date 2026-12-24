@@ -111,7 +111,7 @@ int main(void) {
 
     build_header(image, 2);
     build_load_header(image + 64, 5, 0x100, ELF64_USER_BASE, 4, 8);
-    build_load_header(image + 120, 6, 0x108, (ELF64_USER_BASE + 4096U), 4, 8);
+    build_load_header(image + 120, 6, 0x100, (ELF64_USER_BASE + 4096U), 4, 8);
     put64(image + 24, ELF64_USER_BASE);
     if (elf64_validate(image, sizeof(image), &parsed) != ELF64_OK ||
         parsed.segment_count != 2)
