@@ -212,7 +212,9 @@ bool volume_unmount(unsigned int volume) {
     if (!vfs_unmount_volume(volume))
         return false;
 
-    if (disk_flush_all() != 0) {
+    u32 block_id = 0;
+    unsigned int disk = volumes[volume].disk;
+    if (!disk_block_device_id(disk, &block_id) || !block_flush(block_id)) {
         vfs_mount_volume(volume);
         return false;
     }
