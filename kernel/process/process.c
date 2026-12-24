@@ -74,6 +74,7 @@ void process_task_finished(u64 id, int exit_code) {
             continue;
         record->info.state = exit_code ? PROCESS_TERMINATED : PROCESS_EXITED;
         record->info.exit_code = exit_code;
+        task_unblock(record->info.parent_id);
         return;
     }
 }
@@ -88,6 +89,29 @@ bool process_terminate(u64 id) {
         return true;
     }
     return task_cancel(id);
+}
+
+bool process_wait(u64 id, int *exit_code) {
+    if (!id || !exit_code || id == task_current_id())
+        return false;
+
+    process_record *record = 0;
+    for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
+        if (process_records[i].used && process_records[i].info.id == id) {
+            record = &process_records[i];
+            break;
+        }
+    }
+    if (!record || record->info.parent_id != task_current_id())
+        return false;
+
+    while (record->info.state == PROCESS_RUNNING) {
+        if (!task_block(task_current_id()))
+            return false;
+    }
+
+    *exit_code = record->info.exit_code;
+    return true;
 }
 
 static process_context *process_context_acquire(void) {
