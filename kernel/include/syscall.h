@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-void init_syscall(void);
+bool init_syscall(void);
 void sys_handler(void);
 void enter_userspace(void *RIP, void *RSP);
 
