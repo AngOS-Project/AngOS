@@ -1949,6 +1949,14 @@ static void shell_help(const char *topic) {
         terminal_write("copy            cp    copy <source> <destination>  Copy a file\n");
         terminal_write("remove          rm    remove <filename>            Delete a file\n");
         terminal_write("watchtower      wt    watchtower [subcommand]      Inspect diagnostics\n");
+        terminal_write("  wt status           Show Watchtower diagnostic status\n");
+        terminal_write("  wt log [count]      Show recent events (alias: wt lg)\n");
+        terminal_write("  wt clear            Clear event history (alias: wt cls)\n");
+        terminal_write("  wt selftest         Test diagnostic event recording\n");
+        terminal_write("  wt memtest          Test heap and physical-page allocation\n");
+        terminal_write("  wt fscheck          Run read-only disk and filesystem checks\n");
+        terminal_write("  wt fatwrite         Test FAT writes on volume B\n");
+        terminal_write("  wt report           Show status and recent events (alias: wt rp)\n");
         terminal_write("fat                   fat                          Detect supported FAT type\n");
         terminal_write("fatls                 fatls                        Legacy FAT listing\n");
         terminal_write("fatcat                fatcat <filename>            Legacy FAT reader\n");
@@ -2113,10 +2121,10 @@ static void shell_help(const char *topic) {
         terminal_write("Subcommands:\n");
         terminal_write("  watchtower status | wt status\n");
         terminal_write("      Show diagnostic initialization and the number of buffered events.\n\n");
-        terminal_write("  watchtower log [count] | wt lg [count]\n");
+        terminal_write("  watchtower log [count] | wt log [count] | watchtower lg [count] | wt lg [count]\n");
         terminal_write("      Display recent events from oldest to newest. Count defaults to 10\n");
         terminal_write("      and is capped at the 32 events held in memory. Count must be positive.\n\n");
-        terminal_write("  watchtower clear | wt cls\n");
+        terminal_write("  watchtower clear | wt clear | watchtower cls | wt cls\n");
         terminal_write("      Clear only the in-memory event history.\n\n");
         terminal_write("  watchtower selftest | wt selftest\n");
         terminal_write("      Record and verify a test event in the event history.\n\n");
@@ -2127,7 +2135,7 @@ static void shell_help(const char *topic) {
         terminal_write("      Run read-only disk, filesystem and root-directory checks.\n\n");
         terminal_write("  watchtower fatwrite | wt fatwrite\n");
         terminal_write("      Test multi-cluster creation, append and replacement on FAT16 volume B.\n\n");
-        terminal_write("  watchtower report | wt rp\n");
+        terminal_write("  watchtower report | wt report | watchtower rp | wt rp\n");
         terminal_write("      Show current diagnostic status and the 10 most recent events.\n\n");
         terminal_write("Examples:\n");
         terminal_write("  watchtower log 20\n");
