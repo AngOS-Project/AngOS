@@ -2,6 +2,7 @@
 #include <string.h>
 #include <types.h>
 #include <syscall.h>
+#include <process.h>
 #include <vfs.h>
 #include <memory/paging.h>
 
@@ -11,6 +12,21 @@ static u32 file_closes;
 static u32 directory_closes;
 static char written_data[32];
 static char terminal_data[160];
+
+bool process_get_info(u64 id, process_info *info) {
+    if (id != 77 || !info)
+        return false;
+    memset(info, 0, sizeof(*info));
+    info->id = 77;
+    info->parent_id = 42;
+    info->state = PROCESS_RUNNING;
+    info->stack_size = 16384;
+    return true;
+}
+
+bool process_terminate(u64 id) {
+    return id == 77;
+}
 
 u64 process_create_vfs_args(
     const char *path,
@@ -221,6 +237,18 @@ int main(void) {
         0
     ) == 77);
     assert(syscall_dispatch(ANGOS_SYSCALL_YIELD, 0, 0, 0) == 0);
+
+    assert(syscall_dispatch(
+        ANGOS_SYSCALL_PROCESS_INFO,
+        77,
+        (u64)(user_memory + 2400),
+        0
+    ) == 0);
+    process_info *process = (process_info *)(user_memory + 2400);
+    assert(process->id == 77 && process->parent_id == 42);
+    assert(process->state == PROCESS_RUNNING && process->stack_size == 16384);
+    assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 77, 0, 0) == 0);
+    assert(syscall_dispatch(ANGOS_SYSCALL_PROCESS_TERMINATE, 78, 0, 0) == (u64)-1);
     assert(syscall_dispatch(
         ANGOS_SYSCALL_EXEC,
         (u64)(user_memory + 1800),
