@@ -317,7 +317,7 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
                 arguments[i] = argument_storage[i];
                 ++count;
             }
-            if (count == 16) {
+            if (count == PROCESS_ARGUMENT_MAX) {
                 u64 terminator = 1;
                 u64 pointer_address = arg2 +
                     (u64)PROCESS_ARGUMENT_MAX * sizeof(u64);
