@@ -108,8 +108,8 @@ bool process_terminate(u64 id) {
         info.parent_id != task_current_id())
         return false;
     if (id == task_current_id()) {
-        process_task_finished(id, -1);
-        task_exit();
+        process_task_terminated(id);
+        task_exit_with_code(-1);
         return true;
     }
     return task_cancel(id);
