@@ -72,6 +72,7 @@ The focused review of `FAT.c` found several repeated responsibilities worth addr
 - FAT32 cluster geometry was independently validated in `fat32_next_cluster()`, `fat_read()`, `find_fat_entry()`, `fat32_dir_open()`, and `fat32_dir_read()`. These paths now share the private `fat32_cluster_geometry()` check; caller-specific root-cluster checks, state checks, and diagnostics remain at the call sites.
 - FAT32 short-name formatting and long-filename sequence handling already have private helpers used by directory lookup and enumeration. `find_fat_entry()` now reuses the shared short-name formatter; its separate long-filename sequence parser remains unchanged because the existing paths enforce different metadata checks.
 - FAT16 volume geometry is parsed separately by the legacy file lookup, file display, listing, and write paths. These paths do not all impose identical bounds or return conventions, so they should not be collapsed into one parser until their compatibility requirements are explicit.
+- FAT16 8.3 short-name formatting is now shared by the root listing and filename comparison paths. Their case handling remains in the comparison function, keeping display names unchanged.
 - `fat_setup()` first mounts through `fat_native_mount()` and then reparses FAT32 boot metadata into the older `fat_fs_info` representation. It has no in-tree production caller; retain it until external compatibility is decided.
 - `fat_detect()` remains used by shell diagnostics. `fat_probe()` is only a wrapper around it and currently has no in-tree production caller.
 
