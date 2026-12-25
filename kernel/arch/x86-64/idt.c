@@ -1,7 +1,7 @@
 #include <types.h>
 #include <task.h>
 #include <syscall.h>
-#include <arch/x86_64/idt.h>
+#include <arch/x86-64/idt.h>
 #include <arch/x86/pic.h>
 #include <diagnostics.h>
 #include <arch/irq.h>
