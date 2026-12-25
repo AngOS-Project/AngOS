@@ -1,5 +1,6 @@
 #ifndef FS_H
 #define FS_H
+
 #include <types.h>
 #include <disk.h>
 #include <stdio.h>
@@ -11,7 +12,6 @@
 #define FMKDIR_INVALID -1
 #define FMKDIR_IO_ERROR -2
 #define FMKDIR_EXISTS -3
-
 
 extern FILE *files;
 
