@@ -54,5 +54,7 @@ jobs:
         run: make test-fat-core test-fat-node test-fs-api test-fat-write test-ata-flush test-fat-phase2
       - name: Check x86 architecture implementations
         run: make arch-check
+      - name: Link 32-bit x86 kernel foundation
+        run: make x86-kernel
       - name: Build kernel
         run: make kernel
