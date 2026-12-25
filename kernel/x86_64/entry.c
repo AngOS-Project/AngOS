@@ -1889,8 +1889,11 @@ static const char *shell_normalize_command(const char *command) {
         return command;
     input[n] = '\0';
     u32 end = 0;
-    while (input[end] && input[end] != ' ' && input[end] != '\t')
+    while (input[end] && input[end] != ' ' && input[end] != '\t') {
+        if (input[end] >= 'A' && input[end] <= 'Z')
+            input[end] += 'a' - 'A';
         ++end;
+    }
     static const char *full_names[] = {"help", "clear", "version", "list", "cat", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown", "run", "install", "package"};
     static const char *aliases[] = {"h", "cls", "ver", "ls", "ct", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd", "r", "i", "pk"};
     for (u32 k = 0; k < sizeof(full_names) / sizeof(full_names[0]); ++k) {
@@ -2005,7 +2008,10 @@ static void shell_help(const char *topic) {
     } else if (strcmp_local(topic, "i") == 0) {
         terminal_write("Command: install | i\nPurpose: Validate and install a staged native executable.\nUsage  : install <staged-8.3-name> [installed-8.3-name]\nAlias  : i (same arguments)\nSource: /vol/A/APPS/; existing files are not replaced.\nExample: install HELLO.ELF\n         i HELLO.ELF TEST.ELF\n");
     } else if (strcmp_local(topic, "cd") == 0) {
-        terminal_write("Command: cd\nPurpose: Change the current directory.\nStatus : Not currently supported; use list <directory> to inspect directories and absolute paths to access files.\nExample: list /vol/A\n");
+        terminal_write("Command: cd (not implemented)\n");
+        terminal_write("Status : The shell does not yet track a current working directory, so cd cannot change directories.\n");
+        terminal_write("Workaround: use list <directory> to inspect a directory and absolute VFS paths to access files.\n");
+        terminal_write("Example: list /vol/A/APPS\n");
     } else if (strcmp_local(topic, "files") == 0) {
         terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
     } else if (strcmp_local(topic, "pk") == 0) {
@@ -2013,8 +2019,10 @@ static void shell_help(const char *topic) {
         terminal_write("Purpose: Manage locally installed AngOS software packages.\n");
         terminal_write("Usage  : package install <manifest> | pk install <manifest>\n");
         terminal_write("         package remove <name> | pk remove <name>\n");
-        terminal_write("         package list | pk list\n");
-        terminal_write("         package info <name> | pk info <name>\n");
+        terminal_write("         package list|ls | pk list|ls\n");
+        terminal_write("         package info|show <name> | pk info|show <name>\n");
+        terminal_write("         package remove|uninstall <name> | pk remove|uninstall <name>\n");
+        terminal_write("Aliases: ls=list, uninstall|un=remove, show=info.\n");
         terminal_write("Details: First install PKG.ELF with install PKG.ELF. The package\n");
         terminal_write("         utility then manages local packages. Dependencies must\n");
         terminal_write("         already be installed.\n");
