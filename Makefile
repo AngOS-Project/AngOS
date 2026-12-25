@@ -2,16 +2,16 @@ CC := clang
 AS := clang
 LD := ld.lld
 
-ARCH ?= x86_64
+ARCH ?= x86-64
 
-ifeq ($(ARCH),x86_64)
+ifneq ($(filter $(ARCH),x86-64 x86_64),)
 TARGET := x86_64-unknown-elf
 ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86/common/irq.c kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c kernel/arch/x86_64/paging.c kernel/arch/x86_64/pit.c
 ARCH_ASM := kernel/arch/x86_64/context.asm kernel/arch/x86_64/paging.asm
 else ifeq ($(ARCH),x86)
 $(error The 32-bit x86 kernel target is not complete yet)
 else
-$(error Unsupported ARCH '$(ARCH)'; choose x86 or x86_64)
+$(error Unsupported ARCH '$(ARCH)'; available architecture targets: x86-64 (x86_64 is a compatibility alias))
 endif
 
 CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
