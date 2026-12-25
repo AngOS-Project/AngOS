@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <cpu/GDT.h>
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 #include <cpu/IDT.h>
 #include <cpu/PIT.h>
 #include <memory.h>
