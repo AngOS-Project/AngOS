@@ -7,6 +7,15 @@
 #define PIC2_DAT 0xA1
 #define EOI 0x20
 
+bool pic_irq_is_spurious(u8 irq) {
+	if (irq != 7 && irq != 15)
+		return false;
+
+	u16 command = irq == 7 ? PIC1_CMD : PIC2_CMD;
+	outb(command, 0x0B);
+	return !(inb(command) & 0x80);
+}
+
 __attribute__((no_caller_saved_registers)) void piceoi(bool isslave) {
 	if (isslave)
 		outb(PIC2_CMD, EOI);
