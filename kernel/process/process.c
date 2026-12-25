@@ -7,6 +7,7 @@
 #include <elf64.h>
 #include <process.h>
 #include <syscall.h>
+#include <arch/interrupts.h>
 #include <vfs.h>
 
 #define PROCESS_MAX_COUNT 32U
@@ -332,7 +333,7 @@ static u64 process_create_elf_internal(
 
     if (!paging_activate_address_space(previous_root)) {
         for (;;)
-            __asm__ volatile("cli; hlt");
+            arch_halt();
     }
 
     if (!loaded) {
