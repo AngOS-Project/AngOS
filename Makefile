@@ -4,14 +4,14 @@ LD := ld.lld
 
 ARCH ?= x86-64
 
-ifneq ($(filter $(ARCH),x86-64 x86_64),)
+ifeq ($(ARCH),x86-64)
 TARGET := x86_64-unknown-elf
-ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86/common/irq.c kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c kernel/arch/x86_64/paging.c kernel/arch/x86_64/pit.c
-ARCH_ASM := kernel/arch/x86_64/context.asm kernel/arch/x86_64/paging.asm
+ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86/common/irq.c kernel/arch/x86-64/interrupts.c kernel/arch/x86-64/context.c kernel/arch/x86-64/paging.c kernel/arch/x86-64/pit.c
+ARCH_ASM := kernel/arch/x86-64/context.asm kernel/arch/x86-64/paging.asm
 else ifeq ($(ARCH),x86)
 $(error The 32-bit x86 kernel target is not complete yet)
 else
-$(error Unsupported ARCH '$(ARCH)'; available architecture targets: x86-64 (x86_64 is a compatibility alias))
+$(error Unsupported ARCH '$(ARCH)'; available architecture targets: x86-64 (x86-64))
 endif
 
 CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
@@ -19,7 +19,7 @@ CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
           -fno-asynchronous-unwind-tables -fno-unwind-tables \
           -Wall -Wextra \
           -Ikernel/include \
-          -Ikernel/x86_64
+          -Ikernel/x86-64
 
 ASFLAGS := --target=$(TARGET) -m64
 
@@ -69,15 +69,15 @@ $(BUILD)/x86/%_asm.o: kernel/%.asm
 KERNEL_C := \
     $(ARCH_C) \
     kernel/time/timer.c \
-    kernel/x86_64/init.c \
-    kernel/x86_64/diagnostics.c \
-    kernel/x86_64/entry.c \
-    kernel/x86_64/power.c \
-    kernel/arch/x86_64/gdt.c \
-    kernel/arch/x86_64/idt.c \
-    kernel/x86_64/syscall/syscall.c \
-    kernel/x86_64/syscall/debug_log.c \
-    kernel/x86_64/drivers/keyboard.c \
+    kernel/x86-64/init.c \
+    kernel/x86-64/diagnostics.c \
+    kernel/x86-64/entry.c \
+    kernel/x86-64/power.c \
+    kernel/arch/x86-64/gdt.c \
+    kernel/arch/x86-64/idt.c \
+    kernel/x86-64/syscall/syscall.c \
+    kernel/x86-64/syscall/debug_log.c \
+    kernel/x86-64/drivers/keyboard.c \
     kernel/memory/memory.c \
     kernel/term/terminal.c \
     kernel/libc/kernel.c \
@@ -100,8 +100,8 @@ KERNEL_C := \
     kernel/process/process.c
 
 KERNEL_ASM := \
-    kernel/x86_64/entry.s \
-    kernel/arch/x86_64/gdt.S \
+    kernel/x86-64/entry.s \
+    kernel/arch/x86-64/gdt.S \
     $(ARCH_ASM)
 
 KERNEL_C_OBJS := $(KERNEL_C:kernel/%.c=$(BUILD)/%.o)
@@ -113,9 +113,9 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-ARCH_CHECK_CFLAGS := -ffreestanding -fno-stack-protector -mgeneral-regs-only -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86_64
+ARCH_CHECK_CFLAGS := -ffreestanding -fno-stack-protector -mgeneral-regs-only -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86-64
 
-arch-check: arch-x86-check arch-x86_64-check
+arch-check: arch-x86-check arch-x86-64-check
 
 arch-x86-check:
 	@mkdir -p $(BUILD)/arch-check/x86
@@ -137,21 +137,21 @@ arch-x86-check:
 	nasm -f elf32 kernel/arch/x86/context.asm -o $(BUILD)/arch-check/x86/context_asm.o
 	nasm -f elf32 kernel/arch/x86/paging.asm -o $(BUILD)/arch-check/x86/paging_asm.o
 
-arch-x86_64-check:
-	@mkdir -p $(BUILD)/arch-check/x86_64
-	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/io.c -o $(BUILD)/arch-check/x86_64/io.o
-	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86_64/pic.o
-	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/irq.c -o $(BUILD)/arch-check/x86_64/irq.o
-	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/interrupts.c -o $(BUILD)/arch-check/x86_64/interrupts.o
-	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/context.c -o $(BUILD)/arch-check/x86_64/context.o
-	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/time/timer.c -o $(BUILD)/arch-check/x86_64/timer.o
-	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/pit.c -o $(BUILD)/arch-check/x86_64/pit.o
-	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/paging.c -o $(BUILD)/arch-check/x86_64/paging.o
-	nasm -f elf64 kernel/arch/x86_64/context.asm -o $(BUILD)/arch-check/x86_64/context_asm.o
-	nasm -f elf64 kernel/arch/x86_64/paging.asm -o $(BUILD)/arch-check/x86_64/paging_asm.o
+arch-x86-64-check:
+	@mkdir -p $(BUILD)/arch-check/x86-64
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/io.c -o $(BUILD)/arch-check/x86-64/io.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86-64/pic.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/irq.c -o $(BUILD)/arch-check/x86-64/irq.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86-64/interrupts.c -o $(BUILD)/arch-check/x86-64/interrupts.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86-64/context.c -o $(BUILD)/arch-check/x86-64/context.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/time/timer.c -o $(BUILD)/arch-check/x86-64/timer.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86-64/pit.c -o $(BUILD)/arch-check/x86-64/pit.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86-64/paging.c -o $(BUILD)/arch-check/x86-64/paging.o
+	nasm -f elf64 kernel/arch/x86-64/context.asm -o $(BUILD)/arch-check/x86-64/context_asm.o
+	nasm -f elf64 kernel/arch/x86-64/paging.asm -o $(BUILD)/arch-check/x86-64/paging_asm.o
 
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 arch-check arch-x86-check arch-x86_64-check test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-timer test-irq test-pic test-task test-elf64 test-process
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 arch-check arch-x86-check arch-x86-64-check test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-timer test-irq test-pic test-task test-elf64 test-process
 
 all: kernel uefi
 
@@ -295,7 +295,7 @@ test-pic:
 
 test-task:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Ikernel/include -Ikernel/process -Ikernel/x86_64 kernel/process/task.c kernel/process/scheduler_core.c tools/task-tests/task_test.c -Wl,--gc-sections -o $(BUILD)/task_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Ikernel/include -Ikernel/process -Ikernel/x86-64 kernel/process/task.c kernel/process/scheduler_core.c tools/task-tests/task_test.c -Wl,--gc-sections -o $(BUILD)/task_test.exe
 	$(BUILD)/task_test.exe
 
 test-elf64:
@@ -305,7 +305,7 @@ test-elf64:
 
 test-process:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -DANGOS_PROCESS_TEST -Ikernel/include -Ikernel/x86_64 kernel/process/process.c tools/process-tests/process_test.c -Wl,--gc-sections -o $(BUILD)/process_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -DANGOS_PROCESS_TEST -Ikernel/include -Ikernel/x86-64 kernel/process/process.c tools/process-tests/process_test.c -Wl,--gc-sections -o $(BUILD)/process_test.exe
 	$(BUILD)/process_test.exe
 
 .PHONY: test-vfs
@@ -329,5 +329,5 @@ test-volume:
 .PHONY: test-syscall
 test-syscall:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86_64 kernel/x86_64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86-64 kernel/x86-64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
 	$(BUILD)/syscall_test.exe
