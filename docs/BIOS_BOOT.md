@@ -11,7 +11,7 @@ The current implementation establishes a two-stage disk boot path:
 1. The BIOS loads the 512-byte stage-one boot sector at physical address `0x7C00`.
 2. Stage one tries INT 13h Extensions with retries, then falls back to one-sector CHS reads when extended disk access is unavailable or fails. It reads the next 16 sectors from disk LBA 1 to physical address `0x8000`.
 3. Stage one transfers control to stage two.
-4. Stage two requests A20 enablement through the fast A20 gate.
+4. Stage two requests A20 enablement through the fast A20 gate and verifies that the address line is active without leaving memory modified.
 5. Stage two collects the BIOS E820 memory map into a fixed low-memory buffer at physical address `0x5000`, with a maximum of 128 entries. The entry count is stored at `0x4FF0`.
 6. Stage two checks for CPUID, PAE, MSR and x86-64 long-mode support.
 
@@ -31,6 +31,6 @@ The resulting image is `build/AngOS-bios.img`.
 
 ## Current limitations
 
-This remains an early bootloader milestone, not a bootable AngOS installation. Stage two currently stops after firmware memory-map collection and CPU feature checks. It does not yet verify A20 operation, load a kernel or filesystem, configure VBE graphics, enter protected mode or long mode, construct the TSBP handoff structure, or transfer control to the kernel.
+This remains an early bootloader milestone, not a bootable AngOS installation. Stage two currently stops after firmware memory-map collection and CPU feature checks. It does not yet load a kernel or filesystem, configure VBE graphics, enter protected mode or long mode, construct the TSBP handoff structure, or transfer control to the kernel.
 
 The next milestones are a reliable disk/filesystem loading path, VBE framebuffer discovery, the x86-64 mode transition, ELF64 loading and the TSBP handoff. BIOS-provided memory and disk information must be captured while real-mode BIOS services are still available.
