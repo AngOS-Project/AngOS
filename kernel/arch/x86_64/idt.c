@@ -206,7 +206,7 @@ static void irq15(void *frame) {
     arch_irq_dispatch(15);
 }
 
-static void (*const irq_handlers[16])(void) = {
+static void (*const irq_handlers[16])(void *) = {
     irq0,
     irq1,
     irq2,
@@ -281,7 +281,7 @@ void x86_64_idt_init(void) {
     IDT[0x0E].ist = 4;
 
     for (u8 irq = 0; irq < 16; ++irq)
-        x86_64_idt_set_gate((u8)(0x20 + irq), irq_handlers[irq], 0x8E);
+        x86_64_idt_set_gate((u8)(0x20 + irq), (void *)irq_handlers[irq], 0x8E);
 
     remappic(0x20, 0x28);
     for (u8 i = 0; i < 16; ++i)
