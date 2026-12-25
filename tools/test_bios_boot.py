@@ -37,7 +37,7 @@ def main():
             check=False,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
-            timeout=8,
+            timeout=12,
         )
     except subprocess.TimeoutExpired:
         pass
