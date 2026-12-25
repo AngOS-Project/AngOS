@@ -148,14 +148,14 @@ EXCEPTION_ERROR(30)
 EXCEPTION_NO_ERROR(31)
 
 static void (*const exception_handlers[32])(void) = {
-    exception_0, exception_1, exception_2, exception_3,
-    exception_4, exception_5, exception_6, exception_7,
-    exception_8, exception_9, exception_10, exception_11,
-    exception_12, exception_13, exception_14, exception_15,
-    exception_16, exception_17, exception_18, exception_19,
-    exception_20, exception_21, exception_22, exception_23,
-    exception_24, exception_25, exception_26, exception_27,
-    exception_28, exception_29, exception_30, exception_31
+    (void (*)(void))exception_0, (void (*)(void))exception_1, (void (*)(void))exception_2, (void (*)(void))exception_3,
+    (void (*)(void))exception_4, (void (*)(void))exception_5, (void (*)(void))exception_6, (void (*)(void))exception_7,
+    (void (*)(void))exception_8, (void (*)(void))exception_9, (void (*)(void))exception_10, (void (*)(void))exception_11,
+    (void (*)(void))exception_12, (void (*)(void))exception_13, (void (*)(void))exception_14, (void (*)(void))exception_15,
+    (void (*)(void))exception_16, (void (*)(void))exception_17, (void (*)(void))exception_18, (void (*)(void))exception_19,
+    (void (*)(void))exception_20, (void (*)(void))exception_21, (void (*)(void))exception_22, (void (*)(void))exception_23,
+    (void (*)(void))exception_24, (void (*)(void))exception_25, (void (*)(void))exception_26, (void (*)(void))exception_27,
+    (void (*)(void))exception_28, (void (*)(void))exception_29, (void (*)(void))exception_30, (void (*)(void))exception_31
 };
 
 __attribute__((interrupt))
