@@ -93,7 +93,6 @@ static bool map_page_internal(u64 physical, u64 virtual_address) {
         (u32)physical | X86_PAGE_PRESENT | X86_PAGE_WRITE;
     if (paging_active)
         __asm__ volatile("invlpg (%0)" :: "r"((void *)(uintptr_t)virtual_address) : "memory");
-    paging_active = true;
     return true;
 }
 bool x86_paging_map_page(void *physical, void *virtual_address) {
@@ -218,5 +217,6 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
         return false;
     }
 
+    paging_active = true;
     return true;
 }
