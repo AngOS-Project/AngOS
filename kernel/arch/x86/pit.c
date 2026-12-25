@@ -5,7 +5,7 @@
 #include <types.h>
 #include <arch/timer.h>
 #include <arch/interrupts.h>
-#include <arch/x86/idt.h>
+#include <arch/irq.h>
 #include <arch/x86/pic.h>
 #include <arch/x86/io.h>
 
@@ -16,12 +16,9 @@
 
 static volatile u64 ticks;
 
-__attribute__((interrupt))
-static void timer_interrupt(void *frame)
+static void timer_tick(void)
 {
-    (void)frame;
     ++ticks;
-    piceoi(false);
 }
 
 void arch_timer_init(void)
@@ -32,8 +29,8 @@ void arch_timer_init(void)
     outb(PIT_CHANNEL0, divisor & 0xFF);
     outb(PIT_CHANNEL0, (divisor >> 8) & 0xFF);
 
-    x86_idt_set_gate(0x20, (void (*)(void))timer_interrupt, 0x8E);
-    unmaskirq(0);
+    if (arch_irq_register(0, timer_tick))
+        unmaskirq(0);
 }
 
 u64 arch_timer_ticks(void)
