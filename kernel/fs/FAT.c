@@ -857,7 +857,7 @@ int fat32_dir_read(DIR *dir) {
         return 0;
     }
     u32 bytes_per_cluster = (u32)fs_info->bytes_per_sector * fs_info->sectors_per_cluster;
-    if (cluster_limit == 0 || (u64)cluster_limit + 2 > (u64)fs_info->sectors_per_fat * FEPS || state->partoffset != disktable[disk].parts[part].loc || state->fat_offset != fs_info->fat || state->data_offset != fs_info->data || state->sectors_per_fat != fs_info->sectors_per_fat || state->sectors_per_cluster != fs_info->sectors_per_cluster || state->cluster_limit != cluster_limit || state->entries_per_cluster != bytes_per_cluster / sizeof(FAT_entry) || state->entries_per_cluster == 0) {
+    if (state->partoffset != disktable[disk].parts[part].loc || state->fat_offset != fs_info->fat || state->data_offset != fs_info->data || state->sectors_per_fat != fs_info->sectors_per_fat || state->sectors_per_cluster != fs_info->sectors_per_cluster || state->cluster_limit != cluster_limit || state->entries_per_cluster != bytes_per_cluster / sizeof(FAT_entry) || state->entries_per_cluster == 0) {
         state->ended = true;
         dir->reserved = 1;
         diagnostics_log("FAT32 directory: state metadata does not match the mounted volume.");
