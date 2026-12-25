@@ -36,6 +36,8 @@ jobs:
         run: make test-heap
       - name: Test scheduler core
         run: make test-scheduler
+      - name: Test timer sleep behavior
+        run: make test-timer
       - name: Test task lifecycle
         run: make test-task
       - name: Test ELF64 validation
