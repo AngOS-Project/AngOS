@@ -61,7 +61,7 @@ If you're adding a new feature, try to keep unrelated changes out of the same Pu
 
 ### 5. Test your changes
 
-Before submitting a Pull Request, make sure they build successfully and test them as much as reasonably possible.
+Before submitting a Pull Request, make sure your changes build successfully and test them as much as reasonably possible.
 
 For changes to the kernel or other low-level components, testing with QEMU is encouraged.
 
