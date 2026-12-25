@@ -9,7 +9,7 @@ Track clarity and consistency work separately from feature development. This aud
 - The repository has distinct areas for architecture code, drivers, memory, filesystems, process management, libraries, and tests. Preserve this separation.
 - The former `kernel/x86_64/entry.c` contained the complete interactive shell. It has been moved unchanged to `kernel/shell/shell.c`; the assembly entry path still calls the exported `kernel_main` symbol. Keep shell policy out of architecture-specific source directories.
 - The FAT implementation is layered across `FATCore.c` (volume geometry and cluster/FAT operations), `FATNode.c` (directory entries, lookup, and reads), `FATWrite.c` (mutations), `FATCheck.c` (validation/repair), and `FATFormat.c` (formatting). `FAT.c` remains a separate compatibility layer with older FAT16/FAT32 APIs and shell-facing FAT16 listing/file-display functions. Do not merge or delete it until those interfaces have been migrated and their callers verified.
-- `FS.c` is the filesystem API facade. Its file operations use `FATNode`/`FATWrite`; directory enumeration also has compatibility branches for the older FAT directory APIs. The public `FAT.h` still exposes legacy structures and functions, so those are interfaces to account for, not automatically dead code.
+- `FS.c` is the filesystem API facade. Its file operations use `FATNode`/`FATWrite`, and directory enumeration uses the native `fat_node_dir` iterator. The unreachable legacy directory fallbacks have been removed from the facade. The public `FAT.h` still exposes legacy structures and functions, so those are interfaces to account for, not automatically dead code.
 - `FAT.c` contains long validation expressions and repeated low-level FAT handling. Refactor only after each function's dependencies and callers are mapped; avoid extracting helpers based only on similar-looking code.
 - `kernel/fs/FS.c` uses different line-ending and formatting conventions from some neighbouring files. Normalise it only in a dedicated, reviewable formatting change.
 - `kernel/fs/unused/` is explicitly marked as unused. Keep it separate from active implementations and verify references before considering removal.
@@ -53,7 +53,7 @@ This audit identifies candidates for a later compatibility cleanup; it does not 
 
 ### Phase 4 — Validation
 
-- [ ] Build the kernel and UEFI targets.
+- [ ] Build the kernel and UEFI targets. The standalone native filesystem test targets do not compile `FAT.c`, so the kernel build is required to validate the compatibility-layer edits.
 - [ ] Run the relevant native test targets.
 - [ ] Review all changes for behavioural differences.
 - [ ] Record remaining technical debt and checks that could not be run.
