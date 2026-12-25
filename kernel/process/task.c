@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <task.h>
+#include <arch/interrupts.h>
 #include <syscall.h>
 #include <process.h>
 #include <memory/paging.h>
@@ -27,15 +28,7 @@ static bool task_system_ready;
 
 extern void task_context_switch(u64 *old_stack_pointer, u64 new_stack_pointer);
 
-static u64 task_read_flags(void) {
-    u64 flags;
-    __asm__ volatile("pushfq; pop %0" : "=r"(flags));
-    return flags;
-}
 
-static void task_restore_flags(u64 flags) {
-    __asm__ volatile("push %0; popfq" :: "r"(flags) : "memory", "cc");
-}
 
 static void task_reap_finished(void) {
     for (u32 i = 0; i < TASK_MAX_COUNT; ++i) {
@@ -70,7 +63,7 @@ static u32 task_pick_next(void) {
 static bool task_switch(bool requeue_current) {
     u32 previous = current_task;
     task_record *old_task = &task_table[previous];
-    old_task->rflags = task_read_flags();
+    old_task->rflags = arch_flags_read();
 
     if (requeue_current && old_task->state == TASK_RUNNING)
         old_task->state = TASK_READY;
@@ -97,7 +90,7 @@ static bool task_switch(bool requeue_current) {
 
     task_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
     task_reap_finished();
-    task_restore_flags(task_table[current_task].rflags);
+    arch_flags_restore(task_table[current_task].rflags);
     return true;
 }
 
