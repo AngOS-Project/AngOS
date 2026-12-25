@@ -248,7 +248,6 @@ fat_next_cluster:
     mov [fat_sector_lba], eax
     mov [fat_entry_offset], cx
 
-    mov es, ax
     xor ax, ax
     mov es, ax
     mov bx, SECTOR_BUFFER
@@ -273,7 +272,7 @@ load_kernel:
     movzx eax, byte [0x7C0D]
     test eax, eax
     jz .failed
-    mov [sectors_per_cluster], ax
+    mov [sectors_per_cluster], eax
 
     movzx eax, word [0x7C0E]
     mov [reserved_sectors], eax
@@ -799,6 +798,7 @@ chs_sector db 0
 chs_head db 0
 chs_cylinder dw 0
 reserved_sectors dd 0
+sectors_per_cluster dd 0
 fat_count dd 0
 fat_size dd 0
 hidden_sectors dd 0
@@ -815,6 +815,7 @@ file_sectors_remaining dd 0
 kernel_dest_segment dw 0
 kernel_dest_offset dw 0
 kernel_name db 'ANGOS   ELF'
+align 4
 disk_address_packet:
     db 0x10
     db 0
