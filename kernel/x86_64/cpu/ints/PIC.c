@@ -1,5 +1,5 @@
 #include <types.h>
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 
 #define PIC1_CMD 0x20
 #define PIC1_DAT 0x21
