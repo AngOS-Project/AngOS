@@ -5,6 +5,7 @@
 #include <types.h>
 #include <arch/x86/idt.h>
 #include <arch/x86/pic.h>
+#include <arch/x86/io.h>
 #include <arch/irq.h>
 
 #define IDT_ENTRIES 256
