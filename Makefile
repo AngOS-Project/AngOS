@@ -53,7 +53,11 @@ IA32_KERNEL_ASM := \
 IA32_KERNEL_OBJS := $(patsubst kernel/%.c,$(BUILD)/ia32/%.o,$(IA32_KERNEL_C)) \
     $(patsubst kernel/%.asm,$(BUILD)/ia32/%_asm.o,$(IA32_KERNEL_ASM))
 
-.PHONY: ia32-kernel
+.PHONY: ia32-kernel ia32-uefi-loader
+
+ia32-uefi-loader:
+	$(MAKE) -C bootloader/uefi-ia32
+
 ia32-kernel: $(BUILD)/AngOS-IA32.elf
 
 $(BUILD)/AngOS-IA32.elf: $(IA32_KERNEL_OBJS) kernel/arch/x86/kernel.ld
