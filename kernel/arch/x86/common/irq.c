@@ -27,6 +27,14 @@ void arch_irq_dispatch(u8 irq)
     if (irq >= IRQ_COUNT)
         return;
 
+    if (irq == 7 && pic_irq_is_spurious(irq))
+        return;
+
+    if (irq == 15 && pic_irq_is_spurious(irq)) {
+        piceoi(false);
+        return;
+    }
+
     arch_irq_handler handler = handlers[irq];
     if (handler)
         handler();
