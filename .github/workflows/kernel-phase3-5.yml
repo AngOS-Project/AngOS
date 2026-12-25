@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - angos-stability-overhaul
+      - architecture/x86-family-foundation
   pull_request:
     paths:
       - 'kernel/include/memory.h'
@@ -11,6 +12,9 @@ on:
       - 'kernel/memory/**'
       - 'kernel/process/**'
       - 'kernel/x86_64/memory/**'
+      - 'kernel/arch/**'
+      - 'kernel/include/arch/**'
+      - 'kernel/include/cpu/IO.h'
       - 'kernel/x86_64/init.c'
       - 'tools/memory-tests/**'
       - 'tools/scheduler-tests/**'
@@ -42,5 +46,7 @@ jobs:
         run: make test-process
       - name: Run existing filesystem tests
         run: make test-fat-core test-fat-node test-fs-api test-fat-write test-ata-flush test-fat-phase2
+      - name: Check x86 architecture implementations
+        run: make arch-check
       - name: Build kernel
         run: make kernel
