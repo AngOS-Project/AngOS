@@ -140,7 +140,7 @@ static int remove_package(const char *name) {
     ang_close(fd);
     return 1;
 }
-static int usage(void) { ang_puts("Usage: pkg install <manifest> | remove <name> | list | info <name>"); return 1; }
+static int usage(void) { ang_puts("Usage: package install <manifest> | remove <name> | list | info <name>"); return 1; }
 int main(int argc,char **argv) {
     if(argc<2) return usage();
     if(same(argv[1],"install")&&argc==3) return install(argv[2]);
