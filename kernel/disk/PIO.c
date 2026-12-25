@@ -6,7 +6,7 @@
 #ifdef ANGOS_ATA_TEST
 #include <ata_test_io.h>
 #else
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 #endif
 #include <syscall.h>
 #include <FS.h>
