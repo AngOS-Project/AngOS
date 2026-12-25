@@ -52,7 +52,13 @@ IA32_KERNEL_ASM := \
 IA32_KERNEL_OBJS := $(patsubst kernel/%.c,$(BUILD)/ia32/%.o,$(IA32_KERNEL_C)) \
     $(patsubst kernel/%.asm,$(BUILD)/ia32/%_asm.o,$(IA32_KERNEL_ASM))
 
-.PHONY: ia32-kernel ia32-uefi-loader
+.PHONY: ia32-kernel ia32-uefi-loader test-ia32-elf
+
+test-ia32-elf:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ibootloader/uefi-ia32/src tools/ia32-elf-tests/elf32_test.c -o $(BUILD)/ia32_elf_test
+	$(BUILD)/ia32_elf_test
+
 
 ia32-uefi-loader:
 	$(MAKE) -C bootloader/uefi-ia32
