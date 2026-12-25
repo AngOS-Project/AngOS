@@ -6,6 +6,7 @@ static arch_interrupt_state interrupt_state = 1ULL << 9;
 static u32 handler_calls;
 static u32 master_eoi_calls;
 static u32 slave_eoi_calls;
+static u8 spurious_irq;
 
 arch_interrupt_state arch_interrupt_save(void)
 {
@@ -17,6 +18,11 @@ arch_interrupt_state arch_interrupt_save(void)
 void arch_interrupt_restore(arch_interrupt_state state)
 {
     interrupt_state = state;
+}
+
+bool pic_irq_is_spurious(u8 irq)
+{
+    return irq == spurious_irq && spurious_irq != 0;
 }
 
 __attribute__((no_caller_saved_registers))
@@ -78,6 +84,23 @@ int main(void)
     arch_irq_dispatch(3);
     if (handler_calls != 3 || master_eoi_calls != 2)
         return 15;
+
+    if (!arch_irq_register(7, test_handler))
+        return 16;
+    spurious_irq = 7;
+    arch_irq_dispatch(7);
+    if (handler_calls != 3 || master_eoi_calls != 2 || slave_eoi_calls != 2)
+        return 17;
+
+    spurious_irq = 15;
+    arch_irq_dispatch(15);
+    if (handler_calls != 3 || master_eoi_calls != 3 || slave_eoi_calls != 2)
+        return 18;
+
+    spurious_irq = 0;
+    arch_irq_dispatch(7);
+    if (handler_calls != 4 || master_eoi_calls != 4 || slave_eoi_calls != 2)
+        return 19;
 
     return 0;
 }
