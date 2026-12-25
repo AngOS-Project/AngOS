@@ -13,7 +13,7 @@
 #endif
 
 
-#ifndef ANGOS_MEMORY_TEST
+#ifndef ANGOS_PHYS_MEMORY_ONLY
 static void memory_merge_free_spaces(int heap) {
         bool merged;
         do {
@@ -515,7 +515,7 @@ bool phys_memory_get_stats(physical_memory_stats *stats) {
 }
 
 
-#ifndef ANGOS_MEMORY_TEST
+#ifndef ANGOS_PHYS_MEMORY_ONLY
 /*
  * Combines contiguous free spaces into one entry
 */
