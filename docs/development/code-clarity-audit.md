@@ -64,3 +64,15 @@ This audit identifies candidates for a later compatibility cleanup; it does not 
 - Do not change filesystem, boot, memory, or architecture behaviour as part of a formatting-only change.
 - Do not perform a repository-wide automated rewrite.
 - Keep each commit focused and easy to revert.
+
+### Remaining FAT compatibility cleanup map
+
+The focused review of `FAT.c` found several repeated responsibilities worth addressing in isolated changes:
+
+- FAT32 cluster geometry is independently validated in `fat32_next_cluster()`, `fat_read()`, `find_fat_entry()`, `fat32_dir_open()`, and `fat32_dir_read()`. The shared inputs are bytes per sector, sectors per cluster, FAT capacity, the data-region start, and the resulting cluster limit. Any shared helper must preserve each caller's error handling and diagnostics.
+- FAT32 short-name formatting and long-filename sequence handling already have private helpers used by directory lookup and enumeration, but `find_fat_entry()` still contains a separate inline implementation. Reuse must not silently change its accepted on-disk metadata rules.
+- FAT16 volume geometry is parsed separately by the legacy file lookup, file display, listing, and write paths. These paths do not all impose identical bounds or return conventions, so they should not be collapsed into one parser until their compatibility requirements are explicit.
+- `fat_setup()` first mounts through `fat_native_mount()` and then reparses FAT32 boot metadata into the older `fat_fs_info` representation. It has no in-tree production caller; retain it until external compatibility is decided.
+- `fat_detect()` remains used by shell diagnostics. `fat_probe()` is only a wrapper around it and currently has no in-tree production caller.
+
+Treat this list as a sequence of small refactors, not a mandate to remove compatibility APIs. For each change, preserve public declarations, document any remaining duplicate path, and keep behavioural changes separate from readability-only edits.
