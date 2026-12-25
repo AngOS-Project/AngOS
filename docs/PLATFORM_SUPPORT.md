@@ -22,7 +22,7 @@ Support status:
 |---|---|---|
 | UEFI x86-64 | Supported | AngOS's own Tosaithe UEFI bootloader is the current boot path. |
 | UEFI IA-32 | Partial | A separate IA-32 UEFI application scaffold builds as PE32; kernel loading and handoff remain incomplete. |
-| Legacy BIOS | Partial | The AngOS-owned two-stage loader supports EDD with CHS fallback and retries, verifies A20, collects E820 memory and checks PAE/MSR/long-mode support. Kernel loading, graphics setup, mode transition and TSBP handoff remain incomplete. |
+| Legacy BIOS | Partial | The AngOS-owned two-stage loader supports EDD with CHS fallback and retries, verifies A20, collects E820 memory, checks PAE/MSR/long-mode support and enables a VBE linear framebuffer. Kernel loading, framebuffer mapping, mode transition and TSBP handoff remain incomplete. |
 | Legacy BIOS / x86-16 | Partial | Stage-one disk loading and stage-two firmware discovery run in 16-bit real mode. There is no x86-16 kernel or completed x86-64 handoff yet. |
 
 ## Filesystems
