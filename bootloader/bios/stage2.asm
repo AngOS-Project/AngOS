@@ -430,13 +430,16 @@ load_kernel:
     jmp .file_cluster
 
 .kernel_loaded:
-    cmp dword [KERNEL_BUFFER_SEGMENT * 16], 0x464C457F
+    mov ax, KERNEL_BUFFER_SEGMENT
+    mov es, ax
+    xor di, di
+    cmp dword [es:di], 0x464C457F
     jne .failed
-    cmp byte [KERNEL_BUFFER_SEGMENT * 16 + 4], 2
+    cmp byte [es:di + 4], 2
     jne .failed
-    cmp byte [KERNEL_BUFFER_SEGMENT * 16 + 5], 1
+    cmp byte [es:di + 5], 1
     jne .failed
-    cmp word [KERNEL_BUFFER_SEGMENT * 16 + 18], 0x003E
+    cmp word [es:di + 18], 0x003E
     jne .failed
     clc
     ret
