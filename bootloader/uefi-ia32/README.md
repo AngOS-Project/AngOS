@@ -1,10 +1,12 @@
 # IA-32 UEFI bootloader
 
-**Status: Early implementation — application scaffold only.**
+**Status: Early implementation — kernel image discovery and validation.**
 
 This target builds a separate 32-bit UEFI application named `BOOTIA32.EFI`. It uses the IA-32 PE/COFF machine type and the 32-bit UEFI calling convention. It is deliberately separate from the x86-64 Tosaithe loader.
 
-The current application only verifies that it can enter through the UEFI application entry point and write to the firmware console. It does not yet load the IA-32 kernel, construct the Tosaithe handoff, or transfer control to the kernel.
+The application obtains its own loaded-image device, opens that device's Simple File System volume, reads `\\AngOS-IA32.elf`, and validates the ELF32 header and program-header table bounds.
+
+It does not yet load ELF segments into physical memory, construct paging structures or the Tosaithe handoff, exit boot services, or transfer control to the kernel. It is not yet a bootable IA-32 system.
 
 Build it with:
 
