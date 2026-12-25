@@ -3037,9 +3037,12 @@ void kernel_main(void) {
 
     while (1) {
 
-        terminal_write(
-            "AngOS> "
-        );
+        terminal_write("AngOS");
+        if (shell_current_directory[0]) {
+            terminal_write(":");
+            terminal_write(shell_current_directory);
+        }
+        terminal_write("> ");
 
         keyboard_gets(
             input_buf,
