@@ -270,3 +270,25 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
     paging_active = true;
     return true;
 }
+
+bool map_page(void *physical, void *virtual_address)
+{
+    return x86_paging_map_page(physical, virtual_address);
+}
+
+bool map_user_page(void *physical, void *virtual_address)
+{
+    (void)physical;
+    (void)virtual_address;
+    return false;
+}
+
+bool unmap_page(void *virtual_address)
+{
+    return x86_paging_unmap_page(virtual_address);
+}
+
+void *find_physaddr(void *virtual_address)
+{
+    return x86_paging_find_physaddr(virtual_address);
+}
