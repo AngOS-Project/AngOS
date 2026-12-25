@@ -160,7 +160,7 @@ static void irq15(void *frame)
     arch_irq_dispatch(15);
 }
 
-static void (*const irq_handlers[16])(void) = {
+static void (*const irq_handlers[16])(void *) = {
     irq0,
     irq1,
     irq2,
@@ -208,7 +208,7 @@ void x86_idt_init(void)
                          (void (*)(void))unexpected_exception, 0x8E);
 
     for (u32 irq = 0; irq < 16; ++irq)
-        x86_idt_set_gate((u8)(IRQ_BASE + irq), irq_handlers[irq], 0x8E);
+        x86_idt_set_gate((u8)(IRQ_BASE + irq), (void (*)(void))irq_handlers[irq], 0x8E);
 
     remappic(IRQ_BASE, IRQ_BASE + 8);
     for (u8 irq = 0; irq < 16; ++irq)
