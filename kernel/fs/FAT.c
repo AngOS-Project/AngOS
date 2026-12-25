@@ -124,6 +124,35 @@ bool fat_setup(unsigned int disk, unsigned int part) {
     return true;
 }
 
+static bool fat32_cluster_geometry(
+    const fat_fs_info *fs_info,
+    u32 *data_start,
+    u32 *cluster_limit
+) {
+    if (!fs_info ||
+        !data_start ||
+        !cluster_limit ||
+        fs_info->bytes_per_sector != SECTOR_SIZE ||
+        fs_info->sectors_per_cluster == 0 ||
+        fs_info->sectors_per_cluster > 128 ||
+        (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 ||
+        fs_info->sectors_per_fat == 0 ||
+        fs_info->sector_count == 0)
+        return false;
+
+    u64 data_start_wide = (u64)fs_info->data + (u64)2 * fs_info->sectors_per_cluster;
+    if (data_start_wide >= fs_info->sector_count || data_start_wide > 0xFFFFFFFFULL)
+        return false;
+
+    u32 limit = (fs_info->sector_count - (u32)data_start_wide) / fs_info->sectors_per_cluster;
+    if (limit == 0 || (u64)limit + 2 > (u64)fs_info->sectors_per_fat * FEPS)
+        return false;
+
+    *data_start = (u32)data_start_wide;
+    *cluster_limit = limit;
+    return true;
+}
+
 static bool fat32_next_cluster(
     LBA partoffset,
     const fat_fs_info *fs_info,
@@ -325,14 +354,11 @@ int find_fat_entry(FAT_entry *entry, char filename[256], const FILE *fp) {
         return 1;
     LBA partoffset = disktable[disk].parts[part].loc;
     fat_fs_info *fs_info = (fat_fs_info *)disktable[disk].parts[part].fsdata;
-    if (!fs_info || fs_info->bytes_per_sector != SECTOR_SIZE || fs_info->sectors_per_cluster == 0 || fs_info->sectors_per_cluster > 128 || (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 || fs_info->sectors_per_fat == 0 || fs_info->sector_count == 0)
-        return 1;
-    u64 data_start_wide = (u64)fs_info->data + (u64)2 * fs_info->sectors_per_cluster;
-    if (data_start_wide >= fs_info->sector_count || data_start_wide > 0xFFFFFFFFULL)
-        return 1;
-    u32 data_start = (u32)data_start_wide;
-    u32 traversal_limit = (fs_info->sector_count - data_start) / fs_info->sectors_per_cluster;
-    if (traversal_limit == 0 || (u64)traversal_limit + 2 > (u64)fs_info->sectors_per_fat * FEPS || fs_info->root_cluster < 2 || fs_info->root_cluster - 2 >= traversal_limit)
+    u32 data_start;
+    u32 traversal_limit;
+    if (!fat32_cluster_geometry(fs_info, &data_start, &traversal_limit) ||
+        fs_info->root_cluster < 2 ||
+        fs_info->root_cluster - 2 >= traversal_limit)
         return 1;
     u32 bytes_per_cluster = (u32)fs_info->bytes_per_sector * fs_info->sectors_per_cluster;
     u8 *cluster_buffer = malloc(bytes_per_cluster);
@@ -791,14 +817,11 @@ int fat32_dir_open(DIR *dir, const char *path) {
     if (disk >= 4 || part >= 4 || disktable[disk].parts[part].fs != fat32)
         return 0;
     fat_fs_info *fs_info = (fat_fs_info *)disktable[disk].parts[part].fsdata;
-    if (!fs_info || fs_info->bytes_per_sector != SECTOR_SIZE || fs_info->sectors_per_cluster == 0 || fs_info->sectors_per_cluster > 128 || (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 || fs_info->sectors_per_fat == 0 || fs_info->sector_count == 0)
-        return 0;
-    u64 data_start_wide = (u64)fs_info->data + (u64)2 * fs_info->sectors_per_cluster;
-    if (data_start_wide >= fs_info->sector_count || data_start_wide > 0xFFFFFFFFULL)
-        return 0;
-    u32 data_start = (u32)data_start_wide;
-    u32 cluster_limit = (fs_info->sector_count - data_start) / fs_info->sectors_per_cluster;
-    if (cluster_limit == 0 || (u64)cluster_limit + 2 > (u64)fs_info->sectors_per_fat * FEPS || fs_info->root_cluster < 2 || fs_info->root_cluster - 2 >= cluster_limit)
+    u32 data_start;
+    u32 cluster_limit;
+    if (!fat32_cluster_geometry(fs_info, &data_start, &cluster_limit) ||
+        fs_info->root_cluster < 2 ||
+        fs_info->root_cluster - 2 >= cluster_limit)
         return 0;
     char path_copy[FILENAME_LENGTH];
     u32 remainder_length = path_length - 3;
