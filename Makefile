@@ -27,7 +27,7 @@ BUILD := build
 KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
 
-X86_CFLAGS := --target=i386-unknown-elf -m32 -DANGOS_MEMORY_TEST -ffreestanding -fno-stack-protector -mgeneral-regs-only -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Ikernel/include -Ikernel/memory
+X86_CFLAGS := --target=i386-unknown-elf -m32 -DANGOS_PHYS_MEMORY_ONLY -ffreestanding -fno-stack-protector -mgeneral-regs-only -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Ikernel/include -Ikernel/memory
 X86_KERNEL_C := \
     kernel/arch/x86/interrupts.c \
     kernel/arch/x86/gdt.c \
@@ -266,7 +266,7 @@ test-fat-phase2:
 
 test-memory:
 	@mkdir -p $(BUILD)
-	$(CC) -std=c11 -Wall -Wextra -DANGOS_MEMORY_TEST -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/memory-tests/physical_memory_test.c -o $(BUILD)/physical_memory_test.exe
+	$(CC) -std=c11 -Wall -Wextra -DANGOS_PHYS_MEMORY_ONLY -Ikernel/include -Ikernel/memory kernel/memory/memory.c tools/memory-tests/physical_memory_test.c -o $(BUILD)/physical_memory_test.exe
 	$(BUILD)/physical_memory_test.exe
 
 test-heap:
