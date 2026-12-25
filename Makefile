@@ -29,6 +29,7 @@ UEFI := $(BUILD)/AngOS.efi
 
 KERNEL_C := \
     $(ARCH_C) \
+    kernel/time/timer.c \
     kernel/x86_64/init.c \
     kernel/x86_64/diagnostics.c \
     kernel/x86_64/entry.c \
