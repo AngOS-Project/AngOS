@@ -20,7 +20,7 @@ UEFI := $(BUILD)/AngOS.efi
 KERNEL_C := \
     kernel/x86_64/init.c \
     kernel/x86_64/diagnostics.c \
-    kernel/x86_64/entry.c \
+    kernel/shell/shell.c \
     kernel/x86_64/power.c \
     kernel/x86_64/cpu/GDT/GDT.c \
     kernel/x86_64/cpu/ints/IDT.c \
