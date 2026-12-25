@@ -119,6 +119,51 @@ void diagnostics_log(const char *message) {
     wt_putc('\n');
 }
 
+void diagnostics_user_exception(
+    const char *reason,
+    u8 vector,
+    const void *frame,
+    bool has_error_code,
+    u64 error_code,
+    bool has_fault_address,
+    u64 fault_address
+) {
+    diagnostics_record(reason);
+    if (!wt_serial_ready)
+        diagnostics_init();
+
+    wt_write("[WATCHTOWER] Userspace exception: ");
+    wt_write(reason ? reason : "Unspecified CPU exception");
+    wt_putc('\n');
+    wt_field_hex("Exception vector", vector);
+
+    if (frame) {
+        const u64 *saved = (const u64 *)frame;
+        wt_field_hex("Userspace RIP", saved[0]);
+        wt_field_hex("Userspace CS", saved[1]);
+        wt_field_hex("Userspace RFLAGS", saved[2]);
+    } else {
+        wt_write("Userspace register frame unavailable.\n");
+    }
+
+    if (has_error_code)
+        wt_field_hex("Error code", error_code);
+    if (has_fault_address)
+        wt_field_hex("Fault address (CR2)", fault_address);
+
+    if (vector == 0x0E && has_error_code) {
+        wt_write("Page fault: ");
+        wt_write((error_code & 1) ? "protection violation" : "page not present");
+        wt_write((error_code & 2) ? ", write access" : ", read access");
+        wt_write((error_code & 4) ? ", user mode" : ", supervisor mode");
+        if (error_code & 8)
+            wt_write(", reserved page-table bit");
+        if (error_code & 16)
+            wt_write(", instruction fetch");
+        wt_putc('\n');
+    }
+}
+
 __attribute__((noreturn))
 void diagnostics_panic(
     const char *reason,

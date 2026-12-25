@@ -1811,7 +1811,7 @@ static const shell_alias_pair_t shell_alias_pairs[] = {
     {"clear", "cls"},
     {"version", "ver"},
     {"list", "ls"},
-    {"cat", "ct"},
+    {"view", "v"},
     {"status", "stat"},
     {"new", "nw"},
     {"echo", "ec"},
@@ -1978,8 +1978,8 @@ static const char *shell_normalize_command(const char *command) {
             input[end] += 'a' - 'A';
         ++end;
     }
-    static const char *full_names[] = {"help", "clear", "version", "list", "cat", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown", "run", "install", "package"};
-    static const char *aliases[] = {"h", "cls", "ver", "ls", "ct", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd", "r", "i", "pk"};
+    static const char *full_names[] = {"help", "clear", "version", "list", "view", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown", "run", "install", "package"};
+    static const char *aliases[] = {"h", "cls", "ver", "ls", "v", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd", "r", "i", "pk"};
     for (u32 k = 0; k < sizeof(full_names) / sizeof(full_names[0]); ++k) {
         u32 length = 0;
         while (full_names[k][length])
@@ -2060,7 +2060,7 @@ static void shell_help(const char *topic) {
         terminal_write("diskinit                        diskinit\n");
         terminal_write("fstest                          fstest\n");
         terminal_write("list / ls                       list [directory]\n");
-        terminal_write("cat / ct                        cat <file>\n");
+        terminal_write("view / v                        view <file>\n");
         terminal_write("status / stat                   status <path>\n");
         terminal_write("new / nw                        new <filename>\n");
         terminal_write("newdirectory / nwd              newdirectory <directory-path>\n");
@@ -2098,12 +2098,12 @@ static void shell_help(const char *topic) {
         terminal_write("Usage  : cd [directory]\n");
         terminal_write("Details: Paths are relative to the current directory; / starts at the volume root.\n");
         terminal_write("         Use cd .. to move to the parent, cd . to stay, or cd with no path to return to root.\n");
-        terminal_write("         list, cat, status, new, remove and directory utilities use the current directory.\n");
+        terminal_write("         list, view, status, new, remove and directory utilities use the current directory.\n");
         terminal_write("Example: cd APPS\n");
         terminal_write("         cd ..\n");
         terminal_write("         list\n");
     } else if (strcmp_local(topic, "files") == 0) {
-        terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
+        terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF view <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
     } else if (strcmp_local(topic, "pk") == 0) {
         terminal_write("Command: package | pk\n");
         terminal_write("Purpose: Manage locally installed AngOS software packages.\n");
@@ -2169,13 +2169,13 @@ static void shell_help(const char *topic) {
         terminal_write("Details: If directory is omitted, the current directory is listed. Use / for the volume root.\n");
         terminal_write("Example: list\n");
         terminal_write("          ls EFI/BOOT\n");
-    } else if (strcmp_local(topic, "ct") == 0) {
-        terminal_write("Command: cat | ct\n");
+    } else if (strcmp_local(topic, "v") == 0) {
+        terminal_write("Command: view | v\n");
         terminal_write("Purpose: Display readable text from one file without editing it.\n");
-        terminal_write("Usage  : cat <file> | ct <file>\n");
+        terminal_write("Usage  : view <file> | v <file>\n");
         terminal_write("Details: The file argument is required. Output is sent to the terminal.\n");
-        terminal_write("Example: cat notes.txt\n");
-        terminal_write("          ct notes.txt\n");
+        terminal_write("Example: view notes.txt\n");
+        terminal_write("          v notes.txt\n");
     } else if (strcmp_local(topic, "stat") == 0) {
         terminal_write("Command: status | stat\n");
         terminal_write("Purpose: Report whether a path is a file or directory, and show file size.\n");
@@ -2315,7 +2315,7 @@ static void shell_help(const char *topic) {
         terminal_write("Command: fatcat\n");
         terminal_write("Purpose: Read a file using the legacy FAT16 reader.\n");
         terminal_write("Usage  : fatcat <filename>\n");
-        terminal_write("Details: Retained for compatibility and diagnostics. Use cat or ct for\n");
+        terminal_write("Details: Retained for compatibility and diagnostics. Use view or v for\n");
         terminal_write("          ordinary file display.\n");
         terminal_write("Example: fatcat notes.txt\n");
     } else if (strcmp_local(topic, "pd") == 0) {
@@ -2520,7 +2520,7 @@ void execute_command(const char *cmd) {
         shell_rm(cmd + 4);
         return;
     }
-    const char *required_help[] = {"ct", "stat", "nw", "nwd", "rmd", "rn", "ed", "cp", "rm", "fatcat"};
+    const char *required_help[] = {"v", "stat", "nw", "nwd", "rmd", "rn", "ed", "cp", "rm", "fatcat"};
     for (u64 n = 0; n < sizeof(required_help) / sizeof(required_help[0]); ++n) {
         if (strcmp_local(cmd, required_help[n]) == 0) {
             shell_help(required_help[n]);
@@ -2780,21 +2780,21 @@ void execute_command(const char *cmd) {
         shell_change_directory("");
     } else if (starts_with_local(cmd, "cd ")) {
         shell_change_directory(cmd + 3);
-    } else if (strcmp_local(cmd, "ct") == 0) {
+    } else if (strcmp_local(cmd, "v") == 0) {
 
-        shell_help("ct");
+        shell_help("v");
 
     } else if (
-        starts_with_local(cmd, "ct ")
+        starts_with_local(cmd, "v ")
     ) {
 
         const char *name =
-            cmd + 3;
+            cmd + 2;
 
         char path[128];
 
         if (!shell_resolve_path(name, path, sizeof(path))) {
-            terminal_write("cat: invalid or overly long path\\n");
+            terminal_write("view: invalid or overly long path\\n");
             return;
         }
 
@@ -2804,7 +2804,7 @@ void execute_command(const char *cmd) {
         if (!fp) {
 
             terminal_write(
-                "cat: file not found\n"
+                "view: file not found\n"
             );
 
         } else {
