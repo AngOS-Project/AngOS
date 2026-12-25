@@ -2014,8 +2014,9 @@ static void shell_help(const char *topic) {
         terminal_write("         package remove <name> | pk remove <name>\n");
         terminal_write("         package list | pk list\n");
         terminal_write("         package info <name> | pk info <name>\n");
-        terminal_write("Details: Runs the package utility from PKG.ELF. Dependencies\n");
-        terminal_write("         must already be installed.\n");
+        terminal_write("Details: First install PKG.ELF with install PKG.ELF. The package\n");
+        terminal_write("         utility then manages local packages. Dependencies must\n");
+        terminal_write("         already be installed.\n");
         terminal_write("Example: package install /vol/A/APPS/HELLO.PKG\n");
     } else if (strcmp_local(topic, "input") == 0) {
         terminal_write("Native utility: input\nUsage  : run INPUT.ELF\nReads a line from the foreground keyboard and echoes it.\n");
