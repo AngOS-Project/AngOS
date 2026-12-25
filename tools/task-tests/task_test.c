@@ -23,6 +23,9 @@ void arch_flags_restore(u64 flags) {
     (void)flags;
 }
 
+void arch_halt(void) {
+}
+
 static void empty_task(void *argument) {
     (void)argument;
 }
