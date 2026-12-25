@@ -1243,6 +1243,26 @@ static bool fat16_find_in_dir(
     return false;
 }
 
+static bool fat16_read_partition_boot(
+    unsigned int disk,
+    u8 mbr[512],
+    u8 boot[512],
+    u32 *partition_lba
+) {
+    if (disk >= 4 || !disktable || !mbr || !boot || !partition_lba)
+        return false;
+    if (!disk_read_sector(0, mbr, disk))
+        return false;
+
+    *partition_lba =
+        (u32)mbr[446 + 8] |
+        ((u32)mbr[446 + 9] << 8) |
+        ((u32)mbr[446 + 10] << 16) |
+        ((u32)mbr[446 + 11] << 24);
+
+    return disk_read_sector(*partition_lba, boot, disk);
+}
+
 int fat16_find_file_entry(const FILE *fp, FAT_entry *entry) {
     if (!fp || !entry || !fp->path || !volumes || !disktable || fp->volume >= LETTERS)
         return 0;
@@ -1258,16 +1278,8 @@ int fat16_find_file_entry(const FILE *fp, FAT_entry *entry) {
     u8 mbr[512];
     u8 boot[512];
 
-    if (!disk_read_sector(0, mbr, disk))
-        return 0;
-
-    u32 partition_lba =
-        (u32)mbr[446 + 8] |
-        ((u32)mbr[446 + 9] << 8) |
-        ((u32)mbr[446 + 10] << 16) |
-        ((u32)mbr[446 + 11] << 24);
-
-    if (!disk_read_sector(partition_lba, boot, disk))
+    u32 partition_lba;
+    if (!fat16_read_partition_boot(disk, mbr, boot, &partition_lba))
         return 0;
 
     u16 bytes_per_sector =
@@ -3566,16 +3578,8 @@ int fat_cat(unsigned int disk, const char *filename) {
     if (fat_detect(disk) != 16)
         return 0;
 
-    if (!disk_read_sector(0, mbr, disk))
-        return 0;
-
-    u32 partition_lba =
-        (u32)mbr[446 + 8] |
-        ((u32)mbr[446 + 9] << 8) |
-        ((u32)mbr[446 + 10] << 16) |
-        ((u32)mbr[446 + 11] << 24);
-
-    if (!disk_read_sector(partition_lba, boot, disk))
+    u32 partition_lba;
+    if (!fat16_read_partition_boot(disk, mbr, boot, &partition_lba))
         return 0;
 
     u16 bytes_per_sector =
