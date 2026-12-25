@@ -35,7 +35,6 @@ KERNEL_C := \
     kernel/x86_64/power.c \
     kernel/arch/x86_64/gdt.c \
     kernel/arch/x86_64/idt.c \
-    kernel/x86_64/cpu/ints/timer/PIT.c \
     kernel/x86_64/syscall/syscall.c \
     kernel/x86_64/syscall/debug_log.c \
     kernel/x86_64/drivers/keyboard.c \
