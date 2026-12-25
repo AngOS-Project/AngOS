@@ -33,6 +33,14 @@ static bool x86_paging_supported(void) {
     __asm__ volatile(
         "cpuid"
         : "=a"(a), "=b"(b), "=c"(c), "=d"(d)
+        : "a"(0U), "c"(0U)
+    );
+    if (a < 1U)
+        return false;
+
+    __asm__ volatile(
+        "cpuid"
+        : "=a"(a), "=b"(b), "=c"(c), "=d"(d)
         : "a"(1U), "c"(0U)
     );
     (void)a;
