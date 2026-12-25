@@ -1,11 +1,36 @@
 BITS 16
 ORG 0x7C00
 
-STAGE2_LOAD_SEGMENT equ 0x0000
-STAGE2_LOAD_OFFSET equ 0x8000
-STAGE2_SECTORS equ 16
+jmp short boot_start
+nop
+db 'ANGOS   '
+dw 512
+db 1
+dw 32
+db 2
+dw 0
+dw 0
+db 0xF8
+dw 0
+dw 63
+dw 255
+dd 0
+dd 131072
+dd 1024
+dw 0
+dw 0
+dd 2
+dw 17
+dw 18
+times 12 db 0
+db 0x80
+db 0
+db 0x29
+dd 0xA2601028
+db 'ANGOS BIOS '
+db 'FAT32   '
 
-start:
+boot_start:
     cli
     xor ax, ax
     mov ds, ax
@@ -166,6 +191,10 @@ disk_address_packet:
     dw STAGE2_LOAD_OFFSET
     dw STAGE2_LOAD_SEGMENT
     dq 1
+
+STAGE2_LOAD_SEGMENT equ 0x0000
+STAGE2_LOAD_OFFSET equ 0x8000
+STAGE2_SECTORS equ 16
 
 times 510 - ($ - $$) db 0
 dw 0xAA55
