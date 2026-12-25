@@ -4,7 +4,7 @@
 #include <arch/x86_64/idt.h>
 #include <arch/x86/pic.h>
 #include <diagnostics.h>
-#include <keyboard.h>
+#include <arch/irq.h>
 
 #define INTS 256
 
@@ -111,14 +111,119 @@ static void unexpected_interrupt(void *frame) {
 }
 
 __attribute__((interrupt))
-void nop_master(void *frame __attribute__((unused))) {
-    piceoi(false);
+static void irq0(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(0);
 }
 
 __attribute__((interrupt))
-void nop_slave(void *frame __attribute__((unused))) {
-    piceoi(true);
+static void irq1(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(1);
 }
+
+__attribute__((interrupt))
+static void irq2(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(2);
+}
+
+__attribute__((interrupt))
+static void irq3(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(3);
+}
+
+__attribute__((interrupt))
+static void irq4(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(4);
+}
+
+__attribute__((interrupt))
+static void irq5(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(5);
+}
+
+__attribute__((interrupt))
+static void irq6(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(6);
+}
+
+__attribute__((interrupt))
+static void irq7(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(7);
+}
+
+__attribute__((interrupt))
+static void irq8(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(8);
+}
+
+__attribute__((interrupt))
+static void irq9(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(9);
+}
+
+__attribute__((interrupt))
+static void irq10(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(10);
+}
+
+__attribute__((interrupt))
+static void irq11(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(11);
+}
+
+__attribute__((interrupt))
+static void irq12(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(12);
+}
+
+__attribute__((interrupt))
+static void irq13(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(13);
+}
+
+__attribute__((interrupt))
+static void irq14(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(14);
+}
+
+__attribute__((interrupt))
+static void irq15(void *frame) {
+    (void)frame;
+    arch_irq_dispatch(15);
+}
+
+static void (*const irq_handlers[16])(void) = {
+    irq0,
+    irq1,
+    irq2,
+    irq3,
+    irq4,
+    irq5,
+    irq6,
+    irq7,
+    irq8,
+    irq9,
+    irq10,
+    irq11,
+    irq12,
+    irq13,
+    irq14,
+    irq15
+};
 
 void x86_64_idt_set_gate(u8 entry, void *offset, u8 type) {
 	u64 off = (u64) offset;
@@ -133,6 +238,7 @@ void x86_64_idt_set_gate(u8 entry, void *offset, u8 type) {
 }
 
 void x86_64_idt_init(void) {
+    __asm__ volatile("cli" ::: "memory");
     for (u32 i = 0; i < INTS; ++i)
         x86_64_idt_set_gate((u8)i, unexpected_interrupt, 0x8E);
 
@@ -174,14 +280,8 @@ void x86_64_idt_init(void) {
     IDT[0x12].ist = 3;
     IDT[0x0E].ist = 4;
 
-    /* Hardware IRQs. Keyboard IRQ1 retains its existing handler. */
-    for (u8 i = 0x20; i < 0x28; ++i)
-        x86_64_idt_set_gate(i, nop_master, 0x8E);
-
-    for (u8 i = 0x28; i < 0x30; ++i)
-        x86_64_idt_set_gate(i, nop_slave, 0x8E);
-
-    x86_64_idt_set_gate(0x21, irq1_stub, 0x8E);
+    for (u8 irq = 0; irq < 16; ++irq)
+        x86_64_idt_set_gate((u8)(0x20 + irq), irq_handlers[irq], 0x8E);
 
     remappic(0x20, 0x28);
     for (u8 i = 0; i < 16; ++i)
