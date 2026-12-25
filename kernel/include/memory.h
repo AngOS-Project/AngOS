@@ -43,6 +43,7 @@ void *phys_page_alloc_below(u64 address_limit);
 void phys_page_free(void *addr);
 
 void phys_memory_init(const tosaithe_loader_data *loader_data);
+void init_malloc(void);
 u64 phys_memory_total_pages(void);
 u64 phys_memory_free_pages(void);
 
