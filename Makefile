@@ -2,7 +2,17 @@ CC := clang
 AS := clang
 LD := ld.lld
 
+ARCH ?= x86_64
+
+ifeq ($(ARCH),x86_64)
 TARGET := x86_64-unknown-elf
+ARCH_C := kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c
+ARCH_ASM := kernel/arch/x86_64/context.asm
+else ifeq ($(ARCH),x86)
+$(error The 32-bit x86 kernel target is not complete yet)
+else
+$(error Unsupported ARCH '$(ARCH)'; choose x86 or x86_64)
+endif
 
 CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
           -ffreestanding -fno-stack-protector -mgeneral-regs-only \
@@ -18,7 +28,7 @@ KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
 
 KERNEL_C := \
-    kernel/arch/x86_64/interrupts.c \
+    $(ARCH_C) \
     kernel/x86_64/init.c \
     kernel/x86_64/diagnostics.c \
     kernel/x86_64/entry.c \
@@ -57,7 +67,7 @@ KERNEL_ASM := \
     kernel/x86_64/entry.s \
     kernel/x86_64/cpu/GDT/GDT.S \
     kernel/x86_64/memory/paging.asm \
-    kernel/process/task_context.asm
+    $(ARCH_ASM)
 
 KERNEL_C_OBJS := $(KERNEL_C:kernel/%.c=$(BUILD)/%.o)
 
