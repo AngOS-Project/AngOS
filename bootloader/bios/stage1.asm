@@ -1,6 +1,10 @@
 BITS 16
 ORG 0x7C00
 
+STAGE2_LOAD_SEGMENT equ 0x0000
+STAGE2_LOAD_OFFSET equ 0x8000
+STAGE2_SECTORS equ 16
+
 jmp short boot_start
 nop
 db 'ANGOS   '
@@ -191,10 +195,6 @@ disk_address_packet:
     dw STAGE2_LOAD_OFFSET
     dw STAGE2_LOAD_SEGMENT
     dq 1
-
-STAGE2_LOAD_SEGMENT equ 0x0000
-STAGE2_LOAD_OFFSET equ 0x8000
-STAGE2_SECTORS equ 16
 
 times 510 - ($ - $$) db 0
 dw 0xAA55
