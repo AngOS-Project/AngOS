@@ -420,7 +420,7 @@ void init(tosaithe_loader_data *loader_data) {
         diagnostics_log("Boot: GDT initialized.");
         terminal_write("GDT PASS\n");
 
-        init_idt();
+        x86_64_idt_init();
         diagnostics_log("Boot checkpoint: IDT initialized.");
         diagnostics_log("Boot: IDT initialized.");
         terminal_write("IDT PASS\n");
