@@ -2,7 +2,7 @@ static const char *shell_normalize_command(const char *command);
 
 #include <keyboard.h>
 #include <terminal.h>
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 #include <disk.h>
 #include <stdio.h>
 #include <FS.h>
