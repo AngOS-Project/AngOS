@@ -19,6 +19,7 @@ extern angos_x86_main
 angos_x86_entry:
     cli
     cld
+    mov esp, angos_x86_stack_top
     and esp, -16
     sub esp, 12
     push eax
