@@ -993,6 +993,13 @@ bool fat_probe(unsigned int disk) {
     return fat_detect(disk) != 0;
 }
 
+static bool fat16_read_partition_boot(
+    unsigned int disk,
+    u8 mbr[512],
+    u8 boot[512],
+    u32 *partition_lba
+);
+
 int fat_list_root(unsigned int disk) {
     u8 mbr[512];
     u8 boot[512];
@@ -1001,16 +1008,8 @@ int fat_list_root(unsigned int disk) {
     if (fat_detect(disk) != 16)
         return 0;
 
-    if (!disk_read_sector(0, mbr, disk))
-        return 0;
-
-    u32 partition_lba =
-        (u32)mbr[446 + 8] |
-        ((u32)mbr[446 + 9] << 8) |
-        ((u32)mbr[446 + 10] << 16) |
-        ((u32)mbr[446 + 11] << 24);
-
-    if (!disk_read_sector(partition_lba, boot, disk))
+    u32 partition_lba;
+    if (!fat16_read_partition_boot(disk, mbr, boot, &partition_lba))
         return 0;
 
     u16 bytes_per_sector =
