@@ -1,8 +1,13 @@
+#include "paging.h"
+
+#if !defined(__i386__)
+#error "The x86 paging backend requires 32-bit x86"
+#endif
+
 #include <types.h>
 #include <stdlib.h>
 #include <string.h>
 #include <memory.h>
-#include <tosaithe.h>
 
 #define X86_PAGE_SIZE 4096U
 #define X86_PAGE_MASK 0xFFFFF000U
