@@ -363,6 +363,8 @@ load_kernel:
     jmp .root_cluster
 
 .kernel_found:
+    mov si, kernel_found_message
+    call print_string
     mov eax, [es:di + 28]
     test eax, eax
     jz .failed
@@ -430,6 +432,8 @@ load_kernel:
     jmp .file_cluster
 
 .kernel_loaded:
+    mov si, kernel_bytes_message
+    call print_string
     mov ax, KERNEL_BUFFER_SEGMENT
     mov es, ax
     xor di, di
@@ -786,6 +790,8 @@ cpu_error_message db 'CPU lacks required x86-64 features.', 13, 10, 0
 vbe_message db 'VBE linear framebuffer enabled.', 13, 10, 0
 disk_error_message db 'BIOS disk services unavailable.', 13, 10, 0
 kernel_message db 'FAT32 kernel ELF loaded.', 13, 10, 0
+kernel_found_message db 'FAT32 root entry found.', 13, 10, 0
+kernel_bytes_message db 'FAT32 file data read.', 13, 10, 0
 kernel_error_message db 'FAT32 kernel ELF load failed.', 13, 10, 0
 vbe_error_message db 'No supported VBE 32-bit linear framebuffer mode.', 13, 10, 0
 newline db 13, 10, 0
