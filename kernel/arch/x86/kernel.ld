@@ -4,26 +4,29 @@ ENTRY(angos_x86_entry)
 
 SECTIONS
 {
-    . = 0xC0000000;
+    KERNEL_VIRTUAL_BASE = 0xC0000000;
+    KERNEL_PHYSICAL_BASE = 0x00100000;
 
-    .text ALIGN(0x1000) :
+    . = KERNEL_VIRTUAL_BASE;
+
+    .text ALIGN(0x1000) : AT(ADDR(.text) - KERNEL_VIRTUAL_BASE + KERNEL_PHYSICAL_BASE)
     {
         KEEP(*(.tsbp))
         *(.text.entry)
         *(.text .text.*)
     }
 
-    .rodata ALIGN(0x1000) :
+    .rodata ALIGN(0x1000) : AT(ADDR(.rodata) - KERNEL_VIRTUAL_BASE + KERNEL_PHYSICAL_BASE)
     {
         *(.rodata .rodata.*)
     }
 
-    .data ALIGN(0x1000) :
+    .data ALIGN(0x1000) : AT(ADDR(.data) - KERNEL_VIRTUAL_BASE + KERNEL_PHYSICAL_BASE)
     {
         *(.data .data.*)
     }
 
-    .bss ALIGN(0x1000) :
+    .bss ALIGN(0x1000) (NOLOAD) : AT(ADDR(.bss) - KERNEL_VIRTUAL_BASE + KERNEL_PHYSICAL_BASE)
     {
         *(COMMON)
         *(.bss .bss.*)
