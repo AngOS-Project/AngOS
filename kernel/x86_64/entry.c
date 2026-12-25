@@ -181,24 +181,24 @@ static void shell_change_directory(const char *argument) {
     char path[128];
     if (!argument)
         argument = "";
-    while (*argument == ' ' || *argument == '\\t')
+    while (*argument == ' ' || *argument == '\t')
         ++argument;
     size_t length = 0;
     while (argument[length] && argument[length] != ' ' &&
-           argument[length] != '\\t')
+           argument[length] != '\t')
         ++length;
     if (argument[length]) {
-        terminal_write("cd: expected one directory path\\n");
+        terminal_write("cd: expected one directory path\n");
         return;
     }
     char target[128];
     if (!shell_resolve_path(argument, target, sizeof(target))) {
-        terminal_write("cd: invalid or overly long path\\n");
+        terminal_write("cd: invalid or overly long path\n");
         return;
     }
     DIR *directory = opendir(target);
     if (!directory) {
-        terminal_write("cd: directory not found\\n");
+        terminal_write("cd: directory not found\n");
         return;
     }
     closedir(directory);
@@ -206,13 +206,13 @@ static void shell_change_directory(const char *argument) {
     while (target[3 + target_length])
         ++target_length;
     if (target_length >= sizeof(shell_current_directory)) {
-        terminal_write("cd: path is too long\\n");
+        terminal_write("cd: path is too long\n");
         return;
     }
     memcpy(shell_current_directory, target + 3, target_length + 1);
     terminal_write("cd: ");
     terminal_write(shell_current_directory[0] ? shell_current_directory : "/");
-    terminal_write("\\n");
+    terminal_write("\n");
 }
 
 static void shell_ls(
