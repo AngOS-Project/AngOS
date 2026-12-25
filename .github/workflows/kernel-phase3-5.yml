@@ -19,6 +19,8 @@ on:
       - 'tools/memory-tests/**'
       - 'tools/scheduler-tests/**'
       - 'tools/elf64-tests/**'
+      - 'tools/ia32-elf-tests/**'
+      - 'bootloader/uefi-ia32/**'
       - 'Makefile'
       - '.github/workflows/kernel-phase3-5.yml'
 jobs:
@@ -58,6 +60,8 @@ jobs:
         run: make x86-16-check
       - name: Link IA-32 kernel foundation
         run: make ia32-kernel
+      - name: Test IA-32 ELF validation
+        run: make test-ia32-elf
       - name: Build IA-32 UEFI loader
         run: |
           make ia32-uefi-loader
