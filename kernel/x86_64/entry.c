@@ -1723,6 +1723,8 @@ typedef struct {
 
 static const shell_alias_pair_t shell_alias_pairs[] = {
     {"help", "h"},
+    {"run", "r"},
+    {"install", "i"},
     {"clear", "cls"},
     {"version", "ver"},
     {"list", "ls"},
@@ -1890,8 +1892,8 @@ static const char *shell_normalize_command(const char *command) {
     u32 end = 0;
     while (input[end] && input[end] != ' ' && input[end] != '\t')
         ++end;
-    static const char *full_names[] = {"help", "clear", "version", "list", "cat", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown"};
-    static const char *aliases[] = {"h", "cls", "ver", "ls", "ct", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd"};
+    static const char *full_names[] = {"help", "clear", "version", "list", "cat", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown", "run", "install"};
+    static const char *aliases[] = {"h", "cls", "ver", "ls", "ct", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd", "r", "i"};
     for (u32 k = 0; k < sizeof(full_names) / sizeof(full_names[0]); ++k) {
         u32 length = 0;
         while (full_names[k][length])
@@ -1955,13 +1957,13 @@ static void shell_help(const char *topic) {
         terminal_write("Use: help [command] | h [command] for detailed help.\n");
         terminal_write("Notation: <required> must be supplied; [optional] may be omitted.\n");
         terminal_write("          Do not type the angle brackets or square brackets.\n\n");
-        terminal_write("run                             run <executable> [arguments]\n");
-        terminal_write("install                         install <staged-file> [name]\n");
         terminal_write("Native utilities: run FILES.ELF, run PKG.ELF, run INPUT.ELF\n");
         terminal_write("Use help files, help pkg or help input for native utility details.\n");
         terminal_write("COMMAND / ALIAS                 USAGE\n");
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
+        terminal_write("run / r                         run <executable> [arguments]\n");
+        terminal_write("install / i                     install <staged-file> [name]\n");
         terminal_write("clear / cls                     clear\n");
         terminal_write("version / ver                   version\n");
         terminal_write("disk                            disk\n");
@@ -1997,10 +1999,10 @@ static void shell_help(const char *topic) {
         terminal_write("powerdown / pd                  powerdown\n");
         return;
     }
-    if (strcmp_local(topic, "run") == 0) {
-        terminal_write("Command : run\nPurpose : Launch a native AngOS executable and display its exit code.\nUsage: run <installed-name-or-absolute-VFS-path> [arguments]\nExample: run HELLO.ELF\n");
-    } else if (strcmp_local(topic, "install") == 0) {
-        terminal_write("Command : install\nPurpose : Validate and install a staged native executable.\nUsage: install <staged-8.3-name> [installed-8.3-name]\nExample: install HELLO.ELF\n");
+    if (strcmp_local(topic, "r") == 0) {
+        terminal_write("Command : run | r\nPurpose : Launch a native AngOS executable and display its exit code.\nUsage: run <installed-name-or-absolute-VFS-path> [arguments]\nAlias: r (same arguments)\nExample: run HELLO.ELF\n         r ARGS.ELF one two\n");
+    } else if (strcmp_local(topic, "i") == 0) {
+        terminal_write("Command : install | i\nPurpose : Validate and install a staged native executable.\nUsage: install <staged-8.3-name> [installed-8.3-name]\nAlias: i (same arguments)\nSource: /vol/A/APPS/; existing files are not replaced.\nExample: install HELLO.ELF\n         i HELLO.ELF TEST.ELF\n");
     } else if (strcmp_local(topic, "cd") == 0) {
         terminal_write("Command : cd\nPurpose : Change the current directory.\nStatus : Not currently supported; use list <directory> to inspect directories and absolute paths to access files.\nExample: list /vol/A\n");
     } else if (strcmp_local(topic, "files") == 0) {
@@ -2361,14 +2363,14 @@ void execute_command(const char *cmd) {
     char expanded_command[128];
     cmd = shell_expand_first_word(cmd, expanded_command, sizeof(expanded_command), false);
 
-    if (strcmp_local(cmd, "run") == 0) {
+    if (strcmp_local(cmd, "r") == 0) {
         shell_help("run");
-    } else if (starts_with_local(cmd, "run ")) {
-        shell_run_app(cmd + 4);
-    } else if (strcmp_local(cmd, "install") == 0) {
+    } else if (starts_with_local(cmd, "r ")) {
+        shell_run_app(cmd + 2);
+    } else if (strcmp_local(cmd, "i") == 0) {
         shell_help("install");
-    } else if (starts_with_local(cmd, "install ")) {
-        shell_install_app(cmd + 8);
+    } else if (starts_with_local(cmd, "i ")) {
+        shell_install_app(cmd + 2);
     } else if (strcmp_local(cmd, "h") == 0 ||
         strcmp_local(cmd, "help") == 0) {
         shell_help("");
