@@ -11,7 +11,7 @@ ARCH_ASM := kernel/arch/x86-64/context.asm kernel/arch/x86-64/paging.asm
 else ifeq ($(ARCH),x86)
 $(error The 32-bit x86 kernel target is not complete yet)
 else
-$(error Unsupported ARCH '$(ARCH)'; available architecture targets: x86-64 (x86-64))
+$(error Unsupported ARCH '$(ARCH)'; available architecture target: x86-64)
 endif
 
 CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
