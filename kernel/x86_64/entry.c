@@ -160,8 +160,9 @@ static bool shell_resolve_path(
             }
             continue;
         }
+        size_t separator = out > 3 ? 1 : 0;
         if (segment_count >= sizeof(segment_starts) / sizeof(segment_starts[0]) ||
-            out + segment_length + (i < length ? 1 : 0) >= capacity)
+            out + separator + segment_length >= capacity)
             return false;
         segment_starts[segment_count++] = out;
         if (out > 3)
