@@ -27,6 +27,45 @@ BUILD := build
 KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
 
+X86_CFLAGS := --target=i386-unknown-elf -m32 -ffreestanding -fno-stack-protector -mgeneral-regs-only -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Ikernel/include -Ikernel/memory
+X86_KERNEL_C := \
+    kernel/arch/x86/interrupts.c \
+    kernel/arch/x86/gdt.c \
+    kernel/arch/x86/idt.c \
+    kernel/arch/x86/init.c \
+    kernel/arch/x86/entry.c \
+    kernel/arch/x86/pit.c \
+    kernel/arch/x86/paging.c \
+    kernel/arch/x86/context.c \
+    kernel/arch/x86/common/io.c \
+    kernel/arch/x86/common/pic.c \
+    kernel/arch/x86/common/irq.c \
+    kernel/time/timer.c \
+    kernel/memory/memory.c \
+    kernel/libc/mem.c
+X86_KERNEL_ASM := \
+    kernel/arch/x86/boot.asm \
+    kernel/arch/x86/gdt.asm \
+    kernel/arch/x86/context.asm \
+    kernel/arch/x86/paging.asm
+X86_KERNEL_OBJS := $(patsubst kernel/%.c,$(BUILD)/x86/%.o,$(X86_KERNEL_C)) \
+    $(patsubst kernel/%.asm,$(BUILD)/x86/%_asm.o,$(X86_KERNEL_ASM))
+
+.PHONY: x86-kernel
+x86-kernel: $(BUILD)/AngOS-x86.elf
+
+$(BUILD)/AngOS-x86.elf: $(X86_KERNEL_OBJS) kernel/arch/x86/kernel.ld
+	$(LD) -m elf_i386 -nostdlib -T kernel/arch/x86/kernel.ld $(X86_KERNEL_OBJS) -o $@
+	@echo "32-bit x86 kernel linked: $@"
+
+$(BUILD)/x86/%.o: kernel/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(X86_CFLAGS) -c $< -o $@
+
+$(BUILD)/x86/%_asm.o: kernel/%.asm
+	@mkdir -p $(dir $@)
+	nasm -f elf32 $< -o $@
+
 KERNEL_C := \
     $(ARCH_C) \
     kernel/time/timer.c \
