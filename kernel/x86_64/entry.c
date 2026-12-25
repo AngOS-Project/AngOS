@@ -101,27 +101,134 @@ static const char *strchr_local(const char *s, int c) {
     }
 }
 
+static char shell_current_directory[120];
+
+static bool shell_resolve_path(
+    const char *input,
+    char *output,
+    size_t capacity
+) {
+    if (!input || !output || capacity < 4)
+        return false;
+
+    char combined[256];
+    size_t length = 0;
+    bool absolute = input[0] == '/' || input[0] == '\\';
+
+    if (!absolute && shell_current_directory[0]) {
+        while (shell_current_directory[length]) {
+            if (length >= sizeof(combined) - 2)
+                return false;
+            combined[length] = shell_current_directory[length];
+            ++length;
+        }
+        if (input[0] && length)
+            combined[length++] = '/';
+    }
+
+    size_t i = 0;
+    while (input[i]) {
+        if (length >= sizeof(combined) - 1)
+            return false;
+        combined[length++] = input[i++];
+    }
+    combined[length] = '\0';
+
+    size_t segment_starts[64];
+    size_t segment_count = 0;
+    size_t out = 3;
+    output[0] = '|';
+    output[1] = 'A';
+    output[2] = '/';
+
+    i = 0;
+    while (i < length) {
+        while (combined[i] == '/' || combined[i] == '\\')
+            ++i;
+        size_t start = i;
+        while (combined[i] && combined[i] != '/' && combined[i] != '\\')
+            ++i;
+        size_t segment_length = i - start;
+        if (!segment_length)
+            continue;
+        if (segment_length == 1 && combined[start] == '.')
+            continue;
+        if (segment_length == 2 && combined[start] == '.' &&
+            combined[start + 1] == '.') {
+            if (segment_count) {
+                out = segment_starts[--segment_count];
+            }
+            continue;
+        }
+        size_t separator = out > 3 ? 1 : 0;
+        if (segment_count >= sizeof(segment_starts) / sizeof(segment_starts[0]) ||
+            out + separator + segment_length >= capacity)
+            return false;
+        segment_starts[segment_count++] = out;
+        if (out > 3)
+            output[out++] = '/';
+        for (size_t j = 0; j < segment_length; ++j) {
+            char ch = combined[start + j];
+            if ((u8)ch < 32 || ch == ':' || ch == '|')
+                return false;
+            output[out++] = ch;
+        }
+    }
+    output[out] = '\0';
+    return true;
+}
+
+static void shell_change_directory(const char *argument) {
+    if (!argument)
+        argument = "";
+    while (*argument == ' ' || *argument == '\t')
+        ++argument;
+    size_t length = 0;
+    while (argument[length] && argument[length] != ' ' &&
+           argument[length] != '\t')
+        ++length;
+    const char *tail = argument + length;
+    while (*tail == ' ' || *tail == '\t')
+        ++tail;
+    if (*tail || length >= 128) {
+        terminal_write("cd: expected one directory path\n");
+        return;
+    }
+    char requested[128];
+    memcpy(requested, argument, length);
+    requested[length] = '\0';
+    char target[128];
+    if (!shell_resolve_path(requested, target, sizeof(target))) {
+        terminal_write("cd: invalid or overly long path\n");
+        return;
+    }
+    DIR *directory = opendir(target);
+    if (!directory) {
+        terminal_write("cd: directory not found\n");
+        return;
+    }
+    closedir(directory);
+    size_t target_length = 0;
+    while (target[3 + target_length])
+        ++target_length;
+    if (target_length >= sizeof(shell_current_directory)) {
+        terminal_write("cd: path is too long\n");
+        return;
+    }
+    memcpy(shell_current_directory, target + 3, target_length + 1);
+    terminal_write("cd: ");
+    terminal_write(shell_current_directory[0] ? shell_current_directory : "/");
+    terminal_write("\n");
+}
+
 static void shell_ls(
     const char *argument
 ) {
     char path[128];
-
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-
-    u32 i = 0;
-
-    while (argument[i] &&
-           i < sizeof(path) - 4) {
-
-        path[i + 3] =
-            argument[i];
-
-        ++i;
+    if (!shell_resolve_path(argument, path, sizeof(path))) {
+        terminal_write("list: invalid or overly long path\\n");
+        return;
     }
-
-    path[i + 3] = '\0';
 
     DIR *dir =
         opendir(path);
@@ -163,23 +270,10 @@ static void shell_stat(
     }
 
     char path[128];
-
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-
-    u32 i = 0;
-
-    while (argument[i] &&
-           i < sizeof(path) - 4) {
-
-        path[i + 3] =
-            argument[i];
-
-        ++i;
+    if (!shell_resolve_path(argument, path, sizeof(path))) {
+        terminal_write("status: invalid or overly long path\\n");
+        return;
     }
-
-    path[i + 3] = '\0';
 
     terminal_write("Name: ");
     terminal_write(argument);
@@ -295,12 +389,11 @@ static void shell_nw(const char *argument) {
         return;
     }
 
-    char path[16];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, argument, length);
-    path[length + 3] = '\0';
+    char path[128];
+    if (!shell_resolve_path(argument, path, sizeof(path))) {
+        terminal_write("new: invalid or overly long path\\n");
+        return;
+    }
 
     FILE *existing = fopen(path, FOPEN_READ);
     if (existing) {
@@ -410,10 +503,10 @@ static void shell_rm(const char *argument) {
     }
 
     char path[128];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, filename, length + 1);
+    if (!shell_resolve_path(filename, path, sizeof(path))) {
+        terminal_write("remove: invalid or overly long path\\n");
+        return;
+    }
 
     int result = fremove(path);
 
@@ -493,10 +586,10 @@ static void shell_newdirectory(const char *argument) {
     }
 
     char path[128];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, directory_name, length + 1);
+    if (!shell_resolve_path(directory_name, path, sizeof(path))) {
+        terminal_write("newdirectory: invalid or overly long path\\n");
+        return;
+    }
 
     int result = fnewdirectory(path);
 
@@ -578,10 +671,10 @@ static void shell_removedirectory(const char *argument) {
     }
 
     char path[128];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, directory_name, length + 1);
+    if (!shell_resolve_path(directory_name, path, sizeof(path))) {
+        terminal_write("removedirectory: invalid or overly long path\\n");
+        return;
+    }
 
     int result = fremovedirectory(path);
 
@@ -689,10 +782,10 @@ static void shell_rename(const char *argument) {
     }
 
     char path[128];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, source_name, source_length + 1);
+    if (!shell_resolve_path(source_name, path, sizeof(path))) {
+        terminal_write("rename: invalid or overly long source path\\n");
+        return;
+    }
 
     int result = frename(path, new_name);
 
@@ -796,15 +889,11 @@ static void shell_cp(const char *argument) {
         return;
     }
 
-    source_path[0] = '|';
-    source_path[1] = 'A';
-    source_path[2] = '/';
-    memcpy(source_path + 3, source_name, source_length + 1);
-
-    destination_path[0] = '|';
-    destination_path[1] = 'A';
-    destination_path[2] = '/';
-    memcpy(destination_path + 3, destination_name, destination_length + 1);
+    if (!shell_resolve_path(source_name, source_path, sizeof(source_path)) ||
+        !shell_resolve_path(destination_name, destination_path, sizeof(destination_path))) {
+        terminal_write("copy: invalid or overly long path\\n");
+        return;
+    }
 
     DIR *source_dir = opendir(source_path);
     if (source_dir) {
@@ -1113,16 +1202,11 @@ static void shell_ed(const char *argument) {
         }
     }
 
-    char path[16];
-
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-
-    for (u32 i = 0; i < filename_length; ++i)
-        path[i + 3] = filename[i];
-
-    path[filename_length + 3] = '\0';
+    char path[128];
+    if (!shell_resolve_path(filename, path, sizeof(path))) {
+        terminal_write("edit: invalid or overly long path\\n");
+        return;
+    }
 
     FILE *fp = fopen(path, 0);
 
@@ -1967,6 +2051,7 @@ static void shell_help(const char *topic) {
         terminal_write("help / h                        help [command]\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
+        terminal_write("cd                              cd [directory]\n");
         terminal_write("install / i                     install <staged-file> [name]\n");
         terminal_write("clear / cls                     clear\n");
         terminal_write("version / ver                   version\n");
@@ -2004,21 +2089,25 @@ static void shell_help(const char *topic) {
         return;
     }
     if (strcmp_local(topic, "r") == 0) {
-        terminal_write("Command: run | r\nPurpose: Launch a native AngOS executable and display its exit code.\nUsage  : run <installed-name-or-absolute-VFS-path> [arguments]\nAlias  : r (same arguments)\nExample: run HELLO.ELF\n         r ARGS.ELF one two\n");
+        terminal_write("Command: run | r\nPurpose: Launch a native AngOS executable and display its exit code.\nUsage  : run <executable-or-path> [arguments]\nAlias  : r (same arguments)\nDetails: Relative executable paths start in the current directory.\nExample: run HELLO.ELF\n         r ARGS.ELF one two\n");
     } else if (strcmp_local(topic, "i") == 0) {
         terminal_write("Command: install | i\nPurpose: Validate and install a staged native executable.\nUsage  : install <staged-8.3-name> [installed-8.3-name]\nAlias  : i (same arguments)\nSource: /vol/A/APPS/; existing files are not replaced.\nExample: install HELLO.ELF\n         i HELLO.ELF TEST.ELF\n");
     } else if (strcmp_local(topic, "cd") == 0) {
-        terminal_write("Command: cd (not implemented)\n");
-        terminal_write("Status : The shell does not yet track a current working directory, so cd cannot change directories.\n");
-        terminal_write("Workaround: use list <directory> to inspect a directory and absolute VFS paths to access files.\n");
-        terminal_write("Example: list /vol/A/APPS\n");
+        terminal_write("Command: cd\n");
+        terminal_write("Purpose: Change the shell's current directory on volume A.\n");
+        terminal_write("Usage  : cd [directory]\n");
+        terminal_write("Details: Paths are relative to the current directory; / starts at the volume root.\n");
+        terminal_write("         Use cd .. to move to the parent, cd . to stay, or cd with no path to return to root.\n");
+        terminal_write("         list, cat, status, new, remove and directory utilities use the current directory.\n");
+        terminal_write("Example: cd APPS\n");
+        terminal_write("         cd ..\n");
+        terminal_write("         list\n");
     } else if (strcmp_local(topic, "files") == 0) {
         terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
     } else if (strcmp_local(topic, "pk") == 0) {
         terminal_write("Command: package | pk\n");
         terminal_write("Purpose: Manage locally installed AngOS software packages.\n");
         terminal_write("Usage  : package install <manifest> | pk install <manifest>\n");
-        terminal_write("         package remove <name> | pk remove <name>\n");
         terminal_write("         package list|ls | pk list|ls\n");
         terminal_write("         package info|show <name> | pk info|show <name>\n");
         terminal_write("         package remove|uninstall <name> | pk remove|uninstall <name>\n");
@@ -2077,7 +2166,7 @@ static void shell_help(const char *topic) {
         terminal_write("Command: list | ls\n");
         terminal_write("Purpose: Display the entries in a directory.\n");
         terminal_write("Usage  : list [directory] | ls [directory]\n");
-        terminal_write("Details: If directory is omitted, the root directory on volume A is listed.\n");
+        terminal_write("Details: If directory is omitted, the current directory is listed. Use / for the volume root.\n");
         terminal_write("Example: list\n");
         terminal_write("          ls EFI/BOOT\n");
     } else if (strcmp_local(topic, "ct") == 0) {
@@ -2099,7 +2188,7 @@ static void shell_help(const char *topic) {
         terminal_write("Purpose: Create a new empty file.\n");
         terminal_write("Usage  : new <filename> | nw <filename>\n");
         terminal_write("Details: The filename is required. The current implementation supports\n");
-        terminal_write("          FAT 8.3 filenames in the native FAT12, FAT16 or FAT32 root directory.\n");
+        terminal_write("          FAT 8.3 filenames in the current directory on native FAT volumes.\n");
         terminal_write("          Existing files are left unchanged.\n");
         terminal_write("Example: new notes.txt\n");
         terminal_write("          nw notes.txt\n");
@@ -2158,10 +2247,10 @@ static void shell_help(const char *topic) {
         terminal_write("  ed notes.txt +1 \"Text with spaces\"\n");
     } else if (strcmp_local(topic, "cp") == 0) {
         terminal_write("Command: copy | cp\n");
-        terminal_write("Purpose: Copy the contents of one file to a new root-directory file.\n");
+        terminal_write("Purpose: Copy one file to a destination in the current directory.\n");
         terminal_write("Usage  : copy <source-file> <destination-name> | cp <source-file> <destination-name>\n");
         terminal_write("Details: Both arguments are required. The source can be in a subdirectory;\n");
-        terminal_write("          the destination is a FAT 8.3 filename in the root directory.\n");
+        terminal_write("          the destination is a FAT 8.3 filename in the current directory.\n");
         terminal_write("          Directory copying is not supported.\n");
         terminal_write("Example: copy notes.txt backup.txt\n");
         terminal_write("          cp notes.txt backup.txt\n");
@@ -2242,15 +2331,38 @@ static void shell_help(const char *topic) {
 }
 
 static bool shell_app_path(const char *name, char path[VFS_PATH_MAX], bool staged) {
-    const char *prefix = staged ? "/vol/A/APPS/" : "/vol/A/";
-    u32 n = 0;
-    while (prefix[n]) { path[n] = prefix[n]; ++n; }
-    if (!name || !*name) return false;
-    if (*name == '/' && !staged) {
-        n = 0;
-        while (name[n] && n < VFS_PATH_MAX - 1) { path[n] = name[n]; ++n; }
+    if (!name || !*name)
+        return false;
+    if (!staged && *name == '/') {
+        u32 i = 0;
+        while (name[i] && i < VFS_PATH_MAX - 1) {
+            path[i] = name[i];
+            ++i;
+        }
+        path[i] = 0;
+        return !name[i];
+    }
+    if (!staged) {
+        char resolved[VFS_PATH_MAX];
+        if (!shell_resolve_path(name, resolved, sizeof(resolved)))
+            return false;
+        const char *prefix = "/vol/A/";
+        u32 n = 0;
+        while (prefix[n]) {
+            path[n] = prefix[n];
+            ++n;
+        }
+        u32 i = 3;
+        while (resolved[i] && n < VFS_PATH_MAX - 1)
+            path[n++] = resolved[i++];
         path[n] = 0;
-        return !name[n];
+        return !resolved[i];
+    }
+    const char *prefix = "/vol/A/APPS/";
+    u32 n = 0;
+    while (prefix[n]) {
+        path[n] = prefix[n];
+        ++n;
     }
     u32 i = 0;
     while (name[i] && n < VFS_PATH_MAX - 1) {
@@ -2664,6 +2776,10 @@ void execute_command(const char *cmd) {
 
         shell_ls(cmd + 3);
 
+    } else if (strcmp_local(cmd, "cd") == 0) {
+        shell_change_directory("");
+    } else if (starts_with_local(cmd, "cd ")) {
+        shell_change_directory(cmd + 3);
     } else if (strcmp_local(cmd, "ct") == 0) {
 
         shell_help("ct");
@@ -2677,22 +2793,10 @@ void execute_command(const char *cmd) {
 
         char path[128];
 
-        path[0] = '|';
-        path[1] = 'A';
-        path[2] = '/';
-
-        u32 i = 0;
-
-        while (name[i] &&
-               i < sizeof(path) - 4) {
-
-            path[i + 3] =
-                name[i];
-
-            ++i;
+        if (!shell_resolve_path(name, path, sizeof(path))) {
+            terminal_write("cat: invalid or overly long path\\n");
+            return;
         }
-
-        path[i + 3] = '\0';
 
         FILE *fp =
             fopen(path, 0);
@@ -2933,9 +3037,12 @@ void kernel_main(void) {
 
     while (1) {
 
-        terminal_write(
-            "AngOS> "
-        );
+        terminal_write("AngOS");
+        if (shell_current_directory[0]) {
+            terminal_write(":");
+            terminal_write(shell_current_directory);
+        }
+        terminal_write("> ");
 
         keyboard_gets(
             input_buf,
