@@ -124,13 +124,8 @@ bool fat_setup(unsigned int disk, unsigned int part) {
     return true;
 }
 
-static bool fat32_cluster_geometry(
-    const fat_fs_info *fs_info,
-    u32 *data_start,
-    u32 *cluster_limit
-) {
+static bool fat32_cluster_geometry(const fat_fs_info *fs_info, u32 *cluster_limit) {
     if (!fs_info ||
-        !data_start ||
         !cluster_limit ||
         fs_info->bytes_per_sector != SECTOR_SIZE ||
         fs_info->sectors_per_cluster == 0 ||
@@ -140,15 +135,14 @@ static bool fat32_cluster_geometry(
         fs_info->sector_count == 0)
         return false;
 
-    u64 data_start_wide = (u64)fs_info->data + (u64)2 * fs_info->sectors_per_cluster;
-    if (data_start_wide >= fs_info->sector_count || data_start_wide > 0xFFFFFFFFULL)
+    u64 data_start = (u64)fs_info->data + (u64)2 * fs_info->sectors_per_cluster;
+    if (data_start >= fs_info->sector_count || data_start > 0xFFFFFFFFULL)
         return false;
 
-    u32 limit = (fs_info->sector_count - (u32)data_start_wide) / fs_info->sectors_per_cluster;
+    u32 limit = (fs_info->sector_count - (u32)data_start) / fs_info->sectors_per_cluster;
     if (limit == 0 || (u64)limit + 2 > (u64)fs_info->sectors_per_fat * FEPS)
         return false;
 
-    *data_start = (u32)data_start_wide;
     *cluster_limit = limit;
     return true;
 }
@@ -161,21 +155,11 @@ static bool fat32_next_cluster(
     u32 *next_cluster
 ) {
     u32 fat_buffer[SECTOR_SIZE / sizeof(u32)];
-    if (!fs_info ||
-        !next_cluster ||
-        disk >= 4 ||
-        fs_info->bytes_per_sector != SECTOR_SIZE ||
-        fs_info->sectors_per_cluster == 0 ||
-        fs_info->sectors_per_cluster > 128 ||
-        fs_info->sector_count == 0 ||
-        fs_info->sectors_per_fat == 0 ||
-        cluster < 2)
-        return false;
-    u32 data_start = fs_info->data + 2 * fs_info->sectors_per_cluster;
-    if (data_start >= fs_info->sector_count)
-        return false;
-    u32 max_clusters = (fs_info->sector_count - data_start) / fs_info->sectors_per_cluster;
-    if (max_clusters == 0 || cluster - 2 >= max_clusters || cluster / FEPS >= fs_info->sectors_per_fat) {
+    u32 max_clusters;
+    if (!next_cluster || disk >= 4 || cluster < 2 ||
+        !fat32_cluster_geometry(fs_info, &max_clusters) ||
+        cluster - 2 >= max_clusters ||
+        cluster / FEPS >= fs_info->sectors_per_fat) {
         diagnostics_log("FAT32: cluster-chain lookup is outside the FAT or data region.");
         return false;
     }
@@ -199,13 +183,8 @@ size_t fat_read(void *ptr, size_t bytes, FILE *fp) {
     if (disk >= 4 || part >= 4)
         return 0;
     fat_fs_info *fs_info = (fat_fs_info *)disktable[disk].parts[part].fsdata;
-    if (!fs_info ||
-        fs_info->bytes_per_sector != SECTOR_SIZE ||
-        fs_info->sectors_per_cluster == 0 ||
-        fs_info->sectors_per_cluster > 128 ||
-        (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 ||
-        fs_info->sectors_per_fat == 0 ||
-        fs_info->sector_count == 0) {
+    u32 max_clusters;
+    if (!fat32_cluster_geometry(fs_info, &max_clusters)) {
         diagnostics_log("FAT32 read: filesystem metadata is unavailable or invalid.");
         return 0;
     }
@@ -227,16 +206,7 @@ size_t fat_read(void *ptr, size_t bytes, FILE *fp) {
         return 0;
     u32 cluster = ((u32)entry.cluster_high << 16) | entry.cluster_low;
     u32 bytes_per_cluster = (u32)fs_info->bytes_per_sector * fs_info->sectors_per_cluster;
-    u32 data_start = fs_info->data + 2 * fs_info->sectors_per_cluster;
-    if (data_start >= fs_info->sector_count) {
-        diagnostics_log("FAT32 read: data region is outside the volume bounds.");
-        return 0;
-    }
-    u32 max_clusters = (fs_info->sector_count - data_start) / fs_info->sectors_per_cluster;
-    if (max_clusters == 0 || (u64)max_clusters + 2 > (u64)fs_info->sectors_per_fat * FEPS) {
-        diagnostics_log("FAT32 read: cluster count exceeds the FAT or data region capacity.");
-        return 0;
-    }
+
     u64 required_clusters = ((u64)entry.size + bytes_per_cluster - 1) / bytes_per_cluster;
     if (required_clusters == 0 || required_clusters > max_clusters) {
         diagnostics_log("FAT32 read: required file-cluster count exceeds the valid data region.");
@@ -354,9 +324,8 @@ int find_fat_entry(FAT_entry *entry, char filename[256], const FILE *fp) {
         return 1;
     LBA partoffset = disktable[disk].parts[part].loc;
     fat_fs_info *fs_info = (fat_fs_info *)disktable[disk].parts[part].fsdata;
-    u32 data_start;
     u32 traversal_limit;
-    if (!fat32_cluster_geometry(fs_info, &data_start, &traversal_limit) ||
+    if (!fat32_cluster_geometry(fs_info, &traversal_limit) ||
         fs_info->root_cluster < 2 ||
         fs_info->root_cluster - 2 >= traversal_limit)
         return 1;
@@ -817,9 +786,8 @@ int fat32_dir_open(DIR *dir, const char *path) {
     if (disk >= 4 || part >= 4 || disktable[disk].parts[part].fs != fat32)
         return 0;
     fat_fs_info *fs_info = (fat_fs_info *)disktable[disk].parts[part].fsdata;
-    u32 data_start;
     u32 cluster_limit;
-    if (!fat32_cluster_geometry(fs_info, &data_start, &cluster_limit) ||
+    if (!fat32_cluster_geometry(fs_info, &cluster_limit) ||
         fs_info->root_cluster < 2 ||
         fs_info->root_cluster - 2 >= cluster_limit)
         return 0;
@@ -892,27 +860,13 @@ int fat32_dir_read(DIR *dir) {
         return 0;
     }
     fat_fs_info *fs_info = (fat_fs_info *)disktable[disk].parts[part].fsdata;
-    if (!fs_info ||
-        fs_info->bytes_per_sector != SECTOR_SIZE ||
-        fs_info->sectors_per_cluster == 0 ||
-        fs_info->sectors_per_cluster > 128 ||
-        (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 ||
-        fs_info->sectors_per_fat == 0 ||
-        fs_info->sector_count == 0) {
+    u32 cluster_limit;
+    if (!fat32_cluster_geometry(fs_info, &cluster_limit)) {
         state->ended = true;
         dir->reserved = 1;
         diagnostics_log("FAT32 directory: mounted filesystem metadata is invalid.");
         return 0;
     }
-    u64 data_start_wide = (u64)fs_info->data + (u64)2 * fs_info->sectors_per_cluster;
-    if (data_start_wide >= fs_info->sector_count || data_start_wide > 0xFFFFFFFFULL) {
-        state->ended = true;
-        dir->reserved = 1;
-        diagnostics_log("FAT32 directory: data region is outside the volume bounds.");
-        return 0;
-    }
-    u32 data_start = (u32)data_start_wide;
-    u32 cluster_limit = (fs_info->sector_count - data_start) / fs_info->sectors_per_cluster;
     u32 bytes_per_cluster = (u32)fs_info->bytes_per_sector * fs_info->sectors_per_cluster;
     if (cluster_limit == 0 || (u64)cluster_limit + 2 > (u64)fs_info->sectors_per_fat * FEPS || state->partoffset != disktable[disk].parts[part].loc || state->fat_offset != fs_info->fat || state->data_offset != fs_info->data || state->sectors_per_fat != fs_info->sectors_per_fat || state->sectors_per_cluster != fs_info->sectors_per_cluster || state->cluster_limit != cluster_limit || state->entries_per_cluster != bytes_per_cluster / sizeof(FAT_entry) || state->entries_per_cluster == 0) {
         state->ended = true;
