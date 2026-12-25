@@ -3,6 +3,7 @@
 #include <arch/x86/io.h>
 #include <terminal.h>
 #include <arch/x86/pic.h>
+#include <arch/irq.h>
 
 static bool left_shift_pressed = false;
 static bool right_shift_pressed = false;
@@ -29,8 +30,8 @@ static const char scancode_map_shift[] = {
 };
 
 void keyboard_init(void) {
-    uint8_t mask = inb(0x21);
-    outb(0x21, mask & ~(1 << 1)); // Unmask IRQ1
+    if (arch_irq_register(1, keyboard_handler))
+        unmaskirq(1);
 }
 
 static void kbd_push(char c) {
@@ -105,10 +106,4 @@ void keyboard_handler(void) {
             }
         }
     }
-    piceoi(false);
-}
-
-__attribute__((interrupt)) void irq1_stub(void *frame) {
-    (void)frame;
-    keyboard_handler();
 }
