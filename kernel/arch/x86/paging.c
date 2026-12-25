@@ -19,6 +19,7 @@ typedef struct {
 
 static u32 *page_directory;
 static bool paging_ready;
+static bool paging_active;
 
 extern bool x86_load_page_directory(u32 *directory);
 
@@ -90,9 +91,11 @@ static bool map_page_internal(u64 physical, u64 virtual_address) {
 
     table->entries[table_index] =
         (u32)physical | X86_PAGE_PRESENT | X86_PAGE_WRITE;
+    if (paging_active)
+        __asm__ volatile("invlpg (%0)" :: "r"((void *)(uintptr_t)virtual_address) : "memory");
+    paging_active = true;
     return true;
 }
-
 bool x86_paging_map_page(void *physical, void *virtual_address) {
     return map_page_internal((u64)(uintptr_t)physical,
                              (u64)(uintptr_t)virtual_address);
@@ -138,6 +141,8 @@ bool x86_paging_unmap_page(void *virtual_address) {
         return false;
 
     table->entries[table_index] = 0;
+    if (paging_active)
+        __asm__ volatile("invlpg (%0)" :: "r"(virtual_address) : "memory");
     return true;
 }
 
@@ -176,6 +181,13 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
 
         u64 offset = physical & (X86_PAGE_SIZE - 1U);
         if ((virtual_address & (X86_PAGE_SIZE - 1U)) != offset) {
+            paging_ready = false;
+            phys_page_free(page_directory);
+            page_directory = 0;
+            return false;
+        }
+
+        if (physical < offset || virtual_address < offset) {
             paging_ready = false;
             phys_page_free(page_directory);
             page_directory = 0;
