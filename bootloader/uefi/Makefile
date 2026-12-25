@@ -7,7 +7,7 @@ EFICFLAGS := --target=x86_64-pc-windows-msvc \
 
 CFLAGS := -g -Os -Wall
 
-CXXFLAGS := $(CFLAGS) \
+CXXFLAGS := $(CFLAGS) -std=c++17 \
             -fno-rtti \
             -fno-exceptions \
             -fno-unwind-tables \
