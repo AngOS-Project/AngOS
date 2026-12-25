@@ -52,6 +52,12 @@ static bool x86_paging_supported(void) {
     return (d & (1U << 3)) != 0;
 }
 
+static bool x86_paging_mode_supported(void) {
+    u32 cr4;
+    __asm__ volatile("mov %%cr4, %0" : "=r"(cr4));
+    return (cr4 & (1U << 5)) == 0;
+}
+
 static bool address_valid(u64 address) {
     return address < X86_PHYSICAL_LIMIT;
 }
@@ -187,7 +193,8 @@ bool x86_paging_unmap_page(void *virtual_address) {
 }
 
 bool x86_paging_init(const tosaithe_loader_data *loader_data) {
-    if (paging_ready || !x86_paging_supported() || !loader_data ||
+    if (paging_ready || !x86_paging_supported() ||
+        !x86_paging_mode_supported() || !loader_data ||
         !loader_data->kern_map || !loader_data->kern_map_entries)
         return false;
 
