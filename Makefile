@@ -6,7 +6,7 @@ ARCH ?= x86_64
 
 ifeq ($(ARCH),x86_64)
 TARGET := x86_64-unknown-elf
-ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c kernel/arch/x86_64/paging.c kernel/arch/x86_64/pit.c
+ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86/common/irq.c kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c kernel/arch/x86_64/paging.c kernel/arch/x86_64/pit.c
 ARCH_ASM := kernel/arch/x86_64/context.asm kernel/arch/x86_64/paging.asm
 else ifeq ($(ARCH),x86)
 $(error The 32-bit x86 kernel target is not complete yet)
@@ -86,6 +86,7 @@ arch-x86-check:
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/pit.c -o $(BUILD)/arch-check/x86/pit.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/io.c -o $(BUILD)/arch-check/x86/io.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86/pic.o
+	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/irq.c -o $(BUILD)/arch-check/x86/irq.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/context.c -o $(BUILD)/arch-check/x86/context.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/time/timer.c -o $(BUILD)/arch-check/x86/timer.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/paging.c -o $(BUILD)/arch-check/x86/paging.o
@@ -97,6 +98,7 @@ arch-x86_64-check:
 	@mkdir -p $(BUILD)/arch-check/x86_64
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/io.c -o $(BUILD)/arch-check/x86_64/io.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86_64/pic.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/irq.c -o $(BUILD)/arch-check/x86_64/irq.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/interrupts.c -o $(BUILD)/arch-check/x86_64/interrupts.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/context.c -o $(BUILD)/arch-check/x86_64/context.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/time/timer.c -o $(BUILD)/arch-check/x86_64/timer.o
