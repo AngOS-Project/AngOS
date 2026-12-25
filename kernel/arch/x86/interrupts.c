@@ -31,3 +31,7 @@ void arch_flags_restore(u64 flags) {
     __asm__ volatile("pushl %0; popfl" :: "r"(flags32) : "memory", "cc");
 #endif
 }
+
+void arch_halt(void) {
+    __asm__ volatile("cli; hlt" ::: "memory");
+}
