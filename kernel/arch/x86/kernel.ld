@@ -33,6 +33,9 @@ SECTIONS
         angos_x86_stack_top = .;
     }
 
+    ASSERT((angos_x86_stack_top & 15) == 0, "x86 stack must be 16-byte aligned")
+    ASSERT(angos_x86_stack_top <= 0xFFFFFFFF, "x86 stack exceeds 32-bit address space")
+
     /DISCARD/ :
     {
         *(.comment)
