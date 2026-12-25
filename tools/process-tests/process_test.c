@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <process.h>
 #include <task.h>
+#include <arch/interrupts.h>
 
 bool process_test_reserve_context(u64 id);
 u64 process_test_register(
@@ -17,6 +18,10 @@ static u64 cancelled_task;
 static int child_exit_code;
 static u32 block_calls;
 static bool block_fails;
+
+void arch_halt(void) {
+    assert(0);
+}
 
 u64 task_current_id(void) {
     return current_task;
