@@ -469,7 +469,11 @@ void *phys_page_alloc_below(u64 address_limit) {
 }
 
 void *phys_page_alloc(void) {
+#if defined(__i386__)
+        return phys_page_alloc_below(0x100000000ULL);
+#else
         return phys_page_alloc_below(~(u64)0);
+#endif
 }
 
 void phys_page_free(void *addr) {
