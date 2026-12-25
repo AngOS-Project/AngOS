@@ -6,7 +6,7 @@ ARCH ?= x86_64
 
 ifeq ($(ARCH),x86_64)
 TARGET := x86_64-unknown-elf
-ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c kernel/arch/x86_64/paging.c
+ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c kernel/arch/x86_64/paging.c kernel/arch/x86_64/pit.c
 ARCH_ASM := kernel/arch/x86_64/context.asm kernel/arch/x86_64/paging.asm
 else ifeq ($(ARCH),x86)
 $(error The 32-bit x86 kernel target is not complete yet)
