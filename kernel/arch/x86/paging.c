@@ -116,7 +116,7 @@ static void discard_page_directory(void) {
     paging_ready = false;
 }
 
-static bool map_page_internal(u64 physical, u64 virtual_address) {
+static bool map_page_internal(u64 physical, u64 virtual_address, bool user) {
     if (!paging_ready || !address_valid(physical) ||
         !address_valid(virtual_address) ||
         (physical & (X86_PAGE_SIZE - 1U)) ||
@@ -131,20 +131,31 @@ static bool map_page_internal(u64 physical, u64 virtual_address) {
         if (!table)
             return false;
         page_directory[directory_index] =
-            (u32)(uintptr_t)table | X86_PAGE_PRESENT | X86_PAGE_WRITE;
+            (u32)(uintptr_t)table | X86_PAGE_PRESENT | X86_PAGE_WRITE |
+            (user ? 0x004U : 0);
     }
     if (!table)
         return false;
 
+    if (user)
+        page_directory[directory_index] |= 0x004U;
+
     table->entries[table_index] =
-        (u32)physical | X86_PAGE_PRESENT | X86_PAGE_WRITE;
+        (u32)physical | X86_PAGE_PRESENT | X86_PAGE_WRITE |
+        (user ? 0x004U : 0);
     if (paging_active)
         __asm__ volatile("invlpg (%0)" :: "r"((void *)(uintptr_t)virtual_address) : "memory");
     return true;
 }
 bool x86_paging_map_page(void *physical, void *virtual_address) {
     return map_page_internal((u64)(uintptr_t)physical,
-                             (u64)(uintptr_t)virtual_address);
+                             (u64)(uintptr_t)virtual_address, false);
+}
+
+bool x86_paging_map_user_page(void *physical, void *virtual_address)
+{
+    return map_page_internal((u64)(uintptr_t)physical,
+                             (u64)(uintptr_t)virtual_address, true);
 }
 
 void *x86_paging_find_physaddr(const void *virtual_address) {
@@ -255,7 +266,7 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
             u64 current_virtual = virtual_address + page;
             u64 current_physical = physical + page;
             if (current_virtual != current_physical &&
-                !map_page_internal(current_physical, current_virtual)) {
+                !map_page_internal(current_physical, current_virtual, false)) {
                 discard_page_directory();
                 return false;
             }
@@ -278,9 +289,7 @@ bool map_page(void *physical, void *virtual_address)
 
 bool map_user_page(void *physical, void *virtual_address)
 {
-    (void)physical;
-    (void)virtual_address;
-    return false;
+    return x86_paging_map_user_page(physical, virtual_address);
 }
 
 bool unmap_page(void *virtual_address)
