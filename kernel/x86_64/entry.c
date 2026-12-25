@@ -1,4 +1,5 @@
 static const char *shell_normalize_command(const char *command);
+static void shell_help(const char *topic);
 
 #include <keyboard.h>
 #include <terminal.h>
