@@ -29,20 +29,139 @@ _Static_assert(sizeof(idt_entry) == 8, "Invalid x86 IDT entry size");
 static idt_entry idt[IDT_ENTRIES];
 static idt_pointer idtr;
 
+typedef struct {
+    u32 eip;
+    u32 cs;
+    u32 eflags;
+} exception_frame;
+
+static const char *const exception_names[32] = {
+    "Divide error", "Debug", "Non-maskable interrupt", "Breakpoint",
+    "Overflow", "Bound range exceeded", "Invalid opcode", "Device not available",
+    "Double fault", "Coprocessor segment overrun", "Invalid TSS",
+    "Segment not present", "Stack-segment fault", "General protection fault",
+    "Page fault", "Reserved", "x87 floating-point exception", "Alignment check",
+    "Machine check", "SIMD floating-point exception", "Virtualization exception",
+    "Control protection exception", "Reserved", "Reserved", "Reserved", "Reserved",
+    "Reserved", "Reserved", "Hypervisor injection exception",
+    "VMM communication exception", "Security exception", "Reserved"
+};
+
+static void panic_char(char c)
+{
+    for (u32 i = 0; i < 10000; ++i) {
+        if (inb(0x3FD) & 0x20) {
+            outb(0x3F8, (u8)c);
+            return;
+        }
+    }
+}
+
+static void panic_text(const char *s)
+{
+    while (*s)
+        panic_char(*s++);
+}
+
+static void panic_hex(u32 value)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    panic_text("0x");
+    for (int shift = 28; shift >= 0; shift -= 4)
+        panic_char(digits[(value >> shift) & 15]);
+}
+
+static void panic_field(const char *name, u32 value)
+{
+    panic_text(name);
+    panic_hex(value);
+    panic_text("\r\n");
+}
+
+__attribute__((noreturn))
+static void exception_panic(const exception_frame *frame, u32 vector,
+                            bool has_error, u32 error, u32 fault_address)
+{
+    __asm__ volatile("cli" ::: "memory");
+    panic_text("\r\nANGOS x86 exception: ");
+    panic_text(exception_names[vector]);
+    panic_text("\r\n");
+    panic_field("Vector: ", vector);
+    panic_field("EIP: ", frame->eip);
+    panic_field("CS: ", frame->cs);
+    panic_field("EFLAGS: ", frame->eflags);
+    if (has_error)
+        panic_field("Error code: ", error);
+    if (vector == 14)
+        panic_field("CR2: ", fault_address);
+    for (;;)
+        __asm__ volatile("cli; hlt" ::: "memory");
+}
+
+#define EXCEPTION_NO_ERROR(n) \
+    __attribute__((interrupt)) static void exception_##n(exception_frame *frame) \
+    { exception_panic(frame, n, false, 0, 0); }
+
+#define EXCEPTION_ERROR(n) \
+    __attribute__((interrupt)) static void exception_##n(exception_frame *frame, u32 error) \
+    { exception_panic(frame, n, true, error, 0); }
+
+EXCEPTION_NO_ERROR(0)
+EXCEPTION_NO_ERROR(1)
+EXCEPTION_NO_ERROR(2)
+EXCEPTION_NO_ERROR(3)
+EXCEPTION_NO_ERROR(4)
+EXCEPTION_NO_ERROR(5)
+EXCEPTION_NO_ERROR(6)
+EXCEPTION_NO_ERROR(7)
+EXCEPTION_ERROR(8)
+EXCEPTION_NO_ERROR(9)
+EXCEPTION_ERROR(10)
+EXCEPTION_ERROR(11)
+EXCEPTION_ERROR(12)
+EXCEPTION_ERROR(13)
+
+__attribute__((interrupt))
+static void exception_14(exception_frame *frame, u32 error)
+{
+    u32 address;
+    __asm__ volatile("mov %%cr2, %0" : "=r"(address));
+    exception_panic(frame, 14, true, error, address);
+}
+
+EXCEPTION_NO_ERROR(15)
+EXCEPTION_NO_ERROR(16)
+EXCEPTION_ERROR(17)
+EXCEPTION_NO_ERROR(18)
+EXCEPTION_NO_ERROR(19)
+EXCEPTION_NO_ERROR(20)
+EXCEPTION_ERROR(21)
+EXCEPTION_NO_ERROR(22)
+EXCEPTION_NO_ERROR(23)
+EXCEPTION_NO_ERROR(24)
+EXCEPTION_NO_ERROR(25)
+EXCEPTION_NO_ERROR(26)
+EXCEPTION_NO_ERROR(27)
+EXCEPTION_NO_ERROR(28)
+EXCEPTION_ERROR(29)
+EXCEPTION_ERROR(30)
+EXCEPTION_NO_ERROR(31)
+
+static void (*const exception_handlers[32])(void) = {
+    exception_0, exception_1, exception_2, exception_3,
+    exception_4, exception_5, exception_6, exception_7,
+    exception_8, exception_9, exception_10, exception_11,
+    exception_12, exception_13, exception_14, exception_15,
+    exception_16, exception_17, exception_18, exception_19,
+    exception_20, exception_21, exception_22, exception_23,
+    exception_24, exception_25, exception_26, exception_27,
+    exception_28, exception_29, exception_30, exception_31
+};
+
 __attribute__((interrupt))
 static void unexpected_interrupt(void *frame)
 {
     (void)frame;
-    __asm__ volatile("cli" ::: "memory");
-    for (;;)
-        __asm__ volatile("hlt" ::: "memory");
-}
-
-__attribute__((interrupt))
-static void unexpected_exception(void *frame, u32 error_code)
-{
-    (void)frame;
-    (void)error_code;
     __asm__ volatile("cli" ::: "memory");
     for (;;)
         __asm__ volatile("hlt" ::: "memory");
@@ -199,13 +318,8 @@ void x86_idt_init(void)
     for (u32 vector = 0; vector < IDT_ENTRIES; ++vector)
         x86_idt_set_gate((u8)vector, (void (*)(void))unexpected_interrupt, 0x8E);
 
-    static const u8 error_code_vectors[] = {
-        8, 10, 11, 12, 13, 14, 17, 21, 29, 30
-    };
-
-    for (u32 i = 0; i < sizeof(error_code_vectors); ++i)
-        x86_idt_set_gate(error_code_vectors[i],
-                         (void (*)(void))unexpected_exception, 0x8E);
+    for (u32 vector = 0; vector < 32; ++vector)
+        x86_idt_set_gate((u8)vector, exception_handlers[vector], 0x8E);
 
     for (u32 irq = 0; irq < 16; ++irq)
         x86_idt_set_gate((u8)(IRQ_BASE + irq), (void (*)(void))irq_handlers[irq], 0x8E);
