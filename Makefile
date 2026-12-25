@@ -27,13 +27,14 @@ BUILD := build
 KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
 
-X86_CFLAGS := --target=i386-unknown-elf -m32 -ffreestanding -fno-stack-protector -mgeneral-regs-only -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Ikernel/include -Ikernel/memory
+X86_CFLAGS := --target=i386-unknown-elf -m32 -DANGOS_MEMORY_TEST -ffreestanding -fno-stack-protector -mgeneral-regs-only -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Ikernel/include -Ikernel/memory
 X86_KERNEL_C := \
     kernel/arch/x86/interrupts.c \
     kernel/arch/x86/gdt.c \
     kernel/arch/x86/idt.c \
     kernel/arch/x86/init.c \
     kernel/arch/x86/entry.c \
+    kernel/arch/x86/diagnostics.c \
     kernel/arch/x86/pit.c \
     kernel/arch/x86/paging.c \
     kernel/arch/x86/context.c \
