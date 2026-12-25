@@ -1,3 +1,7 @@
+#if !defined(__x86_64__)
+#error This file requires x86-64
+#endif
+
 #include <arch/interrupts.h>
 
 arch_interrupt_state arch_interrupt_save(void) {
