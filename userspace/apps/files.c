@@ -1,6 +1,6 @@
 #include <angos.h>
 static int same(const char *a,const char *b) { while (*a && *a==*b) { ++a; ++b; } return *a==*b; }
-static int usage(void) { ang_puts("Usage: files list [path] | cat <path> | copy <source> <destination> | remove <path> | mkdir <path> | rmdir <path>"); return 1; }
+static int usage(void) { ang_puts("Usage: files list [path] | view <path> | copy <source> <destination> | remove <path> | mkdir <path> | rmdir <path>"); return 1; }
 int main(int argc,char **argv) {
     if (argc < 2) return usage();
     if (same(argv[1],"list")) {
@@ -15,7 +15,7 @@ int main(int argc,char **argv) {
         }
         return ang_close(fd)||r<0;
     }
-    if (same(argv[1],"cat")) {
+    if (same(argv[1],"view")) {
         if(argc!=3) return usage();
         int fd=ang_open(argv[2],ANG_READ); if(fd<0) return 1;
         char b[512]; long n;
