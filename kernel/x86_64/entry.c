@@ -1890,8 +1890,8 @@ static const char *shell_normalize_command(const char *command) {
     u32 end = 0;
     while (input[end] && input[end] != ' ' && input[end] != '\t')
         ++end;
-    static const char *full_names[] = {"help", "clear", "version", "list", "cat", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown", "run", "install"};
-    static const char *aliases[] = {"h", "cls", "ver", "ls", "ct", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd", "r", "i"};
+    static const char *full_names[] = {"help", "clear", "version", "list", "cat", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown", "run", "install", "package"};
+    static const char *aliases[] = {"h", "cls", "ver", "ls", "ct", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd", "r", "i", "pk"};
     for (u32 k = 0; k < sizeof(full_names) / sizeof(full_names[0]); ++k) {
         u32 length = 0;
         while (full_names[k][length])
@@ -1957,11 +1957,12 @@ static void shell_help(const char *topic) {
         terminal_write("Notation: <required> must be supplied; [optional] may be omitted.\n");
         terminal_write("          Do not type the angle brackets or square brackets.\n\n");
         terminal_write("Native utilities: run FILES.ELF, run PKG.ELF, run INPUT.ELF\n");
-        terminal_write("Use help files, help pkg or help input for native utility details.\n");
+        terminal_write("Use help files, help package or help input for native utility details.\n");
         terminal_write("COMMAND / ALIAS                 USAGE\n");
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
+        terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
         terminal_write("install / i                     install <staged-file> [name]\n");
         terminal_write("clear / cls                     clear\n");
         terminal_write("version / ver                   version\n");
@@ -2006,8 +2007,16 @@ static void shell_help(const char *topic) {
         terminal_write("Command: cd\nPurpose: Change the current directory.\nStatus : Not currently supported; use list <directory> to inspect directories and absolute paths to access files.\nExample: list /vol/A\n");
     } else if (strcmp_local(topic, "files") == 0) {
         terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
-    } else if (strcmp_local(topic, "pkg") == 0) {
-        terminal_write("Native utility: pkg\nUsage  : run PKG.ELF install <manifest>\n       run PKG.ELF remove <name>\n       run PKG.ELF list\n       run PKG.ELF info <name>\nExample: run PKG.ELF install /vol/A/APPS/HELLO.PKG\nDependencies must already be installed.\n");
+    } else if (strcmp_local(topic, "pk") == 0) {
+        terminal_write("Command: package | pk\n");
+        terminal_write("Purpose: Manage locally installed AngOS software packages.\n");
+        terminal_write("Usage  : package install <manifest> | pk install <manifest>\n");
+        terminal_write("         package remove <name> | pk remove <name>\n");
+        terminal_write("         package list | pk list\n");
+        terminal_write("         package info <name> | pk info <name>\n");
+        terminal_write("Details: Runs the package utility from PKG.ELF. Dependencies\n");
+        terminal_write("         must already be installed.\n");
+        terminal_write("Example: package install /vol/A/APPS/HELLO.PKG\n");
     } else if (strcmp_local(topic, "input") == 0) {
         terminal_write("Native utility: input\nUsage  : run INPUT.ELF\nReads a line from the foreground keyboard and echoes it.\n");
     } else if (strcmp_local(topic, "h") == 0) {
@@ -2404,6 +2413,17 @@ void execute_command(const char *cmd) {
         shell_help("install");
     } else if (starts_with_local(cmd, "i ")) {
         shell_install_app(cmd + 2);
+    } else if (strcmp_local(cmd, "pk") == 0) {
+        shell_help("package");
+    } else if (starts_with_local(cmd, "pk ")) {
+        char package_command[128] = "PKG.ELF ";
+        u32 package_length = 8;
+        const char *package_args = cmd + 3;
+        while (*package_args && package_length < sizeof(package_command) - 1)
+            package_command[package_length++] = *package_args++;
+        if (*package_args) { terminal_write("package: command too long\n"); return; }
+        package_command[package_length] = 0;
+        shell_run_app(package_command);
     } else if (strcmp_local(cmd, "h") == 0 ||
         strcmp_local(cmd, "help") == 0) {
         shell_help("");
