@@ -15,6 +15,19 @@ Track clarity and consistency work separately from feature development. This aud
 - `kernel/fs/unused/` is explicitly marked as unused. Keep it separate from active implementations and verify references before considering removal.
 - The root build file contains the active source list and many test targets. Keep build organisation understandable and avoid unrelated build-system changes during source cleanup.
 
+
+## FAT compatibility caller audit
+
+The in-tree caller review confirms that the active filesystem API and the older compatibility layer are not equally used:
+
+- `fat_detect()` is still used by the shell's FAT inspection commands. `fat_list_root()` and `fat_cat()` are also still used by the shell, so these diagnostic commands must be preserved unless the shell commands are deliberately migrated.
+- `fat_setup()` and `fat_probe()` have no in-tree production callers in the current branch. Volume discovery and mounting use `volume_manager_scan()`, `volume_mount_partition()`, and `fat_native_mount()` instead.
+- `FS.c` opens and reads files through `FATNode` and `FATWrite`; it does not call the old `fat_read()`, `fat16_read()`, or `fat_filesize()` entry points. Those read helpers and their lookup helpers are retained in `FAT.c`, but no in-tree production caller reaches them.
+- `opendir()` always creates a `fat_node_dir` iterator and marks the directory state as native. The older FAT16/FAT32 branches in `readdir()` and `closedir()` therefore have no creation path through the current public filesystem API. The old `fat16_dir_open()` and `fat32_dir_open()` functions also have no in-tree production callers.
+- The older directory read/close functions remain referenced by those dormant fallback branches. Keep this distinction explicit: they are not evidence that the active directory implementation still depends on them.
+
+This audit identifies candidates for a later compatibility cleanup; it does not remove public declarations or implementations. Preserve the shell diagnostics and avoid deleting compatibility entry points until their intended external compatibility status is decided.
+
 ## Work sequence
 
 ### Phase 1 — Establish conventions
@@ -30,7 +43,7 @@ Track clarity and consistency work separately from feature development. This aud
 - [x] Move the interactive shell source into `kernel/shell/` without changing its contents or exported entry symbol.
 - [x] Map the FAT core, node, write, check, format, compatibility, and filesystem-facade responsibilities.
 - [x] Review `FAT.h` as a public compatibility surface and normalize its indentation to the repository's four-space convention.
-- [ ] Complete a repository-wide caller audit before classifying any legacy FAT entry point as unused.
+- [x] Audit in-tree callers of the legacy FAT entry points and document active, internal-only, and dormant compatibility paths.
 
 ### Phase 3 — Focused readability work
 
