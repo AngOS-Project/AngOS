@@ -4,7 +4,6 @@ section .text
 x86_load_page_directory:
     mov eax, [esp + 4]
     and eax, 0xFFFFF000
-    mov cr4, ecx
     mov ecx, cr4
     or ecx, 0x10
     mov cr4, ecx
