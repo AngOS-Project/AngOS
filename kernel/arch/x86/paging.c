@@ -178,12 +178,20 @@ bool x86_paging_unmap_page(void *virtual_address) {
         return false;
 
     u32 directory_index = (u32)(address >> 22);
-    x86_page_table *table = split_large_page(directory_index);
-    if (!table)
+    u32 entry = page_directory[directory_index];
+    if (!(entry & X86_PAGE_PRESENT))
         return false;
 
     u32 table_index = (u32)((address >> 12) & 0x3FFU);
-    if (!(table->entries[table_index] & X86_PAGE_PRESENT))
+    if (!(entry & X86_PAGE_LARGE)) {
+        x86_page_table *existing =
+            (x86_page_table *)(uintptr_t)(entry & X86_PAGE_MASK);
+        if (!(existing->entries[table_index] & X86_PAGE_PRESENT))
+            return false;
+    }
+
+    x86_page_table *table = split_large_page(directory_index);
+    if (!table)
         return false;
 
     table->entries[table_index] = 0;
