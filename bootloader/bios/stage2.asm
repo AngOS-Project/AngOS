@@ -20,6 +20,8 @@ start:
     call print_string
 
     call enable_a20
+    call verify_a20
+    jc a20_error
     mov si, a20_message
     call print_string
 
@@ -49,6 +51,55 @@ enable_a20:
     or al, 0x02
     and al, 0xFE
     out 0x92, al
+    ret
+
+verify_a20:
+    pushf
+    cli
+    push ds
+    push es
+    push si
+    push di
+
+    xor ax, ax
+    mov ds, ax
+    mov ax, 0xFFFF
+    mov es, ax
+    mov si, 0x0500
+    mov di, 0x0510
+
+    mov al, [si]
+    mov ah, [es:di]
+    push ax
+
+    mov byte [si], 0
+    mov byte [es:di], 0xFF
+    cmp byte [si], 0xFF
+    jne .enabled
+    mov byte [a20_result], 0
+    jmp .restore
+
+.enabled:
+    mov byte [a20_result], 1
+
+.restore:
+    pop ax
+    mov [es:di], ah
+    mov [si], al
+
+    pop di
+    pop si
+    pop es
+    pop ds
+    popf
+
+    cmp byte [a20_result], 1
+    jne .disabled
+    clc
+    ret
+
+.disabled:
+    stc
     ret
 
 collect_e820:
@@ -140,6 +191,11 @@ check_cpu_features:
     stc
     ret
 
+a20_error:
+    mov si, a20_error_message
+    call print_string
+    jmp halt
+
 e820_error:
     mov si, e820_error_message
     call print_string
@@ -187,12 +243,14 @@ print_hex16:
     ret
 
 start_message db 'AngOS BIOS stage 2', 13, 10, 0
-a20_message db 'A20 gate requested.', 13, 10, 0
+a20_message db 'A20 gate enabled and verified.', 13, 10, 0
+a20_error_message db 'Could not enable the A20 address line.', 13, 10, 0
 e820_message db 'E820 entries: 0x', 0
 cpu_message db 'CPU supports PAE, MSR and long mode.', 13, 10, 0
 e820_error_message db 'BIOS E820 memory map collection failed.', 13, 10, 0
 cpu_error_message db 'CPU lacks required x86-64 features.', 13, 10, 0
 newline db 13, 10, 0
 hex_digits db '0123456789ABCDEF'
+a20_result db 0
 
 times 8192 - ($ - $$) db 0
