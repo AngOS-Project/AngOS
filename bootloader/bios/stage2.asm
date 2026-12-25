@@ -104,10 +104,10 @@ init_disk:
 read_sector:
     mov [read_lba], eax
     mov [disk_address_packet + 4], bx
-    mov ax, es
-    mov [disk_address_packet + 6], ax
     mov [disk_address_packet + 8], eax
     mov dword [disk_address_packet + 12], 0
+    mov ax, es
+    mov [disk_address_packet + 6], ax
 
     cmp byte [edd_supported], 0
     je .chs_start
