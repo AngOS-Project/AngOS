@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <syscall.h>
 #include <FS.h>
-#include "FAT.h"
 #include "FATNode.h"
 #include "FATWrite.h"
 
@@ -792,7 +791,6 @@ DIR *opendir(char *path) {
         memset(dir, 0, sizeof(*dir));
         dir->used = 1;
         dir->volume = volume;
-        dir->fs = (u8)disktable[volumes[volume].disk].parts[volumes[volume].partition].fs;
         dir->reserved = DIR_STATE_NATIVE;
         dir->fsdata[0] = (u64)(uintptr_t)iterator;
         return dir;
@@ -801,55 +799,40 @@ DIR *opendir(char *path) {
 }
 
 dirent *readdir(DIR *dir) {
-    if (!fs_dir_is_open(dir))
+    if (!fs_dir_is_open(dir) || dir->reserved == DIR_STATE_ERROR)
         return 0;
-    if (dir->reserved == DIR_STATE_NATIVE || dir->reserved == DIR_STATE_ERROR) {
-        if (dir->reserved == DIR_STATE_ERROR)
-            return 0;
-        fat_node_dir *iterator = (fat_node_dir *)(uintptr_t)dir->fsdata[0];
-        if (!iterator) {
-            dir->reserved = DIR_STATE_ERROR;
-            return 0;
-        }
-        fat_node_entry entry;
-        int result = fat_node_dir_next(iterator, &entry);
-        if (result == FAT_NODE_ERROR) {
-            dir->reserved = DIR_STATE_ERROR;
-            return 0;
-        }
-        if (result != FAT_NODE_ENTRY)
-            return 0;
-        memset(dir->entry.name, 0, sizeof(dir->entry.name));
-        for (u32 i = 0; i < sizeof(dir->entry.name) - 1 && entry.name[i]; ++i)
-            dir->entry.name[i] = entry.name[i];
-        dir->entry.type = entry.type == FAT_NODE_DIRECTORY ? DIRENT_DIR : DIRENT_FILE;
-        dir->entry.size = entry.node.size;
-        return &dir->entry;
+
+    fat_node_dir *iterator = (fat_node_dir *)(uintptr_t)dir->fsdata[0];
+    if (!iterator) {
+        dir->reserved = DIR_STATE_ERROR;
+        return 0;
     }
-    switch (dir->fs) {
-        case fat16:
-            if (fat16_dir_read(dir))
-                return &dir->entry;
-            return 0;
-        case fat32:
-            if (fat32_dir_read(dir))
-                return &dir->entry;
-            return 0;
-        default:
-            return 0;
+
+    fat_node_entry entry;
+    int result = fat_node_dir_next(iterator, &entry);
+    if (result == FAT_NODE_ERROR) {
+        dir->reserved = DIR_STATE_ERROR;
+        return 0;
     }
+    if (result != FAT_NODE_ENTRY)
+        return 0;
+
+    memset(dir->entry.name, 0, sizeof(dir->entry.name));
+    for (u32 i = 0; i < sizeof(dir->entry.name) - 1 && entry.name[i]; ++i)
+        dir->entry.name[i] = entry.name[i];
+    dir->entry.type = entry.type == FAT_NODE_DIRECTORY ? DIRENT_DIR : DIRENT_FILE;
+    dir->entry.size = entry.node.size;
+    return &dir->entry;
 }
 
 int closedir(DIR *dir) {
     if (!fs_dir_is_open(dir))
         return 1;
-    if (dir->reserved == DIR_STATE_NATIVE || dir->reserved == DIR_STATE_ERROR) {
-        fat_node_dir *iterator = (fat_node_dir *)(uintptr_t)dir->fsdata[0];
-        if (iterator)
-            free(iterator);
-    } else if (dir->fs == fat32) {
-        fat32_dir_close(dir);
-    }
+
+    fat_node_dir *iterator = (fat_node_dir *)(uintptr_t)dir->fsdata[0];
+    if (iterator)
+        free(iterator);
+
     memset(dir, 0, sizeof(*dir));
     return 0;
 }
