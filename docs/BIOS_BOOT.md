@@ -8,7 +8,7 @@ The source directory is `bootloader/bios/`. Code and build identifiers use `bios
 
 The current implementation establishes a two-stage disk boot path:
 
-1. The BIOS loads the 512-byte stage-one boot sector at physical address `0x7C00`.
+1. The BIOS loads the FAT32 volume boot record (including its BPB) at physical address `0x7C00`.
 2. Stage one tries INT 13h Extensions with retries, then falls back to one-sector CHS reads when extended disk access is unavailable or fails. It reads the next 16 sectors from disk LBA 1 to physical address `0x8000`.
 3. Stage one transfers control to stage two. The disk-image builder requires the complete 16-sector stage-two image expected by the boot sector.
 4. Stage two requests A20 enablement through the fast A20 gate and verifies that the address line is active without leaving memory modified.
@@ -16,7 +16,7 @@ The current implementation establishes a two-stage disk boot path:
 6. Stage two checks for CPUID, PAE, MSR and x86-64 long-mode support.
 7. Stage two searches the VBE mode list for a supported 32-bit direct-color linear framebuffer mode, enables it, and records its physical base, dimensions, pitch and RGB masks.
 
-The test image is a raw 1.44 MiB disk image. Its first sector is stage one; the following 16 sectors contain stage two.
+The test image is a 64 MiB FAT32 superfloppy image. Its first sector is the stage-one volume boot record, sectors 1–16 contain stage two, the remaining reserved sectors contain FAT32 metadata, and the root directory contains `ANGOS.ELF`.
 
 ## Build
 
@@ -33,6 +33,6 @@ The resulting image is `build/AngOS-bios.img`. The smoke test boots it in QEMU, 
 
 ## Current limitations
 
-This remains an early bootloader milestone, not a bootable AngOS installation. Stage two currently stops after firmware memory-map collection and CPU feature checks. It does not yet load a kernel or filesystem, map the framebuffer into the kernel's page tables, enter protected mode or long mode, construct the TSBP handoff structure, or transfer control to the kernel.
+This remains an early bootloader milestone, not a bootable AngOS installation. Stage two currently stops after firmware memory-map collection and CPU feature checks. It does not yet read `ANGOS.ELF` from FAT32, map the framebuffer into the kernel's page tables, enter protected mode or long mode, construct the TSBP handoff structure, or transfer control to the kernel.
 
-The next milestones are a reliable FAT32 kernel-loading path, the x86-64 mode transition, ELF64 loading, framebuffer mapping and the TSBP handoff. BIOS-provided memory and disk information must be captured while real-mode BIOS services are still available.
+The next milestones are FAT32 cluster-chain reading, the x86-64 mode transition, ELF64 segment loading, framebuffer mapping and the TSBP handoff. BIOS-provided memory and disk information must be captured while real-mode BIOS services are still available.
