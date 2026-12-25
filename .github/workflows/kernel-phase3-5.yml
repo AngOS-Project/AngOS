@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - angos-stability-overhaul
+      - development/code-clarity
   pull_request:
     paths:
       - 'kernel/include/memory.h'
