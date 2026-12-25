@@ -1,22 +1,48 @@
 # Native applications
 
-Build and validate: make test-userspace
-Boot the explicit FAT32 image: make run-fat32
+Build and validate native applications with `make test-userspace`.
+Boot the explicit FAT32 test image with `make run-fat32`.
 
-Install staged applications with install HELLO.ELF, then run HELLO.ELF.
-For the package-manager example, start with HELLO.ELF not installed.
-The examples are HELLO.ELF, ARGS.ELF, EXITCODE.ELF, INPUT.ELF,
-FILES.ELF and PKG.ELF.
+## Applications
 
-FILES.ELF supports list, cat, copy, remove, mkdir and rmdir.
-PKG.ELF supports install, remove, list and info.
+| Executable | Purpose |
+|---|---|
+| `HELLO.ELF` | Basic application and package-install example |
+| `ARGS.ELF` | Displays command-line arguments |
+| `EXITCODE.ELF` | Tests process exit status |
+| `INPUT.ELF` | Reads a line from the foreground keyboard |
+| `FILES.ELF` | Lists, reads, copies, removes and creates filesystem entries |
+| `PKG.ELF` | Implements the native package-management commands |
 
-Example: run PKG.ELF install /vol/A/APPS/HELLO.PKG
+## Installing and running applications
 
-Manifest fields are name, version, file and depends. Dependencies are
-comma-separated package names and must already be installed. Package names
-are limited to eight FAT-compatible characters. Metadata is stored in
-/vol/A/PKG and executables in /vol/A.
+The shell's `install` command copies a staged executable from `/vol/A/APPS/` into `/vol/A/`. The `run` command launches an installed executable.
 
-The package manager does not fetch packages, resolve version constraints,
-authenticate manifests or automatically install dependencies.
+```sh
+install HELLO.ELF
+run HELLO.ELF
+```
+
+## Package management
+
+The official package-management command is `package`; `pk` is its short alias. Both commands run the package utility stored as `PKG.ELF`.
+
+```sh
+package install /vol/A/APPS/HELLO.PKG
+pk list
+package info HELLO
+pk remove HELLO
+```
+
+Package manifests contain these fields:
+
+```ini
+name=HELLO
+version=1.0
+file=HELLO.ELF
+depends=
+```
+
+Dependencies are comma-separated package names and must already be installed. Package names are limited to eight FAT-compatible characters. Metadata is stored in `/vol/A/PKG/`; installed executables are stored in `/vol/A/`.
+
+The current package manager is local. It does not fetch packages, resolve version constraints, authenticate manifests or automatically install dependencies.
