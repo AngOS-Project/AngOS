@@ -1,6 +1,7 @@
 TOPDIR := $(CURDIR)
 
-EFICFLAGS := -ffreestanding -fbuiltin -fshort-wchar \
+EFICFLAGS := --target=x86_64-pc-windows-msvc \
+             -ffreestanding -fbuiltin -fshort-wchar \
              -march=x86-64 -mno-red-zone \
              -fno-stack-protector -fno-stack-check -fpie
 
@@ -12,8 +13,8 @@ CXXFLAGS := $(CFLAGS) \
             -fno-unwind-tables \
             -fno-asynchronous-unwind-tables
 
-CXX := g++
-CC := gcc
+CXX := clang++
+CC := clang
 
 VIS_HDR := -include $(TOPDIR)/include/visibility-header.h
 
