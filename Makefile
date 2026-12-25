@@ -74,7 +74,7 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-ARCH_CHECK_CFLAGS := -ffreestanding -fno-stack-protector -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86_64
+ARCH_CHECK_CFLAGS := -ffreestanding -fno-stack-protector -mgeneral-regs-only -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86_64
 
 arch-check: arch-x86-check arch-x86_64-check
 
