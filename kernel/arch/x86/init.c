@@ -5,7 +5,7 @@
 #include <arch/x86/init.h>
 #include <arch/x86/gdt.h>
 #include <arch/x86/idt.h>
-#include <arch/timer.h>
+#include <arch/x86/pit.h>
 #include <memory.h>
 #include "paging.h"
 
@@ -25,6 +25,5 @@ bool x86_init_foundation(const tosaithe_loader_data *loader_data)
     if (!x86_paging_init(loader_data))
         return false;
 
-    arch_timer_init();
-    return true;
+    return x86_pit_init();
 }
