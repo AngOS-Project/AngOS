@@ -34,7 +34,7 @@ Track clarity and consistency work separately from feature development. This aud
 
 ### Phase 3 — Focused readability work
 
-- [x] Normalize the public `FAT.h` header indentation and reflow selected long FAT32 validation conditions in `FAT.c` without changing their expressions.
+- [x] Normalize the public `FAT.h` header indentation and reflow selected long validation conditions in `FAT.c` and `FS.c` without changing their expressions or the existing `FS.c` line-ending convention.
 - [ ] Simplify long conditions and deeply nested control flow where safe.
 - [ ] Extract helpers only where they improve the structure.
 - [ ] Standardise naming in private implementation details without breaking public interfaces.
