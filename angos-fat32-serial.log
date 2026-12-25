@@ -22,6 +22,7 @@ Loading AngOS kernel...
 [WATCHTOWER] Boot: initializing disk/filesystem.
 [WATCHTOWER] Volume: partition assigned a drive letter.
 [WATCHTOWER] Boot checkpoint: disk and filesystem initialization finished.
+[WATCHTOWER] VFS: FAT volume mounted under /vol.
 [WATCHTOWER] FAT test: root directory opened, enumerated and closed.
 [WATCHTOWER] FAT test: nested directory opened and closed.
 [WATCHTOWER] FAT test: full file read, EOF, cluster-boundary read, last-byte seek and invalid seek passed.
@@ -30,3 +31,8 @@ Loading AngOS kernel...
 [WATCHTOWER] Boot: disk initialization returned.
 [WATCHTOWER] Boot: kernel initialization complete.
 [WATCHTOWER] Boot checkpoint: kernel initialization complete.
+[WATCHTOWER] Page fault (#PF)
+[WATCHTOWER] Userspace test: kernel memory write was blocked.
+[WATCHTOWER] Userspace test: non-executable entry was rejected.
+[WATCHTOWER] Userspace test: writable executable segment was rejected.
+[WATCHTOWER] Userspace tests passed: syscall exit, process wait, kernel-memory isolation and W^X checks.

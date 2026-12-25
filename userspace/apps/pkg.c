@@ -140,16 +140,16 @@ static int remove_package(const char *name) {
     ang_close(fd);
     return 1;
 }
-static int usage(void) { ang_puts("Usage: package install <manifest> | remove <name> | list | info <name>"); return 1; }
+static int usage(void) { ang_puts("Usage: package install <manifest> | remove|uninstall <name> | list|ls | info|show <name>"); return 1; }
 int main(int argc,char **argv) {
     if(argc<2) return usage();
     if(same(argv[1],"install")&&argc==3) return install(argv[2]);
-    if(same(argv[1],"remove")&&argc==3) return remove_package(argv[2]);
-    if(same(argv[1],"info")&&argc==3&&name_valid(argv[2])) {
+    if((same(argv[1],"remove")||same(argv[1],"uninstall")||same(argv[1],"un"))&&argc==3) return remove_package(argv[2]);
+    if((same(argv[1],"info")||same(argv[1],"show"))&&argc==3&&name_valid(argv[2])) {
         char p[256],b[1024]; if(!path(p,"/vol/A/PKG/",argv[2],".PKG")) return 1;
         int n=read_all(p,b,sizeof(b)); return n<0||ang_write(b,(size_t)n)!=n;
     }
-    if(same(argv[1],"list")&&argc==2) {
+    if((same(argv[1],"list")||same(argv[1],"ls"))&&argc==2) {
         int d=ang_opendir("/vol/A/PKG"); if(d<0) return 1;
         ang_dir_entry e; int r;
         while((r=ang_readdir(d,&e))>0)
