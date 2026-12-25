@@ -25,7 +25,7 @@ run HELLO.ELF
 
 ## Package management
 
-The official package-management command is `package`; `pk` is its short alias. Both commands run the package utility stored as `PKG.ELF`.
+The official package-management command is `package`; `pk` is its short alias. Both commands run the package utility stored as `PKG.ELF`. Install that utility once before using either command: `install PKG.ELF`.
 
 ```sh
 package install /vol/A/APPS/HELLO.PKG
