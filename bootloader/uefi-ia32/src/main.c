@@ -13,6 +13,17 @@ typedef uint16_t CHAR16;
 #define EFI_FILE_MODE_READ 1ULL
 #define EFI_BUFFER_SIZE 512U
 
+void *memcpy(void *destination, const void *source, uint32_t size)
+{
+    volatile uint8_t *out = (volatile uint8_t *)destination;
+    const volatile uint8_t *in = (const volatile uint8_t *)source;
+
+    for (uint32_t i = 0; i < size; ++i)
+        out[i] = in[i];
+
+    return destination;
+}
+
 typedef struct {
     uint64_t signature;
     uint32_t revision;
