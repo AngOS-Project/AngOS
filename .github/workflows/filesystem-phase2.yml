@@ -6,6 +6,7 @@ on:
       - development/code-clarity
   pull_request:
     paths:
+      - 'bootloader/uefi/**'
       - 'kernel/fs/**'
       - 'kernel/disk/Volume.c'
       - 'tools/fat-phase2-tests/**'
