@@ -2103,7 +2103,7 @@ static void shell_help(const char *topic) {
         terminal_write("         cd ..\n");
         terminal_write("         list\n");
     } else if (strcmp_local(topic, "files") == 0) {
-        terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
+        terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF view <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
     } else if (strcmp_local(topic, "pk") == 0) {
         terminal_write("Command: package | pk\n");
         terminal_write("Purpose: Manage locally installed AngOS software packages.\n");
