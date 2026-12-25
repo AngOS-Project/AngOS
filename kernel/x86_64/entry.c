@@ -179,7 +179,6 @@ static bool shell_resolve_path(
 }
 
 static void shell_change_directory(const char *argument) {
-    char path[128];
     if (!argument)
         argument = "";
     while (*argument == ' ' || *argument == '\t')
@@ -2362,8 +2361,10 @@ static bool shell_app_path(const char *name, char path[VFS_PATH_MAX], bool stage
     }
     const char *prefix = "/vol/A/APPS/";
     u32 n = 0;
-    while (prefix[n])
-        path[n] = prefix[n], ++n;
+    while (prefix[n]) {
+        path[n] = prefix[n];
+        ++n;
+    }
     u32 i = 0;
     while (name[i] && n < VFS_PATH_MAX - 1) {
         if (name[i] == '/' || name[i] == '\\' || name[i] == '|' || name[i] == ':')
