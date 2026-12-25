@@ -26,7 +26,7 @@ void init_timer(void)
     outb(CHAN0, div & 0xFF);
     outb(CHAN0, (div >> 8) & 0xFF);
 
-    addirq(0x20, pitirq, 0x8E);
+    x86_64_idt_set_gate(0x20, pitirq, 0x8E);
     unmaskirq(0);
 }
 
