@@ -23,7 +23,15 @@ bool fat_setup(unsigned int disk, unsigned int part) {
         diagnostics_log("FAT32 setup: boot-sector read failed.");
         return false;
     }
-    if (BPB.bootsig != 0xAA55 || BPB.bytes_per_sector != SECTOR_SIZE || BPB.sectors_per_cluster == 0 || BPB.sectors_per_cluster > 128 || (BPB.sectors_per_cluster & (BPB.sectors_per_cluster - 1)) != 0 || BPB.reserved_sectors == 0 || BPB.FAT_count == 0 || BPB.sectors_per_FAT == 0 || BPB.root_cluster < 2) {
+    if (BPB.bootsig != 0xAA55 ||
+        BPB.bytes_per_sector != SECTOR_SIZE ||
+        BPB.sectors_per_cluster == 0 ||
+        BPB.sectors_per_cluster > 128 ||
+        (BPB.sectors_per_cluster & (BPB.sectors_per_cluster - 1)) != 0 ||
+        BPB.reserved_sectors == 0 ||
+        BPB.FAT_count == 0 ||
+        BPB.sectors_per_FAT == 0 ||
+        BPB.root_cluster < 2) {
         diagnostics_log("FAT32 setup: invalid boot-sector metadata.");
         return false;
     }
@@ -42,14 +50,18 @@ bool fat_setup(unsigned int disk, unsigned int part) {
         return false;
     }
     u64 partition_end = (u64)info->loc + fs_info.sector_count;
-    if (partition_end > 0x100000000ULL || (info->size != 0 && fs_info.sector_count > info->size) || (disktable[disk].blocks != 0 && partition_end > disktable[disk].blocks)) {
+    if (partition_end > 0x100000000ULL ||
+        (info->size != 0 && fs_info.sector_count > info->size) ||
+        (disktable[disk].blocks != 0 && partition_end > disktable[disk].blocks)) {
         diagnostics_log("FAT32 setup: volume extends beyond partition or disk bounds.");
         return false;
     }
     u64 fat_start = BPB.reserved_sectors;
     u64 fat_length = (u64)fs_info.fat_count * fs_info.sectors_per_fat;
     u64 data_start = fat_start + fat_length;
-    if (data_start < (u64)2 * fs_info.sectors_per_cluster || data_start >= fs_info.sector_count || data_start > 0xFFFFFFFFULL) {
+    if (data_start < (u64)2 * fs_info.sectors_per_cluster ||
+        data_start >= fs_info.sector_count ||
+        data_start > 0xFFFFFFFFULL) {
         diagnostics_log("FAT32 setup: FAT or data region exceeds the volume bounds.");
         return false;
     }
@@ -112,9 +124,23 @@ bool fat_setup(unsigned int disk, unsigned int part) {
     return true;
 }
 
-static bool fat32_next_cluster(LBA partoffset, const fat_fs_info *fs_info, u32 cluster, unsigned int disk, u32 *next_cluster) {
+static bool fat32_next_cluster(
+    LBA partoffset,
+    const fat_fs_info *fs_info,
+    u32 cluster,
+    unsigned int disk,
+    u32 *next_cluster
+) {
     u32 fat_buffer[SECTOR_SIZE / sizeof(u32)];
-    if (!fs_info || !next_cluster || disk >= 4 || fs_info->bytes_per_sector != SECTOR_SIZE || fs_info->sectors_per_cluster == 0 || fs_info->sectors_per_cluster > 128 || fs_info->sector_count == 0 || fs_info->sectors_per_fat == 0 || cluster < 2)
+    if (!fs_info ||
+        !next_cluster ||
+        disk >= 4 ||
+        fs_info->bytes_per_sector != SECTOR_SIZE ||
+        fs_info->sectors_per_cluster == 0 ||
+        fs_info->sectors_per_cluster > 128 ||
+        fs_info->sector_count == 0 ||
+        fs_info->sectors_per_fat == 0 ||
+        cluster < 2)
         return false;
     u32 data_start = fs_info->data + 2 * fs_info->sectors_per_cluster;
     if (data_start >= fs_info->sector_count)
@@ -144,7 +170,13 @@ size_t fat_read(void *ptr, size_t bytes, FILE *fp) {
     if (disk >= 4 || part >= 4)
         return 0;
     fat_fs_info *fs_info = (fat_fs_info *)disktable[disk].parts[part].fsdata;
-    if (!fs_info || fs_info->bytes_per_sector != SECTOR_SIZE || fs_info->sectors_per_cluster == 0 || fs_info->sectors_per_cluster > 128 || (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 || fs_info->sectors_per_fat == 0 || fs_info->sector_count == 0) {
+    if (!fs_info ||
+        fs_info->bytes_per_sector != SECTOR_SIZE ||
+        fs_info->sectors_per_cluster == 0 ||
+        fs_info->sectors_per_cluster > 128 ||
+        (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 ||
+        fs_info->sectors_per_fat == 0 ||
+        fs_info->sector_count == 0) {
         diagnostics_log("FAT32 read: filesystem metadata is unavailable or invalid.");
         return 0;
     }
@@ -837,7 +869,13 @@ int fat32_dir_read(DIR *dir) {
         return 0;
     }
     fat_fs_info *fs_info = (fat_fs_info *)disktable[disk].parts[part].fsdata;
-    if (!fs_info || fs_info->bytes_per_sector != SECTOR_SIZE || fs_info->sectors_per_cluster == 0 || fs_info->sectors_per_cluster > 128 || (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 || fs_info->sectors_per_fat == 0 || fs_info->sector_count == 0) {
+    if (!fs_info ||
+        fs_info->bytes_per_sector != SECTOR_SIZE ||
+        fs_info->sectors_per_cluster == 0 ||
+        fs_info->sectors_per_cluster > 128 ||
+        (fs_info->sectors_per_cluster & (fs_info->sectors_per_cluster - 1)) != 0 ||
+        fs_info->sectors_per_fat == 0 ||
+        fs_info->sector_count == 0) {
         state->ended = true;
         dir->reserved = 1;
         diagnostics_log("FAT32 directory: mounted filesystem metadata is invalid.");
