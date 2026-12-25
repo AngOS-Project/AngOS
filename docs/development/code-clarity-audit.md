@@ -69,7 +69,7 @@ This audit identifies candidates for a later compatibility cleanup; it does not 
 
 The focused review of `FAT.c` found several repeated responsibilities worth addressing in isolated changes:
 
-- FAT32 cluster geometry is independently validated in `fat32_next_cluster()`, `fat_read()`, `find_fat_entry()`, `fat32_dir_open()`, and `fat32_dir_read()`. The shared inputs are bytes per sector, sectors per cluster, FAT capacity, the data-region start, and the resulting cluster limit. Any shared helper must preserve each caller's error handling and diagnostics.
+- FAT32 cluster geometry was independently validated in `fat32_next_cluster()`, `fat_read()`, `find_fat_entry()`, `fat32_dir_open()`, and `fat32_dir_read()`. These paths now share the private `fat32_cluster_geometry()` check; caller-specific root-cluster checks, state checks, and diagnostics remain at the call sites.
 - FAT32 short-name formatting and long-filename sequence handling already have private helpers used by directory lookup and enumeration, but `find_fat_entry()` still contains a separate inline implementation. Reuse must not silently change its accepted on-disk metadata rules.
 - FAT16 volume geometry is parsed separately by the legacy file lookup, file display, listing, and write paths. These paths do not all impose identical bounds or return conventions, so they should not be collapsed into one parser until their compatibility requirements are explicit.
 - `fat_setup()` first mounts through `fat_native_mount()` and then reparses FAT32 boot metadata into the older `fat_fs_info` representation. It has no in-tree production caller; retain it until external compatibility is decided.
