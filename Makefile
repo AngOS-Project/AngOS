@@ -24,6 +24,7 @@ CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
 ASFLAGS := --target=$(TARGET) -m64
 
 BUILD := build
+QEMU ?= /mingw64/bin/qemu-system-x86_64.exe
 KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
 
@@ -344,7 +345,7 @@ test-syscall:
 	$(BUILD)/syscall_test.exe
 
 
-.PHONY: bios-bootloader bios-image run-bios x86-16-bootloader x86-16-check
+.PHONY: bios-bootloader bios-image run-bios test-bios x86-16-bootloader x86-16-check
 
 x86-16-bootloader: bios-bootloader
 
@@ -357,16 +358,21 @@ x86-16-check: x86-16-bootloader
 bios-bootloader:
 	$(MAKE) -C bootloader/bios BUILD=../../$(BUILD)/bios
 
-bios-image: bios-bootloader
-	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2.bin $(BUILD)/AngOS-bios.img
+bios-image: kernel bios-bootloader
+	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2.bin $(KERNEL) $(BUILD)/AngOS-bios.img
 	@echo "BIOS test disk created: $(BUILD)/AngOS-bios.img"
 
 run-bios: bios-image
-	/mingw64/bin/qemu-system-x86_64.exe \
+	$(QEMU) \
 		-drive format=raw,file=$(BUILD)/AngOS-bios.img \
 		-boot order=c \
 		-m 512M \
 		-serial file:angos-bios-serial.log \
+		-debugcon file:angos-bios-debug.log \
+		-global isa-debugcon.iobase=0xe9 \
 		-no-reboot \
 		-d int,cpu_reset \
 		-D qemu/qemu-bios.log
+
+test-bios: bios-image
+	python tools/test_bios_boot.py $(BUILD)/AngOS-bios.img $(QEMU)
