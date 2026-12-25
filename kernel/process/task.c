@@ -99,7 +99,7 @@ static void task_bootstrap(void) {
     task_entry entry = task->entry;
     void *argument = task->argument;
     u64 flags = task->rflags;
-    task_restore_flags(flags);
+    arch_flags_restore(flags);
 
     if (entry)
         entry(argument);
@@ -154,7 +154,7 @@ u64 task_create(task_entry entry, void *argument, size_t stack_size) {
     memset(task, 0, sizeof(*task));
     task->id = next_task_id++;
     task->state = TASK_READY;
-    task->rflags = task_read_flags();
+    task->rflags = arch_flags_read();
     task->stack_pointer = saved;
     task->stack_allocation = stack;
     task->stack_size = stack_size;
@@ -218,7 +218,7 @@ bool task_unblock(u64 id) {
 void task_exit_with_code(int exit_code) {
     if (!task_system_ready || current_task == 0) {
         for (;;)
-            __asm__ volatile("cli; hlt");
+            arch_halt();
     }
 
     syscall_task_cleanup(task_table[current_task].id);
@@ -231,7 +231,7 @@ void task_exit_with_code(int exit_code) {
     }
 
     for (;;)
-        __asm__ volatile("cli; hlt");
+        arch_halt();
 }
 
 void task_exit(void) {
