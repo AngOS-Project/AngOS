@@ -415,7 +415,6 @@ __asm__(
     "pop %r12\n"
     "pop %rbp\n"
     "pop %rbx\n"
-    "pop %rcx\n"
     "iretq\n"
 );
 
