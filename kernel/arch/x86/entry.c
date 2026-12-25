@@ -40,7 +40,17 @@ void angos_x86_main(const tosaithe_loader_data *loader_data)
 
     serial_write("ANGOS X86 FOUNDATION PASS\r\n");
     __asm__ volatile("sti" ::: "memory");
-    timer_sleep_ticks(10);
+    u64 start = arch_timer_ticks();
+    unsigned int remaining = 10000000;
+
+    while (remaining-- && arch_timer_ticks() - start < 10)
+        __asm__ volatile("pause");
+
     __asm__ volatile("cli" ::: "memory");
+    if (arch_timer_ticks() - start < 10) {
+        serial_write("ANGOS X86 TIMER FAIL\r\n");
+        return;
+    }
+
     serial_write("ANGOS X86 TIMER PASS\r\n");
 }
