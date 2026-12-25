@@ -356,7 +356,7 @@ static void shell_ec(const char *argument) {
 
 static void shell_rm(const char *argument) {
     if (!argument) {
-        terminal_write("Usage: remove <path>\n");
+        shell_help("rm");
         return;
     }
 
@@ -394,7 +394,7 @@ static void shell_rm(const char *argument) {
     }
 
     if (length == 0) {
-        terminal_write("Usage: remove <path>\n");
+        shell_help("rm");
         return;
     }
 
@@ -404,7 +404,7 @@ static void shell_rm(const char *argument) {
         ++argument;
 
     if (*argument) {
-        terminal_write("Usage: remove <path>\n");
+        shell_help("rm");
         return;
     }
 
@@ -452,7 +452,7 @@ static void shell_rm(const char *argument) {
 
 static void shell_newdirectory(const char *argument) {
     if (!argument) {
-        terminal_write("Usage: newdirectory <directory-path>\n");
+        shell_help("nwd");
         return;
     }
 
@@ -477,7 +477,7 @@ static void shell_newdirectory(const char *argument) {
     }
 
     if (length == 0) {
-        terminal_write("Usage: newdirectory <directory-path>\n");
+        shell_help("nwd");
         return;
     }
 
@@ -487,7 +487,7 @@ static void shell_newdirectory(const char *argument) {
         ++argument;
 
     if (*argument) {
-        terminal_write("Usage: newdirectory <directory-path>\n");
+        shell_help("nwd");
         return;
     }
 
@@ -524,7 +524,7 @@ static void shell_newdirectory(const char *argument) {
 
 static void shell_removedirectory(const char *argument) {
     if (!argument) {
-        terminal_write("Usage: removedirectory <directory-path>\n");
+        shell_help("rm");
         return;
     }
 
@@ -562,7 +562,7 @@ static void shell_removedirectory(const char *argument) {
     }
 
     if (length == 0) {
-        terminal_write("Usage: removedirectory <directory-path>\n");
+        shell_help("rm");
         return;
     }
 
@@ -572,7 +572,7 @@ static void shell_removedirectory(const char *argument) {
         ++argument;
 
     if (*argument) {
-        terminal_write("Usage: removedirectory <directory-path>\n");
+        shell_help("rm");
         return;
     }
 
@@ -620,7 +620,7 @@ static void shell_removedirectory(const char *argument) {
 
 static void shell_rename(const char *argument) {
     if (!argument) {
-        terminal_write("Usage: rename <path> <new-name>\n");
+        shell_help("rn");
         return;
     }
 
@@ -652,7 +652,7 @@ static void shell_rename(const char *argument) {
     }
 
     if (source_length == 0) {
-        terminal_write("Usage: rename <path> <new-name>\n");
+        shell_help("rn");
         return;
     }
 
@@ -673,7 +673,7 @@ static void shell_rename(const char *argument) {
     }
 
     if (new_length == 0) {
-        terminal_write("Usage: rename <path> <new-name>\n");
+        shell_help("rn");
         return;
     }
 
@@ -683,7 +683,7 @@ static void shell_rename(const char *argument) {
         ++argument;
 
     if (*argument) {
-        terminal_write("Usage: rename <path> <new-name>\n");
+        shell_help("rn");
         return;
     }
 
@@ -726,7 +726,7 @@ static void shell_rename(const char *argument) {
 
 static void shell_cp(const char *argument) {
     if (!argument) {
-        terminal_write("Usage: copy <source-file> <destination-name>\n");
+        shell_help("cp");
         return;
     }
 
@@ -752,7 +752,7 @@ static void shell_cp(const char *argument) {
     }
 
     if (source_length == 0) {
-        terminal_write("Usage: copy <source-file> <destination-name>\n");
+        shell_help("cp");
         return;
     }
     source_name[source_length] = '\0';
@@ -774,7 +774,7 @@ static void shell_cp(const char *argument) {
     }
 
     if (destination_length == 0) {
-        terminal_write("Usage: copy <source-file> <destination-name>\n");
+        shell_help("cp");
         return;
     }
     destination_name[destination_length] = '\0';
@@ -784,7 +784,7 @@ static void shell_cp(const char *argument) {
         ++argument;
 
     if (*argument) {
-        terminal_write("Usage: copy <source-file> <destination-name>\n");
+        shell_help("cp");
         return;
     }
 
@@ -960,9 +960,7 @@ static void shell_ed(const char *argument) {
     }
 
     if (filename_length == 0) {
-        terminal_write(
-            "Usage: edit <file> +N text | + text | +0 text | =N text | -N\n"
-        );
+        shell_help("ed");
         return;
     }
 
@@ -1929,6 +1927,7 @@ static void shell_help(const char *topic) {
         ++topic;
 
     topic = shell_normalize_command(topic);
+    if (strcmp_local(topic, "delete") == 0 || strcmp_local(topic, "del") == 0) topic = "rm";
     const char *detail = topic;
     if (starts_with_local(detail, "wt ")) {
         detail += 3;
@@ -2263,7 +2262,7 @@ static void shell_run_app(const char *argument) {
         if (*p) *p++ = 0;
     }
     if (!argc || !shell_app_path(argv[0], path, false)) {
-        terminal_write("Usage: run <executable> [arguments]\n"); return;
+        shell_help("run"); return;
     }
     u64 id = process_create_vfs_args(path, argc, argv);
     if (!id) { terminal_write("run: executable not found or invalid\n"); return; }
@@ -2294,11 +2293,11 @@ static void shell_install_app(const char *argument) {
     while (*p == ' ' || *p == '\t') ++p;
     char *target = *p ? p : name;
     while (*p && *p != ' ' && *p != '\t') ++p;
-    if (*p) { *p++ = 0; while (*p == ' ' || *p == '\t') ++p; if (*p) { terminal_write("Usage: install <staged-file> [name]\n"); return; } }
+    if (*p) { *p++ = 0; while (*p == ' ' || *p == '\t') ++p; if (*p) { shell_help("install"); return; } }
     char fat[11];
     if (!shell_make_fat83(target, fat) || !shell_app_path(name, source, true) ||
         !shell_app_path(target, destination, false)) {
-        terminal_write("Usage: install <staged-file> [8.3-name]\n"); return;
+        shell_help("install"); return;
     }
     vfs_node_info info;
     if (vfs_stat(destination, &info)) { terminal_write("install: destination exists\n"); return; }
@@ -2622,7 +2621,7 @@ void execute_command(const char *cmd) {
 
     } else if (strcmp_local(cmd, "ct") == 0) {
 
-        terminal_write("Usage: cat <file>\\n");
+        shell_help("ct");
 
     } else if (
         starts_with_local(cmd, "ct ")
