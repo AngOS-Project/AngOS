@@ -83,6 +83,7 @@ arch-x86-check:
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/io.c -o $(BUILD)/arch-check/x86/io.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86/pic.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/context.c -o $(BUILD)/arch-check/x86/context.o
+	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/time/timer.c -o $(BUILD)/arch-check/x86/timer.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/paging.c -o $(BUILD)/arch-check/x86/paging.o
 	nasm -f elf32 kernel/arch/x86/context.asm -o $(BUILD)/arch-check/x86/context_asm.o
 	nasm -f elf32 kernel/arch/x86/paging.asm -o $(BUILD)/arch-check/x86/paging_asm.o
@@ -93,6 +94,8 @@ arch-x86_64-check:
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86_64/pic.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/interrupts.c -o $(BUILD)/arch-check/x86_64/interrupts.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/context.c -o $(BUILD)/arch-check/x86_64/context.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/time/timer.c -o $(BUILD)/arch-check/x86_64/timer.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/pit.c -o $(BUILD)/arch-check/x86_64/pit.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/paging.c -o $(BUILD)/arch-check/x86_64/paging.o
 	nasm -f elf64 kernel/arch/x86_64/context.asm -o $(BUILD)/arch-check/x86_64/context_asm.o
 	nasm -f elf64 kernel/arch/x86_64/paging.asm -o $(BUILD)/arch-check/x86_64/paging_asm.o
