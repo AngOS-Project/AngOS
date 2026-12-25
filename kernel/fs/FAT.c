@@ -307,6 +307,8 @@ size_t fat_read(void *ptr, size_t bytes, FILE *fp) {
     return copied;
 }
 
+static u32 fat32_short_name(const FAT_entry *entry, char name[13]);
+
 int find_fat_entry(FAT_entry *entry, char filename[256], const FILE *fp) {
     if (!entry || !filename || !fp || !fp->path || !volumes || !disktable || fp->volume >= LETTERS)
         return 1;
@@ -433,20 +435,7 @@ int find_fat_entry(FAT_entry *entry, char filename[256], const FILE *fp) {
                     continue;
                 }
                 char short_name[13];
-                u32 name_length = 0;
-                for (u32 k = 0; k < 8 && current->name[k] != ' '; ++k) {
-                    u8 ch = (u8)current->name[k];
-                    short_name[name_length++] = ch == 0x05 && k == 0 ? (char)0xE5 : (char)ch;
-                }
-                u32 extension_length = 0;
-                for (u32 k = 0; k < 3 && current->extension[k] != ' '; ++k)
-                    ++extension_length;
-                if (extension_length != 0) {
-                    short_name[name_length++] = '.';
-                    for (u32 k = 0; k < extension_length; ++k)
-                        short_name[name_length++] = current->extension[k];
-                }
-                short_name[name_length] = '\0';
+                fat32_short_name(current, short_name);
                 u8 short_checksum = 0;
                 const u8 *short_raw = (const u8 *)current;
                 for (u32 k = 0; k < 11; ++k)
