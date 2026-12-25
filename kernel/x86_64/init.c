@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <string.h>
-#include <cpu/GDT.h>
+#include <arch/x86_64/gdt.h>
 #include <arch/x86/io.h>
 #include <cpu/IDT.h>
 #include <cpu/PIT.h>
@@ -415,7 +415,7 @@ void init(tosaithe_loader_data *loader_data) {
         diagnostics_log("Boot: initializing physical memory.");
         terminal_write("PHYSICAL MEMORY PASS\n");
 
-        init_gdt();
+        x86_64_gdt_init();
         diagnostics_log("Boot checkpoint: GDT initialized.");
         diagnostics_log("Boot: GDT initialized.");
         terminal_write("GDT PASS\n");
