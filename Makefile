@@ -352,8 +352,8 @@ x86-16-check: x86-16-bootloader
 bios-bootloader:
 	$(MAKE) -C bootloader/bios BUILD=../../$(BUILD)/bios
 
-bios-image: bios-bootloader
-	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2.bin $(BUILD)/AngOS-bios.img
+bios-image: kernel bios-bootloader
+	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2.bin $(KERNEL) $(BUILD)/AngOS-bios.img
 	@echo "BIOS test disk created: $(BUILD)/AngOS-bios.img"
 
 run-bios: bios-image
