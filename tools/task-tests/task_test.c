@@ -14,6 +14,14 @@ static u64 last_cleaned_task;
 static u64 last_terminated_task;
 static struct table *destroyed_root;
 
+u64 arch_flags_read(void) {
+    return 0x202;
+}
+
+void arch_flags_restore(u64 flags) {
+    (void)flags;
+}
+
 static void empty_task(void *argument) {
     (void)argument;
 }
