@@ -13,7 +13,7 @@ Support status:
 | Architecture | AngOS name | Status | Notes |
 |---|---|---|---|
 | x86-64 | `x86-64` | Supported | Current primary target. The canonical AngOS build selection is `ARCH=x86-64`. |
-| IA-32 | `ia32` | Partial | 32-bit kernel foundations and a dedicated link target are being developed. It is not yet a supported bootable target. |
+| IA-32 | `ia32` | Partial | 32-bit kernel ELF build and a separate IA-32 UEFI application scaffold exist. Kernel loading and boot handoff are not implemented. |
 | x86-16 | `x86-16` | Partial | 16-bit BIOS bootloader work exists, but there is no usable 16-bit kernel yet. |
 
 ## Boot methods and firmware
@@ -21,7 +21,7 @@ Support status:
 | Boot method / firmware | Status | Notes |
 |---|---|---|
 | UEFI x86-64 | Supported | AngOS's own Tosaithe UEFI bootloader is the current boot path. |
-| UEFI IA-32 | Planned | Requires a separate IA-32 UEFI loader and a verified 32-bit handoff. |
+| UEFI IA-32 | Partial | A separate IA-32 UEFI application scaffold builds as PE32; kernel loading and handoff remain incomplete. |
 | Legacy BIOS | Partial | The AngOS-owned two-stage loader supports EDD with CHS fallback and retries, verifies A20, collects E820 memory and checks PAE/MSR/long-mode support. Kernel loading, graphics setup, mode transition and TSBP handoff remain incomplete. |
 | Legacy BIOS / x86-16 | Partial | Stage-one disk loading and stage-two firmware discovery run in 16-bit real mode. There is no x86-16 kernel or completed x86-64 handoff yet. |
 
