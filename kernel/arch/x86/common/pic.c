@@ -56,8 +56,11 @@ void unmaskirq(u8 irq) {
 	if (irq >= 16)
 		return;
 
-	if (irq < 8)
+	if (irq < 8) {
 		outb(PIC1_DAT, inb(PIC1_DAT) & ~(1 << irq));
-	else
-		outb(PIC2_DAT, inb(PIC2_DAT) & ~(1 << (irq - 8)));
+		return;
+	}
+
+	outb(PIC2_DAT, inb(PIC2_DAT) & ~(1 << (irq - 8)));
+	outb(PIC1_DAT, inb(PIC1_DAT) & ~(1 << 2));
 }
