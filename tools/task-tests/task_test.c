@@ -4,6 +4,7 @@
 #include <process.h>
 #include <syscall.h>
 #include <task.h>
+#include <arch/context.h>
 
 static struct table kernel_root;
 static struct table child_root;
@@ -59,9 +60,15 @@ void process_task_finished(u64 id, int exit_code) {
     (void)exit_code;
 }
 
-void task_context_switch(u64 *old_stack_pointer, u64 new_stack_pointer) {
-    (void)old_stack_pointer;
-    (void)new_stack_pointer;
+arch_stack_pointer arch_context_init(void *stack, size_t stack_size, void (*entry)(void)) {
+    (void)stack_size;
+    (void)entry;
+    return (arch_stack_pointer)stack;
+}
+
+void arch_context_switch(arch_stack_pointer *old_stack, arch_stack_pointer new_stack) {
+    (void)old_stack;
+    (void)new_stack;
 }
 
 int main(void) {
