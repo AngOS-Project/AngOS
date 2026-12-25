@@ -29,6 +29,9 @@ static bool x86_paging_supported(void) {
         : "=a"(a), "=b"(b), "=c"(c), "=d"(d)
         : "a"(1U), "c"(0U)
     );
+    (void)a;
+    (void)b;
+    (void)c;
     return (d & (1U << 3)) != 0;
 }
 
@@ -58,7 +61,7 @@ static x86_page_table *split_large_page(u32 directory_index) {
     u32 base = entry & X86_LARGE_PAGE_MASK;
     u32 flags = entry & (X86_PAGE_PRESENT | X86_PAGE_WRITE);
     for (u32 i = 0; i < 1024; ++i)
-        table->entries[i] = base + i * X86_PAGE_SIZE | flags;
+        table->entries[i] = (base + i * X86_PAGE_SIZE) | flags;
 
     page_directory[directory_index] =
         (u32)(uintptr_t)table | X86_PAGE_PRESENT | X86_PAGE_WRITE;
