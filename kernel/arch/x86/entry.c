@@ -6,6 +6,17 @@
 #include <arch/x86/io.h>
 #include <arch/timer.h>
 
+static void serial_init(void)
+{
+    outb(0x3F9, 0);
+    outb(0x3FB, 0x80);
+    outb(0x3F8, 3);
+    outb(0x3F9, 0);
+    outb(0x3FB, 3);
+    outb(0x3FA, 0xC7);
+    outb(0x3FC, 0x0B);
+}
+
 static void serial_write(const char *message)
 {
     while (*message) {
@@ -20,6 +31,8 @@ static void serial_write(const char *message)
 
 void angos_x86_main(const tosaithe_loader_data *loader_data)
 {
+    serial_init();
+
     if (!x86_init_foundation(loader_data)) {
         serial_write("ANGOS X86 FOUNDATION FAIL\r\n");
         return;
