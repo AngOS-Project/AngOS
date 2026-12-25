@@ -9,7 +9,7 @@ The source directory is `bootloader/bios/`. Code and build identifiers use `bios
 The current implementation establishes a two-stage disk boot path:
 
 1. The BIOS loads the 512-byte stage-one boot sector at physical address `0x7C00`.
-2. Stage one checks for INT 13h Extensions and reads the next 16 sectors from disk LBA 1 to physical address `0x8000`.
+2. Stage one tries INT 13h Extensions with retries, then falls back to one-sector CHS reads when extended disk access is unavailable or fails. It reads the next 16 sectors from disk LBA 1 to physical address `0x8000`.
 3. Stage one transfers control to stage two.
 4. Stage two requests A20 enablement through the fast A20 gate.
 5. Stage two collects the BIOS E820 memory map into a fixed low-memory buffer at physical address `0x5000`, with a maximum of 128 entries. The entry count is stored at `0x4FF0`.
