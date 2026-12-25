@@ -1980,7 +1980,7 @@ static void shell_help(const char *topic) {
         terminal_write("echo / ec                       echo [text]\n");
         terminal_write("edit / ed                       edit <file> <action> [text]\n");
         terminal_write("copy / cp                       copy <source> <destination>\n");
-        terminal_write("remove / rm                     remove <path>\n");
+        terminal_write("delete / del                   delete <path>\n");
         terminal_write("watchtower / wt                 watchtower [subcommand]\n");
         terminal_write("  watchtower status | wt status\n");
         terminal_write("  watchtower log [count] | watchtower lg [count]\n");
@@ -2000,126 +2000,126 @@ static void shell_help(const char *topic) {
         return;
     }
     if (strcmp_local(topic, "r") == 0) {
-        terminal_write("Command : run | r\nPurpose : Launch a native AngOS executable and display its exit code.\nUsage: run <installed-name-or-absolute-VFS-path> [arguments]\nAlias: r (same arguments)\nExample: run HELLO.ELF\n         r ARGS.ELF one two\n");
+        terminal_write("Command: run | r\nPurpose: Launch a native AngOS executable and display its exit code.\nUsage  : run <installed-name-or-absolute-VFS-path> [arguments]\nAlias  : r (same arguments)\nExample: run HELLO.ELF\n         r ARGS.ELF one two\n");
     } else if (strcmp_local(topic, "i") == 0) {
-        terminal_write("Command : install | i\nPurpose : Validate and install a staged native executable.\nUsage: install <staged-8.3-name> [installed-8.3-name]\nAlias: i (same arguments)\nSource: /vol/A/APPS/; existing files are not replaced.\nExample: install HELLO.ELF\n         i HELLO.ELF TEST.ELF\n");
+        terminal_write("Command: install | i\nPurpose: Validate and install a staged native executable.\nUsage  : install <staged-8.3-name> [installed-8.3-name]\nAlias  : i (same arguments)\nSource: /vol/A/APPS/; existing files are not replaced.\nExample: install HELLO.ELF\n         i HELLO.ELF TEST.ELF\n");
     } else if (strcmp_local(topic, "cd") == 0) {
-        terminal_write("Command : cd\nPurpose : Change the current directory.\nStatus : Not currently supported; use list <directory> to inspect directories and absolute paths to access files.\nExample: list /vol/A\n");
+        terminal_write("Command: cd\nPurpose: Change the current directory.\nStatus : Not currently supported; use list <directory> to inspect directories and absolute paths to access files.\nExample: list /vol/A\n");
     } else if (strcmp_local(topic, "files") == 0) {
-        terminal_write("Native utility: files\nUsage: run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
+        terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
     } else if (strcmp_local(topic, "pkg") == 0) {
-        terminal_write("Native utility: pkg\nUsage: run PKG.ELF install <manifest>\n       run PKG.ELF remove <name>\n       run PKG.ELF list\n       run PKG.ELF info <name>\nExample: run PKG.ELF install /vol/A/APPS/HELLO.PKG\nDependencies must already be installed.\n");
+        terminal_write("Native utility: pkg\nUsage  : run PKG.ELF install <manifest>\n       run PKG.ELF remove <name>\n       run PKG.ELF list\n       run PKG.ELF info <name>\nExample: run PKG.ELF install /vol/A/APPS/HELLO.PKG\nDependencies must already be installed.\n");
     } else if (strcmp_local(topic, "input") == 0) {
-        terminal_write("Native utility: input\nUsage: run INPUT.ELF\nReads a line from the foreground keyboard and echoes it.\n");
+        terminal_write("Native utility: input\nUsage  : run INPUT.ELF\nReads a line from the foreground keyboard and echoes it.\n");
     } else if (strcmp_local(topic, "h") == 0) {
-        terminal_write("Command : help | h\n");
-        terminal_write("Purpose : Show the complete command reference or help for one command.\n");
-        terminal_write("Usage: help [command] | h [command]\n");
-        terminal_write("Details : Omit command to display the full command list. Supply either\n");
+        terminal_write("Command: help | h\n");
+        terminal_write("Purpose: Show the complete command reference or help for one command.\n");
+        terminal_write("Usage  : help [command] | h [command]\n");
+        terminal_write("Details: Omit command to display the full command list. Supply either\n");
         terminal_write("          the full command name or its listed alias for detailed help.\n");
-        terminal_write("Example : help edit\n");
+        terminal_write("Example: help edit\n");
         terminal_write("          h ed\n");
     } else if (strcmp_local(topic, "cls") == 0) {
-        terminal_write("Command : clear | cls\n");
-        terminal_write("Purpose : Clear the current terminal display without restarting AngOS.\n");
-        terminal_write("Usage: clear | cls\n");
-        terminal_write("Example : clear\n");
+        terminal_write("Command: clear | cls\n");
+        terminal_write("Purpose: Clear the current terminal display without restarting AngOS.\n");
+        terminal_write("Usage  : clear | cls\n");
+        terminal_write("Example: clear\n");
         terminal_write("          cls\n");
     } else if (strcmp_local(topic, "ver") == 0) {
-        terminal_write("Command : version | ver\n");
-        terminal_write("Purpose : Display the AngOS version and architecture string.\n");
-        terminal_write("Usage: version | ver\n");
-        terminal_write("Example : version\n");
+        terminal_write("Command: version | ver\n");
+        terminal_write("Purpose: Display the AngOS version and architecture string.\n");
+        terminal_write("Usage  : version | ver\n");
+        terminal_write("Example: version\n");
     } else if (strcmp_local(topic, "disk") == 0) {
-        terminal_write("Command : disk\n");
-        terminal_write("Purpose : Probe the primary ATA disk and display its reported capacity.\n");
-        terminal_write("Usage: disk\n");
-        terminal_write("Details : This reports whether the primary disk responds to identification.\n");
-        terminal_write("Example : disk\n");
+        terminal_write("Command: disk\n");
+        terminal_write("Purpose: Probe the primary ATA disk and display its reported capacity.\n");
+        terminal_write("Usage  : disk\n");
+        terminal_write("Details: This reports whether the primary disk responds to identification.\n");
+        terminal_write("Example: disk\n");
     } else if (strcmp_local(topic, "diskread") == 0) {
-        terminal_write("Command : diskread\n");
-        terminal_write("Purpose : Read disk sector zero and display its signature information.\n");
-        terminal_write("Usage: diskread\n");
-        terminal_write("Details : This is a read-only diagnostic command. It does not change the disk.\n");
-        terminal_write("Example : diskread\n");
+        terminal_write("Command: diskread\n");
+        terminal_write("Purpose: Read disk sector zero and display its signature information.\n");
+        terminal_write("Usage  : diskread\n");
+        terminal_write("Details: This is a read-only diagnostic command. It does not change the disk.\n");
+        terminal_write("Example: diskread\n");
     } else if (strcmp_local(topic, "diskinit") == 0) {
-        terminal_write("Command : diskinit\n");
-        terminal_write("Purpose : Initialize the disk, partition and filesystem tables.\n");
-        terminal_write("Usage: diskinit\n");
-        terminal_write("Details : Reports the filesystem type detected for the primary partition.\n");
-        terminal_write("Example : diskinit\n");
+        terminal_write("Command: diskinit\n");
+        terminal_write("Purpose: Initialize the disk, partition and filesystem tables.\n");
+        terminal_write("Usage  : diskinit\n");
+        terminal_write("Details: Reports the filesystem type detected for the primary partition.\n");
+        terminal_write("Example: diskinit\n");
     } else if (strcmp_local(topic, "fstest") == 0) {
-        terminal_write("Command : fstest\n");
-        terminal_write("Purpose : Test opening and reading a known bootloader file.\n");
-        terminal_write("Usage: fstest\n");
-        terminal_write("Details : Use this to investigate basic file-open and file-read behaviour.\n");
+        terminal_write("Command: fstest\n");
+        terminal_write("Purpose: Test opening and reading a known bootloader file.\n");
+        terminal_write("Usage  : fstest\n");
+        terminal_write("Details: Use this to investigate basic file-open and file-read behaviour.\n");
         terminal_write("          It is a diagnostic test and does not repair the filesystem.\n");
-        terminal_write("Example : fstest\n");
+        terminal_write("Example: fstest\n");
     } else if (strcmp_local(topic, "ls") == 0) {
-        terminal_write("Command : list | ls\n");
-        terminal_write("Purpose : Display the entries in a directory.\n");
-        terminal_write("Usage: list [directory] | ls [directory]\n");
-        terminal_write("Details : If directory is omitted, the root directory on volume A is listed.\n");
-        terminal_write("Example : list\n");
+        terminal_write("Command: list | ls\n");
+        terminal_write("Purpose: Display the entries in a directory.\n");
+        terminal_write("Usage  : list [directory] | ls [directory]\n");
+        terminal_write("Details: If directory is omitted, the root directory on volume A is listed.\n");
+        terminal_write("Example: list\n");
         terminal_write("          ls EFI/BOOT\n");
     } else if (strcmp_local(topic, "ct") == 0) {
-        terminal_write("Command : cat | ct\n");
-        terminal_write("Purpose : Display readable text from one file without editing it.\n");
-        terminal_write("Usage: cat <file> | ct <file>\n");
-        terminal_write("Details : The file argument is required. Output is sent to the terminal.\n");
-        terminal_write("Example : cat notes.txt\n");
+        terminal_write("Command: cat | ct\n");
+        terminal_write("Purpose: Display readable text from one file without editing it.\n");
+        terminal_write("Usage  : cat <file> | ct <file>\n");
+        terminal_write("Details: The file argument is required. Output is sent to the terminal.\n");
+        terminal_write("Example: cat notes.txt\n");
         terminal_write("          ct notes.txt\n");
     } else if (strcmp_local(topic, "stat") == 0) {
-        terminal_write("Command : status | stat\n");
-        terminal_write("Purpose : Report whether a path is a file or directory, and show file size.\n");
-        terminal_write("Usage: status <path> | stat <path>\n");
-        terminal_write("Details : The path is required. This command does not modify the target.\n");
-        terminal_write("Example : status notes.txt\n");
+        terminal_write("Command: status | stat\n");
+        terminal_write("Purpose: Report whether a path is a file or directory, and show file size.\n");
+        terminal_write("Usage  : status <path> | stat <path>\n");
+        terminal_write("Details: The path is required. This command does not modify the target.\n");
+        terminal_write("Example: status notes.txt\n");
         terminal_write("          stat notes.txt\n");
     } else if (strcmp_local(topic, "nw") == 0) {
-        terminal_write("Command : new | nw\n");
-        terminal_write("Purpose : Create a new empty file.\n");
-        terminal_write("Usage: new <filename> | nw <filename>\n");
-        terminal_write("Details : The filename is required. The current implementation supports\n");
+        terminal_write("Command: new | nw\n");
+        terminal_write("Purpose: Create a new empty file.\n");
+        terminal_write("Usage  : new <filename> | nw <filename>\n");
+        terminal_write("Details: The filename is required. The current implementation supports\n");
         terminal_write("          FAT 8.3 filenames in the native FAT12, FAT16 or FAT32 root directory.\n");
         terminal_write("          Existing files are left unchanged.\n");
-        terminal_write("Example : new notes.txt\n");
+        terminal_write("Example: new notes.txt\n");
         terminal_write("          nw notes.txt\n");
     } else if (strcmp_local(topic, "nwd") == 0) {
-        terminal_write("Command : newdirectory | nwd\n");
-        terminal_write("Purpose : Create a directory through the native FAT filesystem.\n");
-        terminal_write("Usage: newdirectory <directory-path> | nwd <directory-path>\n");
-        terminal_write("Details : Supports FAT12, FAT16 and FAT32 volumes and nested paths.\n");
+        terminal_write("Command: newdirectory | nwd\n");
+        terminal_write("Purpose: Create a directory through the native FAT filesystem.\n");
+        terminal_write("Usage  : newdirectory <directory-path> | nwd <directory-path>\n");
+        terminal_write("Details: Supports FAT12, FAT16 and FAT32 volumes and nested paths.\n");
         terminal_write("          Directory names currently use the FAT 8.3 format.\n");
         terminal_write("          The parent directory must already exist.\n");
-        terminal_write("Example : newdirectory PROJECT\n");
+        terminal_write("Example: newdirectory PROJECT\n");
     } else if (strcmp_local(topic, "rmd") == 0) {
-        terminal_write("Command : removedirectory | rmd\n");
-        terminal_write("Purpose : Remove an empty directory through the native FAT filesystem.\n");
-        terminal_write("Usage: removedirectory <directory-path> | rmd <directory-path>\n");
-        terminal_write("Details : Non-empty directories and the filesystem root are protected.\n");
+        terminal_write("Command: removedirectory | rmd\n");
+        terminal_write("Purpose: Remove an empty directory through the native FAT filesystem.\n");
+        terminal_write("Usage  : removedirectory <directory-path> | rmd <directory-path>\n");
+        terminal_write("Details: Non-empty directories and the filesystem root are protected.\n");
         terminal_write("          Close the directory before removing it.\n");
-        terminal_write("Example : removedirectory PROJECT\n");
+        terminal_write("Example: removedirectory PROJECT\n");
     } else if (strcmp_local(topic, "rn") == 0) {
-        terminal_write("Command : rename | rn\n");
-        terminal_write("Purpose : Rename a file or directory in its current parent directory.\n");
-        terminal_write("Usage: rename <path> <new-name> | rn <path> <new-name>\n");
-        terminal_write("Details : The new name must use the FAT 8.3 format.\n");
+        terminal_write("Command: rename | rn\n");
+        terminal_write("Purpose: Rename a file or directory in its current parent directory.\n");
+        terminal_write("Usage  : rename <path> <new-name> | rn <path> <new-name>\n");
+        terminal_write("Details: The new name must use the FAT 8.3 format.\n");
         terminal_write("          The destination name must not already exist.\n");
-        terminal_write("Example : rename NOTES.TXT NOTES.BAK\n");
+        terminal_write("Example: rename NOTES.TXT NOTES.BAK\n");
     } else if (strcmp_local(topic, "ec") == 0) {
-        terminal_write("Command : echo | ec\n");
-        terminal_write("Purpose : Print text to the terminal.\n");
-        terminal_write("Usage: echo [text] | ec [text]\n");
-        terminal_write("Details : Text is optional. With no text, the command prints a blank line.\n");
+        terminal_write("Command: echo | ec\n");
+        terminal_write("Purpose: Print text to the terminal.\n");
+        terminal_write("Usage  : echo [text] | ec [text]\n");
+        terminal_write("Details: Text is optional. With no text, the command prints a blank line.\n");
         terminal_write("          The text is displayed only; it is not saved to a file.\n");
-        terminal_write("Example : echo Hello from AngOS\n");
+        terminal_write("Example: echo Hello from AngOS\n");
         terminal_write("          ec Hello from AngOS\n");
     } else if (strcmp_local(topic, "ed") == 0) {
-        terminal_write("Command : edit | ed\n");
-        terminal_write("Purpose : Insert, replace or delete one line in an existing text file.\n");
-        terminal_write("Usage: edit <file> <action> [text] | ed <file> <action> [text]\n");
-        terminal_write("Details : The file and action are required. Text is required for insert\n");
+        terminal_write("Command: edit | ed\n");
+        terminal_write("Purpose: Insert, replace or delete one line in an existing text file.\n");
+        terminal_write("Usage  : edit <file> <action> [text] | ed <file> <action> [text]\n");
+        terminal_write("Details: The file and action are required. Text is required for insert\n");
         terminal_write("          and replace actions, and must be omitted for delete actions.\n");
         terminal_write("          Line numbers start at 1. Do not type the placeholder brackets.\n\n");
         terminal_write("Actions:\n");
@@ -2128,7 +2128,7 @@ static void shell_help(const char *topic) {
         terminal_write("  edit <file> +0 <text>       Insert at the beginning\n");
         terminal_write("  edit <file> =<line> <text>  Replace an existing line\n");
         terminal_write("  edit <file> -<line>         Delete an existing line\n\n");
-        terminal_write("Details : The line placeholder is replaced with digits, such as 1 or 2.\n");
+        terminal_write("Details: The line placeholder is replaced with digits, such as 1 or 2.\n");
         terminal_write("          Plain text can contain spaces. Double quotes are optional unless\n");
         terminal_write("          needed to represent an empty line. The file must exist first.\n");
         terminal_write("          The editor has a 16 KiB file-size limit and does not support ranges.\n\n");
@@ -2139,30 +2139,30 @@ static void shell_help(const char *topic) {
         terminal_write("  edit notes.txt -1\n");
         terminal_write("  ed notes.txt +1 \"Text with spaces\"\n");
     } else if (strcmp_local(topic, "cp") == 0) {
-        terminal_write("Command : copy | cp\n");
-        terminal_write("Purpose : Copy the contents of one file to a new root-directory file.\n");
-        terminal_write("Usage: copy <source-file> <destination-name> | cp <source-file> <destination-name>\n");
-        terminal_write("Details : Both arguments are required. The source can be in a subdirectory;\n");
+        terminal_write("Command: copy | cp\n");
+        terminal_write("Purpose: Copy the contents of one file to a new root-directory file.\n");
+        terminal_write("Usage  : copy <source-file> <destination-name> | cp <source-file> <destination-name>\n");
+        terminal_write("Details: Both arguments are required. The source can be in a subdirectory;\n");
         terminal_write("          the destination is a FAT 8.3 filename in the root directory.\n");
         terminal_write("          Directory copying is not supported.\n");
-        terminal_write("Example : copy notes.txt backup.txt\n");
+        terminal_write("Example: copy notes.txt backup.txt\n");
         terminal_write("          cp notes.txt backup.txt\n");
     } else if (strcmp_local(topic, "rm") == 0) {
-        terminal_write("Command : remove | rm\n");
-        terminal_write("Purpose : Delete a file through the native FAT filesystem.\n");
-        terminal_write("Usage: remove <path> | rm <path>\n");
-        terminal_write("Details : Supports FAT12, FAT16 and FAT32 files, including nested paths\n");
+        terminal_write("Command: delete | del (legacy: remove | rm)\n");
+        terminal_write("Purpose: Delete a file through the native FAT filesystem.\n");
+        terminal_write("Usage  : delete <path> | del <path>\n");
+        terminal_write("Details: Supports FAT12, FAT16 and FAT32 files, including nested paths\n");
         terminal_write("          and long filenames. Put double quotes around names containing spaces.\n");
         terminal_write("          Directories cannot be removed with this command.\n");
-        terminal_write("          Deletion is permanent. Check the path before confirming.\n");
-        terminal_write("Examples: remove notes.txt\n");
-        terminal_write("          rm documents/notes.txt\n");
-        terminal_write("          remove \"My Notes.txt\"\n");
+        terminal_write("          Deletion is permanent. Check the path before deleting.\n");
+        terminal_write("Examples: delete notes.txt\n");
+        terminal_write("          del documents/notes.txt\n");
+        terminal_write("          delete \"My Notes.txt\"\n");
         } else if (strcmp_local(topic, "wt") == 0) {
-        terminal_write("Command : watchtower | wt\n");
-        terminal_write("Purpose : Diagnose AngOS, inspect recent events and run health checks.\n");
-        terminal_write("Usage: watchtower [subcommand] | wt [subcommand]\n");
-        terminal_write("Details : Watchtower records up to 32 diagnostic events in memory.\n");
+        terminal_write("Command: watchtower | wt\n");
+        terminal_write("Purpose: Diagnose AngOS, inspect recent events and run health checks.\n");
+        terminal_write("Usage  : watchtower [subcommand] | wt [subcommand]\n");
+        terminal_write("Details: Watchtower records up to 32 diagnostic events in memory.\n");
         terminal_write("          The history is cleared whenever AngOS starts.\n\n");
         terminal_write("Notation: <required> must be supplied; [optional] may be omitted.\n");
         terminal_write("          Do not type the brackets themselves.\n\n");
@@ -2192,34 +2192,34 @@ static void shell_help(const char *topic) {
         terminal_write("  wt rp\n");
 
     } else if (strcmp_local(topic, "fat") == 0) {
-        terminal_write("Command : fat\n");
-        terminal_write("Purpose : Detect the FAT filesystem type on the primary disk.\n");
-        terminal_write("Usage: fat\n");
-        terminal_write("Details : This reports the detected type; it does not format the volume.\n");
-        terminal_write("Example : fat\n");
+        terminal_write("Command: fat\n");
+        terminal_write("Purpose: Detect the FAT filesystem type on the primary disk.\n");
+        terminal_write("Usage  : fat\n");
+        terminal_write("Details: This reports the detected type; it does not format the volume.\n");
+        terminal_write("Example: fat\n");
     } else if (strcmp_local(topic, "fatls") == 0) {
-        terminal_write("Command : fatls\n");
-        terminal_write("Purpose : Run the legacy FAT16 root-directory listing routine.\n");
-        terminal_write("Usage: fatls\n");
-        terminal_write("Details : Retained for compatibility and low-level filesystem diagnostics.\n");
+        terminal_write("Command: fatls\n");
+        terminal_write("Purpose: Run the legacy FAT16 root-directory listing routine.\n");
+        terminal_write("Usage  : fatls\n");
+        terminal_write("Details: Retained for compatibility and low-level filesystem diagnostics.\n");
         terminal_write("          Use list or ls for ordinary directory listings.\n");
-        terminal_write("Example : fatls\n");
+        terminal_write("Example: fatls\n");
     } else if (strcmp_local(topic, "fatcat") == 0) {
-        terminal_write("Command : fatcat\n");
-        terminal_write("Purpose : Read a file using the legacy FAT16 reader.\n");
-        terminal_write("Usage: fatcat <filename>\n");
-        terminal_write("Details : Retained for compatibility and diagnostics. Use cat or ct for\n");
+        terminal_write("Command: fatcat\n");
+        terminal_write("Purpose: Read a file using the legacy FAT16 reader.\n");
+        terminal_write("Usage  : fatcat <filename>\n");
+        terminal_write("Details: Retained for compatibility and diagnostics. Use cat or ct for\n");
         terminal_write("          ordinary file display.\n");
-        terminal_write("Example : fatcat notes.txt\n");
+        terminal_write("Example: fatcat notes.txt\n");
     } else if (strcmp_local(topic, "pd") == 0) {
-        terminal_write("Command : powerdown | pd\n");
-        terminal_write("Purpose : Safely close open files, flush storage and power off.\n");
-        terminal_write("Usage: powerdown | pd\n");
-        terminal_write("Details : Shutdown is cancelled if a file commit or drive flush fails.\n");
-        terminal_write("Example : powerdown\n");
+        terminal_write("Command: powerdown | pd\n");
+        terminal_write("Purpose: Safely close open files, flush storage and power off.\n");
+        terminal_write("Usage  : powerdown | pd\n");
+        terminal_write("Details: Shutdown is cancelled if a file commit or drive flush fails.\n");
+        terminal_write("Example: powerdown\n");
     } else {
         terminal_write("No detailed help is available for that command.\n");
-        terminal_write("Usage: help [command] or h [command]\n");
+        terminal_write("Usage  : help [command] or h [command]\n");
     }
 }
 
@@ -2363,6 +2363,25 @@ void execute_command(const char *cmd) {
     char expanded_command[128];
     cmd = shell_expand_first_word(cmd, expanded_command, sizeof(expanded_command), false);
 
+    if (strcmp_local(cmd, "delete") == 0 || strcmp_local(cmd, "del") == 0) {
+        shell_help("rm");
+        return;
+    }
+    if (starts_with_local(cmd, "delete ")) {
+        shell_rm(cmd + 7);
+        return;
+    }
+    if (starts_with_local(cmd, "del ")) {
+        shell_rm(cmd + 4);
+        return;
+    }
+    const char *required_help[] = {"ct", "stat", "nw", "nwd", "rmd", "rn", "ed", "cp", "rm", "fatcat"};
+    for (u64 n = 0; n < sizeof(required_help) / sizeof(required_help[0]); ++n) {
+        if (strcmp_local(cmd, required_help[n]) == 0) {
+            shell_help(required_help[n]);
+            return;
+        }
+    }
     if (strcmp_local(cmd, "r") == 0) {
         shell_help("run");
     } else if (starts_with_local(cmd, "r ")) {
