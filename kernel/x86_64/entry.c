@@ -2089,7 +2089,7 @@ static void shell_help(const char *topic) {
         return;
     }
     if (strcmp_local(topic, "r") == 0) {
-        terminal_write("Command: run | r\nPurpose: Launch a native AngOS executable and display its exit code.\nUsage  : run <installed-name-or-absolute-VFS-path> [arguments]\nAlias  : r (same arguments)\nExample: run HELLO.ELF\n         r ARGS.ELF one two\n");
+        terminal_write("Command: run | r\nPurpose: Launch a native AngOS executable and display its exit code.\nUsage  : run <executable-or-path> [arguments]\nAlias  : r (same arguments)\nDetails: Relative executable paths start in the current directory.\nExample: run HELLO.ELF\n         r ARGS.ELF one two\n");
     } else if (strcmp_local(topic, "i") == 0) {
         terminal_write("Command: install | i\nPurpose: Validate and install a staged native executable.\nUsage  : install <staged-8.3-name> [installed-8.3-name]\nAlias  : i (same arguments)\nSource: /vol/A/APPS/; existing files are not replaced.\nExample: install HELLO.ELF\n         i HELLO.ELF TEST.ELF\n");
     } else if (strcmp_local(topic, "cd") == 0) {
@@ -2108,7 +2108,6 @@ static void shell_help(const char *topic) {
         terminal_write("Command: package | pk\n");
         terminal_write("Purpose: Manage locally installed AngOS software packages.\n");
         terminal_write("Usage  : package install <manifest> | pk install <manifest>\n");
-        terminal_write("         package remove <name> | pk remove <name>\n");
         terminal_write("         package list|ls | pk list|ls\n");
         terminal_write("         package info|show <name> | pk info|show <name>\n");
         terminal_write("         package remove|uninstall <name> | pk remove|uninstall <name>\n");
