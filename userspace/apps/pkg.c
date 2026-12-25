@@ -136,8 +136,8 @@ static int remove_package(const char *name) {
     if(ang_remove(exe)==0) return 0;
     int fd=ang_open(record,ANG_WRITE|ANG_CREATE);
     if(fd<0) return 1;
-    int restored=write_all(fd,raw,(size_t)length)==0;
-    if(ang_close(fd)) restored=0;
+    write_all(fd,raw,(size_t)length);
+    ang_close(fd);
     return 1;
 }
 static int usage(void) { ang_puts("Usage: pkg install <manifest> | remove <name> | list | info <name>"); return 1; }
