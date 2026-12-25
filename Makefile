@@ -33,7 +33,7 @@ KERNEL_C := \
     kernel/x86_64/diagnostics.c \
     kernel/x86_64/entry.c \
     kernel/x86_64/power.c \
-    kernel/x86_64/cpu/GDT/GDT.c \
+    kernel/arch/x86_64/gdt.c \
     kernel/x86_64/cpu/ints/IDT.c \
     kernel/x86_64/cpu/ints/timer/PIT.c \
     kernel/x86_64/syscall/syscall.c \
@@ -62,7 +62,7 @@ KERNEL_C := \
 
 KERNEL_ASM := \
     kernel/x86_64/entry.s \
-    kernel/x86_64/cpu/GDT/GDT.S \
+    kernel/arch/x86_64/gdt.S \
     $(ARCH_ASM)
 
 KERNEL_C_OBJS := $(KERNEL_C:kernel/%.c=$(BUILD)/%.o)
