@@ -118,7 +118,7 @@ static int remove_package(const char *name) {
     int dir=ang_opendir("/vol/A/PKG"); if(dir<0) return 1;
     ang_dir_entry e; int r,blocked=0;
     while((r=ang_readdir(dir,&e))>0) {
-        if(e.type!=ANG_FILE) continue;
+        if(e.type!=ANG_FILE||!record_name(e.name)) continue;
         char p[256],raw[1024],text[1024];
         if(!path(p,"/vol/A/PKG/",e.name,"")) { blocked=1; break; }
         int n=read_all(p,raw,sizeof(raw)); if(n<=0) { blocked=1; break; }
@@ -128,10 +128,17 @@ static int remove_package(const char *name) {
         if(!same(m.name,name)&&!deps(m.depends,0,name)) { blocked=1; break; }
     }
     if(ang_close(dir)||r<0||blocked) return 1;
-    char exe[256],record[256];
-    if(!path(exe,"/vol/A/",name,".ELF")||!path(record,"/vol/A/PKG/",name,".PKG")) return 1;
-    if(ang_remove(exe)) return 1;
-    return ang_remove(record)!=0;
+    char exe[256],record[256],raw[1024];
+    if(!path(exe,"/vol/A/",name,".ELF")||
+       !path(record,"/vol/A/PKG/",name,".PKG")) return 1;
+    int length=read_all(record,raw,sizeof(raw));
+    if(length<=0||ang_remove(record)) return 1;
+    if(ang_remove(exe)==0) return 0;
+    int fd=ang_open(record,ANG_WRITE|ANG_CREATE);
+    if(fd<0) return 1;
+    int restored=write_all(fd,raw,(size_t)length)==0;
+    if(ang_close(fd)) restored=0;
+    return 1;
 }
 static int usage(void) { ang_puts("Usage: pkg install <manifest> | remove <name> | list | info <name>"); return 1; }
 int main(int argc,char **argv) {
