@@ -40,6 +40,8 @@ jobs:
         run: make test-timer
       - name: Test shared IRQ dispatch
         run: make test-irq
+      - name: Test PIC spurious IRQ detection
+        run: make test-pic
       - name: Test task lifecycle
         run: make test-task
       - name: Test ELF64 validation
