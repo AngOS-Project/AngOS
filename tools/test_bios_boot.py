@@ -59,9 +59,10 @@ def main():
         print(output, file=sys.stderr)
         raise SystemExit("BIOS boot smoke test failed")
 
-    if not re.search(r"E820 entries: 0x[0-9A-F]{4}", output):
+    match = re.search(r"E820 entries: 0x([0-9A-F]{4})", output)
+    if not match or int(match.group(1), 16) == 0:
         print(output, file=sys.stderr)
-        raise SystemExit("BIOS E820 memory map output was not found")
+        raise SystemExit("BIOS E820 memory map was empty or missing")
 
     print("BIOS boot smoke test passed")
 
