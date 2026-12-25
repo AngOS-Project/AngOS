@@ -4,7 +4,7 @@
 #include <types.h>
 
 u8 inb(u16 port);
-void outb(u16 port, u8 value);
+__attribute__((no_caller_saved_registers)) void outb(u16 port, u8 value);
 u16 inw(u16 port);
 void outw(u16 port, u16 value);
 u64 rdmsr(u32 msr);
