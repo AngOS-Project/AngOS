@@ -18,6 +18,7 @@ KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
 
 KERNEL_C := \
+    kernel/arch/x86_64/interrupts.c \
     kernel/x86_64/init.c \
     kernel/x86_64/diagnostics.c \
     kernel/x86_64/entry.c \
