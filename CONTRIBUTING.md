@@ -61,7 +61,7 @@ If you're adding a new feature, try to keep unrelated changes out of the same Pu
 
 ### 5. Test your changes
 
-Before submitting a Pull Request, make sure your changes build successfully and test them as much as reasonably possible.
+Before submitting a Pull Request, make sure they build successfully and test them as much as reasonably possible.
 
 For changes to the kernel or other low-level components, testing with QEMU is encouraged.
 
@@ -72,6 +72,12 @@ If something cannot be tested yet, explain that in your Pull Request.
 Once your changes are ready, open a Pull Request from your fork to the AngOS repository.
 
 You don't need to have write access to AngOS to submit a Pull Request.
+
+## Code Style
+
+Follow the [AngOS Code Style](docs/development/code-style.md) guide when adding or modifying code.
+
+The repository includes `.editorconfig` and `.clang-format` settings to help keep formatting consistent. Apply formatting in focused changes rather than reformatting unrelated files.
 
 ## Pull Requests
 
