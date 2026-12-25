@@ -331,3 +331,23 @@ test-syscall:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86-64 kernel/x86-64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
 	$(BUILD)/syscall_test.exe
+
+
+.PHONY: bios-bootloader bios-image run-bios
+
+bios-bootloader:
+	$(MAKE) -C bootloader/bios BUILD=../../$(BUILD)/bios
+
+bios-image: bios-bootloader
+	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2.bin $(BUILD)/AngOS-bios.img
+	@echo "BIOS test disk created: $(BUILD)/AngOS-bios.img"
+
+run-bios: bios-image
+	/mingw64/bin/qemu-system-x86_64.exe \
+		-drive format=raw,file=$(BUILD)/AngOS-bios.img \
+		-boot order=c \
+		-m 512M \
+		-serial file:angos-bios-serial.log \
+		-no-reboot \
+		-d int,cpu_reset \
+		-D qemu/qemu-bios.log
