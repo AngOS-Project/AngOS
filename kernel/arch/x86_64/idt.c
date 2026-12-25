@@ -120,7 +120,7 @@ void nop_slave(void *frame __attribute__((unused))) {
     piceoi(true);
 }
 
-void addirq(u8 entry, void *offset, u8 type) {
+void x86_64_idt_set_gate(u8 entry, void *offset, u8 type) {
 	u64 off = (u64) offset;
 	idt_entry *idt = &IDT[entry];
 	idt->offset1 = off & 0xFFFF;
@@ -132,43 +132,43 @@ void addirq(u8 entry, void *offset, u8 type) {
 	idt->resv = 0;
 }
 
-void init_idt(void) {
+void x86_64_idt_init(void) {
     for (u32 i = 0; i < INTS; ++i)
-        addirq((u8)i, unexpected_interrupt, 0x8E);
+        x86_64_idt_set_gate((u8)i, unexpected_interrupt, 0x8E);
 
     /* CPU exceptions: 0x00 through 0x1F. */
-    addirq(0x00, div_0_fault, 0x8E);
-    addirq(0x01, debug_fault, 0x8E);
-    addirq(0x02, non_maskable_interrupt, 0x8E);
-    addirq(0x03, breakpoint_fault, 0x8E);
-    addirq(0x04, overflow_fault, 0x8E);
-    addirq(0x05, bound_fault, 0x8E);
-    addirq(0x06, inv_opcode_fault, 0x8E);
-    addirq(0x07, no_device_fault, 0x8E);
-    addirq(0x08, double_fault, 0x8E);
-    addirq(0x09, reserved_9_fault, 0x8E);
-    addirq(0x0A, inv_tss_fault, 0x8E);
-    addirq(0x0B, no_segment_fault, 0x8E);
-    addirq(0x0C, stack_fault, 0x8E);
-    addirq(0x0D, gp_fault, 0x8E);
-    addirq(0x0E, page_fault, 0x8E);
-    addirq(0x0F, reserved_15_fault, 0x8E);
-    addirq(0x10, x87_fault, 0x8E);
-    addirq(0x11, align_check_fault, 0x8E);
-    addirq(0x12, machine_check_fault, 0x8E);
-    addirq(0x13, simd_fault, 0x8E);
-    addirq(0x14, virtualization_fault, 0x8E);
-    addirq(0x15, control_protection_fault, 0x8E);
-    addirq(0x16, reserved_22_fault, 0x8E);
-    addirq(0x17, reserved_23_fault, 0x8E);
-    addirq(0x18, reserved_24_fault, 0x8E);
-    addirq(0x19, reserved_25_fault, 0x8E);
-    addirq(0x1A, reserved_26_fault, 0x8E);
-    addirq(0x1B, reserved_27_fault, 0x8E);
-    addirq(0x1C, reserved_28_fault, 0x8E);
-    addirq(0x1D, vmm_communication_fault, 0x8E);
-    addirq(0x1E, security_fault, 0x8E);
-    addirq(0x1F, reserved_31_fault, 0x8E);
+    x86_64_idt_set_gate(0x00, div_0_fault, 0x8E);
+    x86_64_idt_set_gate(0x01, debug_fault, 0x8E);
+    x86_64_idt_set_gate(0x02, non_maskable_interrupt, 0x8E);
+    x86_64_idt_set_gate(0x03, breakpoint_fault, 0x8E);
+    x86_64_idt_set_gate(0x04, overflow_fault, 0x8E);
+    x86_64_idt_set_gate(0x05, bound_fault, 0x8E);
+    x86_64_idt_set_gate(0x06, inv_opcode_fault, 0x8E);
+    x86_64_idt_set_gate(0x07, no_device_fault, 0x8E);
+    x86_64_idt_set_gate(0x08, double_fault, 0x8E);
+    x86_64_idt_set_gate(0x09, reserved_9_fault, 0x8E);
+    x86_64_idt_set_gate(0x0A, inv_tss_fault, 0x8E);
+    x86_64_idt_set_gate(0x0B, no_segment_fault, 0x8E);
+    x86_64_idt_set_gate(0x0C, stack_fault, 0x8E);
+    x86_64_idt_set_gate(0x0D, gp_fault, 0x8E);
+    x86_64_idt_set_gate(0x0E, page_fault, 0x8E);
+    x86_64_idt_set_gate(0x0F, reserved_15_fault, 0x8E);
+    x86_64_idt_set_gate(0x10, x87_fault, 0x8E);
+    x86_64_idt_set_gate(0x11, align_check_fault, 0x8E);
+    x86_64_idt_set_gate(0x12, machine_check_fault, 0x8E);
+    x86_64_idt_set_gate(0x13, simd_fault, 0x8E);
+    x86_64_idt_set_gate(0x14, virtualization_fault, 0x8E);
+    x86_64_idt_set_gate(0x15, control_protection_fault, 0x8E);
+    x86_64_idt_set_gate(0x16, reserved_22_fault, 0x8E);
+    x86_64_idt_set_gate(0x17, reserved_23_fault, 0x8E);
+    x86_64_idt_set_gate(0x18, reserved_24_fault, 0x8E);
+    x86_64_idt_set_gate(0x19, reserved_25_fault, 0x8E);
+    x86_64_idt_set_gate(0x1A, reserved_26_fault, 0x8E);
+    x86_64_idt_set_gate(0x1B, reserved_27_fault, 0x8E);
+    x86_64_idt_set_gate(0x1C, reserved_28_fault, 0x8E);
+    x86_64_idt_set_gate(0x1D, vmm_communication_fault, 0x8E);
+    x86_64_idt_set_gate(0x1E, security_fault, 0x8E);
+    x86_64_idt_set_gate(0x1F, reserved_31_fault, 0x8E);
     IDT[0x02].ist = 2;
     IDT[0x08].ist = 1;
     IDT[0x12].ist = 3;
@@ -176,12 +176,12 @@ void init_idt(void) {
 
     /* Hardware IRQs. Keyboard IRQ1 retains its existing handler. */
     for (u8 i = 0x20; i < 0x28; ++i)
-        addirq(i, nop_master, 0x8E);
+        x86_64_idt_set_gate(i, nop_master, 0x8E);
 
     for (u8 i = 0x28; i < 0x30; ++i)
-        addirq(i, nop_slave, 0x8E);
+        x86_64_idt_set_gate(i, nop_slave, 0x8E);
 
-    addirq(0x21, irq1_stub, 0x8E);
+    x86_64_idt_set_gate(0x21, irq1_stub, 0x8E);
 
     remappic(0x20, 0x28);
     for (u8 i = 0; i < 16; ++i)
