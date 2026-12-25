@@ -2326,16 +2326,37 @@ static void shell_help(const char *topic) {
 }
 
 static bool shell_app_path(const char *name, char path[VFS_PATH_MAX], bool staged) {
-    const char *prefix = staged ? "/vol/A/APPS/" : "/vol/A/";
-    u32 n = 0;
-    while (prefix[n]) { path[n] = prefix[n]; ++n; }
-    if (!name || !*name) return false;
-    if (*name == '/' && !staged) {
-        n = 0;
-        while (name[n] && n < VFS_PATH_MAX - 1) { path[n] = name[n]; ++n; }
-        path[n] = 0;
-        return !name[n];
+    if (!name || !*name)
+        return false;
+    if (!staged && *name == '/') {
+        u32 i = 0;
+        while (name[i] && i < VFS_PATH_MAX - 1) {
+            path[i] = name[i];
+            ++i;
+        }
+        path[i] = 0;
+        return !name[i];
     }
+    if (!staged) {
+        char resolved[VFS_PATH_MAX];
+        if (!shell_resolve_path(name, resolved, sizeof(resolved)))
+            return false;
+        const char *prefix = "/vol/A/";
+        u32 n = 0;
+        while (prefix[n]) {
+            path[n] = prefix[n];
+            ++n;
+        }
+        u32 i = 3;
+        while (resolved[i] && n < VFS_PATH_MAX - 1)
+            path[n++] = resolved[i++];
+        path[n] = 0;
+        return !resolved[i];
+    }
+    const char *prefix = "/vol/A/APPS/";
+    u32 n = 0;
+    while (prefix[n])
+        path[n] = prefix[n], ++n;
     u32 i = 0;
     while (name[i] && n < VFS_PATH_MAX - 1) {
         if (name[i] == '/' || name[i] == '\\' || name[i] == '|' || name[i] == ':')
