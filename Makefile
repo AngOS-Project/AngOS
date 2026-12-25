@@ -6,7 +6,7 @@ ARCH ?= x86_64
 
 ifeq ($(ARCH),x86_64)
 TARGET := x86_64-unknown-elf
-ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c kernel/arch/x86_64/paging.c
+ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86_64/interrupts.c kernel/arch/x86_64/context.c kernel/arch/x86_64/paging.c
 ARCH_ASM := kernel/arch/x86_64/context.asm kernel/arch/x86_64/paging.asm
 else ifeq ($(ARCH),x86)
 $(error The 32-bit x86 kernel target is not complete yet)
@@ -35,7 +35,6 @@ KERNEL_C := \
     kernel/x86_64/power.c \
     kernel/x86_64/cpu/GDT/GDT.c \
     kernel/x86_64/cpu/ints/IDT.c \
-    kernel/x86_64/cpu/ints/PIC.c \
     kernel/x86_64/cpu/ints/timer/PIT.c \
     kernel/x86_64/syscall/syscall.c \
     kernel/x86_64/syscall/debug_log.c \
@@ -83,6 +82,7 @@ arch-x86-check:
 	@mkdir -p $(BUILD)/arch-check/x86
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/interrupts.c -o $(BUILD)/arch-check/x86/interrupts.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/io.c -o $(BUILD)/arch-check/x86/io.o
+	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86/pic.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/context.c -o $(BUILD)/arch-check/x86/context.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/paging.c -o $(BUILD)/arch-check/x86/paging.o
 	nasm -f elf32 kernel/arch/x86/context.asm -o $(BUILD)/arch-check/x86/context_asm.o
@@ -91,6 +91,7 @@ arch-x86-check:
 arch-x86_64-check:
 	@mkdir -p $(BUILD)/arch-check/x86_64
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/io.c -o $(BUILD)/arch-check/x86_64/io.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86_64/pic.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/interrupts.c -o $(BUILD)/arch-check/x86_64/interrupts.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/context.c -o $(BUILD)/arch-check/x86_64/context.o
 	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/paging.c -o $(BUILD)/arch-check/x86_64/paging.o
