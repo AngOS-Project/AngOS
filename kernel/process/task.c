@@ -227,7 +227,7 @@ void task_exit_with_code(int exit_code) {
 
     if (!task_switch(false)) {
         for (;;)
-            __asm__ volatile("cli; hlt");
+            arch_halt();
     }
 
     for (;;)
