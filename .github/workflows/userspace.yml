@@ -1,0 +1,29 @@
+name: Native userspace
+on:
+  push:
+    branches: [next-up]
+  pull_request:
+    paths:
+      - 'userspace/**'
+      - 'tools/test_userspace.py'
+      - 'tools/test_native_disk.py'
+      - 'tools/make_fat32_test_disk.py'
+      - 'kernel/x86_64/entry.c'
+      - 'kernel/x86_64/syscall/syscall.c'
+      - 'kernel/include/syscall.h'
+      - 'tools/syscall-tests/**'
+      - 'Makefile'
+      - '.github/workflows/userspace.yml'
+jobs:
+  userspace:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld make nasm
+      - run: make test-userspace
+      - run: make test-syscall
+      - run: make kernel
+      - run: make stage-apps
+      - run: python tools/test_native_disk.py

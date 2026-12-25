@@ -8,6 +8,7 @@
 #include <terminal.h>
 #include <vfs.h>
 #include <process.h>
+#include <keyboard.h>
 
 #define EFER 0xC0000080
 #define STAR 0xC0000081
@@ -32,6 +33,8 @@ static u8 syscall_stack[16384] __attribute__((aligned(16), used));
 u64 syscall_user_rsp;
 static bool syscall_ready;
 static bool console_write_seen;
+static u64 console_input_owner;
+void syscall_console_set_input_owner(u64 owner) { console_input_owner = owner; }
 static syscall_handle syscall_handles[SYSCALL_HANDLE_MAX];
 
 static bool syscall_user_range(u64 address, u64 length, bool writable) {
@@ -203,6 +206,14 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
         terminal_write(message);
         console_write_seen = true;
         return arg2;
+    }
+    case ANGOS_SYSCALL_CONSOLE_READ: {
+        if (!owner || owner != console_input_owner || !arg2 || arg2 > 128 ||
+            !syscall_user_range(arg1, arg2, true)) return (u64)-1;
+        char input[128];
+        size_t count = 0;
+        while (count < arg2 && keyboard_has_char()) input[count++] = keyboard_getchar();
+        return !count || syscall_copy_to_user(arg1, input, count) ? count : (u64)-1;
     }
     case ANGOS_SYSCALL_OPEN: {
         char path[VFS_PATH_MAX];
@@ -410,6 +421,7 @@ __asm__(
 bool init_syscall(void) {
     syscall_ready = false;
     console_write_seen = false;
+    console_input_owner = 0;
     memset(syscall_handles, 0, sizeof(syscall_handles));
     if (!paging_enable_nx())
         return false;

@@ -99,7 +99,7 @@ clean:
 	rm -rf $(BUILD)
 	$(MAKE) -C bootloader/uefi clean
 
-deploy: all
+deploy: all userspace
 	cp build/AngOS.efi qemu/EFI/BOOT/BOOTX64.EFI
 	cp build/AngOS.elf qemu/AngOS.elf
 
@@ -108,6 +108,14 @@ run: deploy
 	@mkdir -p build/qemu-fat-root/EFI/BOOT
 	cp build/AngOS.efi build/qemu-fat-root/EFI/BOOT/BOOTX64.EFI
 	cp build/AngOS.elf build/qemu-fat-root/AngOS.elf
+	@mkdir -p build/qemu-fat-root/APPS
+	cp $(USER_DIR)/hello.elf build/qemu-fat-root/APPS/HELLO.ELF
+	cp $(USER_DIR)/args.elf build/qemu-fat-root/APPS/ARGS.ELF
+	cp $(USER_DIR)/exitcode.elf build/qemu-fat-root/APPS/EXITCODE.ELF
+	cp $(USER_DIR)/input.elf build/qemu-fat-root/APPS/INPUT.ELF
+	cp $(USER_DIR)/files.elf build/qemu-fat-root/APPS/FILES.ELF
+	cp $(USER_DIR)/pkg.elf build/qemu-fat-root/APPS/PKG.ELF
+	cp userspace/packages/hello.pkg build/qemu-fat-root/APPS/HELLO.PKG
 	/mingw64/bin/qemu-system-x86_64.exe \
 		-serial file:angos-serial.log \
 		-drive if=pflash,format=raw,readonly=on,file=/mingw64/share/qemu/edk2-x86_64-code.fd \
@@ -119,9 +127,19 @@ run: deploy
 		-D qemu/qemu.log
 
 .PHONY: run-fat32
-run-fat32: deploy
+stage-apps: userspace
+	@mkdir -p build/staged-apps
+	cp $(USER_DIR)/hello.elf build/staged-apps/HELLO.ELF
+	cp $(USER_DIR)/args.elf build/staged-apps/ARGS.ELF
+	cp $(USER_DIR)/exitcode.elf build/staged-apps/EXITCODE.ELF
+	cp $(USER_DIR)/input.elf build/staged-apps/INPUT.ELF
+	cp $(USER_DIR)/files.elf build/staged-apps/FILES.ELF
+	cp $(USER_DIR)/pkg.elf build/staged-apps/PKG.ELF
+	cp userspace/packages/hello.pkg build/staged-apps/HELLO.PKG
+
+run-fat32: deploy stage-apps
 	@mkdir -p build
-	python tools/make_fat32_test_disk.py build/fat32-test-disk.img build/AngOS.efi build/AngOS.elf
+	python tools/make_fat32_test_disk.py build/fat32-test-disk.img build/AngOS.efi build/AngOS.elf build/staged-apps
 	cp qemu/UEFI_VARS.fd build/UEFI_VARS_FAT32.fd
 	/mingw64/bin/qemu-system-x86_64.exe \
 		-serial file:angos-fat32-serial.log \
@@ -232,3 +250,28 @@ test-syscall:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/x86_64 kernel/x86_64/syscall/syscall.c tools/syscall-tests/syscall_test.c -o $(BUILD)/syscall_test.exe
 	$(BUILD)/syscall_test.exe
+
+USER_CC := $(CC)
+USER_LD := $(LD)
+USER_DIR := $(BUILD)/userspace
+USER_FLAGS := --target=$(TARGET) -m64 -mcmodel=large -mno-red-zone -ffreestanding -fno-stack-protector -fno-pie -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Werror -Iuserspace/include
+USER_APPS := hello args exitcode input files pkg
+.PHONY: userspace userspace-clean
+userspace: $(addprefix $(USER_DIR)/,$(addsuffix .elf,$(USER_APPS)))
+userspace-clean:
+	rm -rf $(USER_DIR)
+$(USER_DIR)/startup.o: userspace/startup.S
+	@mkdir -p $(dir $@)
+	$(USER_CC) $(USER_FLAGS) -c $< -o $@
+$(USER_DIR)/libc.o: userspace/libc.c userspace/include/angos.h
+	@mkdir -p $(dir $@)
+	$(USER_CC) $(USER_FLAGS) -c $< -o $@
+$(USER_DIR)/%.o: userspace/apps/%.c userspace/include/angos.h
+	@mkdir -p $(dir $@)
+	$(USER_CC) $(USER_FLAGS) -c $< -o $@
+$(USER_DIR)/%.elf: $(USER_DIR)/%.o $(USER_DIR)/startup.o $(USER_DIR)/libc.o userspace/linker.ld
+	$(USER_LD) -m elf_x86_64 -nostdlib -static -z max-page-size=4096 -T userspace/linker.ld $(filter %.o,$^) -o $@
+
+.PHONY: test-userspace
+test-userspace: userspace
+	python tools/test_userspace.py $(addprefix $(USER_DIR)/,$(addsuffix .elf,$(USER_APPS)))

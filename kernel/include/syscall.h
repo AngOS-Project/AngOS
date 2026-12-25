@@ -23,6 +23,7 @@
 #define ANGOS_SYSCALL_PROCESS_INFO 17
 #define ANGOS_SYSCALL_PROCESS_TERMINATE 18
 #define ANGOS_SYSCALL_PROCESS_WAIT 19
+#define ANGOS_SYSCALL_CONSOLE_READ 20
 
 #ifdef __cplusplus
 extern "C" {
@@ -30,6 +31,7 @@ extern "C" {
 
 bool init_syscall(void);
 bool syscall_console_write_seen(void);
+void syscall_console_set_input_owner(u64 owner);
 void syscall_task_cleanup(u64 owner);
 u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3);
 void sys_handler(void);

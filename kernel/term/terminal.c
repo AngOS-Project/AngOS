@@ -9,6 +9,11 @@
 
 static size_t cursor_x;
 static size_t cursor_y;
+#define TERM_MAX_COLS 512
+#define TERM_MAX_ROWS 256
+static char cells[TERM_MAX_ROWS][TERM_MAX_COLS];
+static size_t columns;
+static size_t rows;
 
 static bool framebuffer_valid(void) {
     if (!fb_addr || !fb_w || !fb_h || !fb_pixperline)
@@ -66,8 +71,8 @@ static const u8 font_digits[10][7] = {
 static const pixel_t FG = 0x00E6E6E6;
 static const pixel_t BG = 0x00101820;
 
-static inline pixel_t *row_ptr(u32 y) {
-    return (pixel_t *)((u8 *)fb_addr + ((size_t)y * fb_pixperline));
+static inline volatile pixel_t *row_ptr(u32 y) {
+    return (volatile pixel_t *)((u8 *)fb_addr + ((size_t)y * fb_pixperline));
 }
 
 static u8 glyph_row(char c, unsigned row) {
@@ -117,109 +122,74 @@ static u8 glyph_row(char c, unsigned row) {
     }
 }
 
-static void clear_row(u32 y) {
-    pixel_t *row = row_ptr(y);
-
-    for (u32 x = 0; x < fb_w; ++x)
-        row[x] = BG;
+static void draw_cell(size_t x, size_t y) {
+    char c = cells[y][x];
+    for (unsigned gy = 0; gy < CHAR_H; ++gy) {
+        volatile pixel_t *row = row_ptr((u32)(y * CHAR_H + gy));
+        u8 bits = gy < GLYPH_H ? glyph_row(c, gy) : 0;
+        for (unsigned gx = 0; gx < CHAR_W; ++gx)
+            row[x * CHAR_W + gx] = gx < GLYPH_W &&
+                (bits & (1u << (GLYPH_W - 1 - gx))) ? FG : BG;
+    }
 }
-
+static void clear_framebuffer(void) {
+    for (u32 y = 0; y < fb_h; ++y) {
+        volatile pixel_t *row = row_ptr(y);
+        for (u32 x = 0; x < fb_w; ++x)
+            row[x] = BG;
+    }
+}
 void terminal_clear(void) {
-    if (!framebuffer_valid())
-        return;
-
-    for (u32 y = 0; y < fb_h; ++y)
-        clear_row(y);
-
+    if (!framebuffer_valid()) return;
+    columns = fb_w / CHAR_W;
+    rows = fb_h / CHAR_H;
+    if (columns > TERM_MAX_COLS) columns = TERM_MAX_COLS;
+    if (rows > TERM_MAX_ROWS) rows = TERM_MAX_ROWS;
+    for (size_t y = 0; y < rows; ++y)
+        for (size_t x = 0; x < columns; ++x)
+            cells[y][x] = ' ';
     cursor_x = 0;
     cursor_y = 0;
+    clear_framebuffer();
 }
-
-static void scroll(void) {
-    if (fb_h < CHAR_H)
+static void next_line(void) {
+    cursor_x = 0;
+    if (cursor_y + 1 < rows) {
+        ++cursor_y;
         return;
-
-    u32 text_height = (fb_h / CHAR_H) * CHAR_H;
-
-    for (u32 y = 0; y < text_height - CHAR_H; ++y) {
-        pixel_t *dst = row_ptr(y);
-        pixel_t *src = row_ptr(y + CHAR_H);
-
-        for (u32 x = 0; x < fb_w; ++x)
-            dst[x] = src[x];
     }
-
-    for (u32 y = text_height - CHAR_H; y < fb_h; ++y)
-        clear_row(y);
+    for (size_t y = 0; y + 1 < rows; ++y)
+        for (size_t x = 0; x < columns; ++x) {
+            char next = cells[y + 1][x];
+            if (cells[y][x] != next) {
+                cells[y][x] = next;
+                draw_cell(x, y);
+            }
+        }
+    for (size_t x = 0; x < columns; ++x)
+        if (cells[rows - 1][x] != ' ') {
+            cells[rows - 1][x] = ' ';
+            draw_cell(x, rows - 1);
+        }
 }
-
-void terminal_init(void) {
-    if (!framebuffer_valid())
-        return;
-
-    terminal_clear();
-}
-
+void terminal_init(void) { terminal_clear(); }
 void terminal_putchar(char c) {
-    if (!framebuffer_valid() || fb_w < GLYPH_W || fb_h < CHAR_H)
-        return;
-
-    if (c == '\r') {
-        cursor_x = 0;
-        return;
-    }
-
-    if (c == '\n') {
-        cursor_x = 0;
-        if (cursor_y + CHAR_H + GLYPH_H > fb_h)
-            scroll();
-        else
-            cursor_y += CHAR_H;
-
-        return;
-    }
-
+    if (!columns || !rows) return;
+    if (c == '\r') { cursor_x = 0; return; }
+    if (c == '\n') { next_line(); return; }
     if (c == '\b') {
-        if (cursor_x < CHAR_W)
-            return;
-
-        cursor_x -= CHAR_W;
-
-        for (u32 gy = 0; gy < CHAR_H; ++gy) {
-            pixel_t *row = row_ptr((u32)(cursor_y + gy));
-
-            for (u32 gx = 0; gx < CHAR_W && cursor_x + gx < fb_w; ++gx)
-                row[cursor_x + gx] = BG;
-        }
-
+        if (!cursor_x) return;
+        --cursor_x;
+        cells[cursor_y][cursor_x] = ' ';
+        draw_cell(cursor_x, cursor_y);
         return;
     }
-
-    if (cursor_x + GLYPH_W > fb_w) {
-        cursor_x = 0;
-        if (cursor_y + CHAR_H + GLYPH_H > fb_h)
-            scroll();
-        else
-            cursor_y += CHAR_H;
-    }
-
-    for (unsigned gy = 0; gy < GLYPH_H; ++gy) {
-        u8 bits = glyph_row(c, gy);
-        pixel_t *row = row_ptr((u32)(cursor_y + gy));
-
-        for (unsigned gx = 0; gx < GLYPH_W; ++gx) {
-            row[cursor_x + gx] =
-                (bits & (1u << (GLYPH_W - 1 - gx))) ? FG : BG;
-        }
-    }
-
-    cursor_x += CHAR_W;
+    if (cursor_x == columns) next_line();
+    cells[cursor_y][cursor_x] = c;
+    draw_cell(cursor_x, cursor_y);
+    ++cursor_x;
 }
-
 void terminal_write(const char *str) {
-    if (!str)
-        return;
-
-    while (*str)
-        terminal_putchar(*str++);
+    if (!str) return;
+    while (*str) terminal_putchar(*str++);
 }
