@@ -7,7 +7,7 @@ Track clarity and consistency work separately from feature development. This aud
 ## Initial observations
 
 - The repository has distinct areas for architecture code, drivers, memory, filesystems, process management, libraries, and tests. Preserve this separation.
-- `kernel/x86_64/entry.c` contains a large amount of shell command handling alongside entry-point responsibilities. Review whether command handlers can be moved into a dedicated shell module without changing command behaviour.
+- The former `kernel/x86_64/entry.c` contained the complete interactive shell. It has been moved unchanged to `kernel/shell/shell.c`; the assembly entry path still calls the exported `kernel_main` symbol. Keep shell policy out of architecture-specific source directories.
 - Filesystem code has uneven formatting density. `kernel/fs/FAT.c` contains long validation expressions and tightly packed operations that should be made easier to scan in focused edits.
 - `kernel/fs/FS.c` uses different line-ending and formatting conventions from some neighbouring files. Normalise it only in a dedicated, reviewable formatting change.
 - `kernel/fs/unused/` is explicitly marked as unused. Keep it separate from active implementations and verify references before considering removal.
@@ -24,8 +24,8 @@ Track clarity and consistency work separately from feature development. This aud
 
 ### Phase 2 — Source organisation
 
-- [ ] Map active source files to their primary responsibilities.
-- [ ] Review the x86_64 entry and shell code for a safe module boundary.
+- [x] Map the large x86_64 entry source to its actual responsibility.
+- [x] Move the interactive shell source into `kernel/shell/` without changing its contents or exported entry symbol.
 - [ ] Review filesystem module boundaries and public headers.
 - [ ] Identify genuinely duplicated or unreachable implementations with reference checks.
 
