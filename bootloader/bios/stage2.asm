@@ -235,9 +235,13 @@ print_hex16:
     mov bx, ax
     and bx, 0x000F
     mov al, [hex_digits + bx]
+    push ax
     mov ah, 0x0E
     mov bx, 0x0007
     int 0x10
+    pop ax
+    mov dx, 0x00E9
+    out dx, al
     pop cx
     pop bx
     pop ax
