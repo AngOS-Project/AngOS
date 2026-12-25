@@ -13,7 +13,8 @@ bool x86_init_foundation(const tosaithe_loader_data *loader_data)
 {
     __asm__ volatile("cli" ::: "memory");
 
-    if (!loader_data || !loader_data->kern_map ||
+    if (!loader_data || loader_data->signature != TOSAITHE_LOADER_SIGNATURE ||
+        !loader_data->kern_map ||
         !loader_data->kern_map_entries || !loader_data->memmap ||
         !loader_data->memmap_entries)
         return false;
