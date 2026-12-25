@@ -2001,6 +2001,8 @@ static void shell_help(const char *topic) {
         terminal_write("Command : run\nPurpose : Launch a native AngOS executable and display its exit code.\nUsage: run <installed-name-or-absolute-VFS-path> [arguments]\nExample: run HELLO.ELF\n");
     } else if (strcmp_local(topic, "install") == 0) {
         terminal_write("Command : install\nPurpose : Validate and install a staged native executable.\nUsage: install <staged-8.3-name> [installed-8.3-name]\nExample: install HELLO.ELF\n");
+    } else if (strcmp_local(topic, "cd") == 0) {
+        terminal_write("Command : cd\nPurpose : Change the current directory.\nStatus : Not currently supported; use list <directory> to inspect directories and absolute paths to access files.\nExample: list /vol/A\n");
     } else if (strcmp_local(topic, "files") == 0) {
         terminal_write("Native utility: files\nUsage: run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
     } else if (strcmp_local(topic, "pkg") == 0) {
@@ -2360,11 +2362,11 @@ void execute_command(const char *cmd) {
     cmd = shell_expand_first_word(cmd, expanded_command, sizeof(expanded_command), false);
 
     if (strcmp_local(cmd, "run") == 0) {
-        shell_run_app("");
+        shell_help("run");
     } else if (starts_with_local(cmd, "run ")) {
         shell_run_app(cmd + 4);
     } else if (strcmp_local(cmd, "install") == 0) {
-        shell_install_app("");
+        shell_help("install");
     } else if (starts_with_local(cmd, "install ")) {
         shell_install_app(cmd + 8);
     } else if (strcmp_local(cmd, "h") == 0 ||
@@ -2845,9 +2847,11 @@ void execute_command(const char *cmd) {
         }
     } else if (cmd[0] != '\0') {
 
-        terminal_write(
-            "Unknown command. Type 'h' for commands.\n"
-        );
+        terminal_write("Unknown or unsupported command.\n");
+        if (strcmp_local(cmd, "cd") == 0 || starts_with_local(cmd, "cd "))
+            shell_help("cd");
+        else
+            shell_help("");
     }
 }
 
