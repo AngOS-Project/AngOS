@@ -219,6 +219,8 @@ print_string:
     pop si
     pop bx
     pop ax
+    mov dx, 0x00E9
+    out dx, al
     jmp print_string
 .done:
     ret
