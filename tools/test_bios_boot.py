@@ -50,6 +50,7 @@ def main():
         "AngOS BIOS stage 2",
         "A20 gate enabled and verified.",
         "CPU supports PAE, MSR and long mode.",
+        "VBE linear framebuffer enabled.",
     ]
 
     missing = [message for message in required if message not in output]
