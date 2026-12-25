@@ -1,3 +1,7 @@
+#if !defined(__i386__)
+#error This file requires 32-bit x86
+#endif
+
 #include <arch/interrupts.h>
 
 arch_interrupt_state arch_interrupt_save(void) {
