@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include "elf32.h"
 
 typedef uint32_t EFI_STATUS;
 typedef uint32_t EFI_UINTN;
@@ -133,33 +134,6 @@ struct EFI_SIMPLE_FILE_SYSTEM_PROTOCOL {
     EFI_OPEN_VOLUME open_volume;
 };
 
-typedef struct {
-    uint8_t ident[16];
-    uint16_t type;
-    uint16_t machine;
-    uint32_t version;
-    uint32_t entry;
-    uint32_t program_header_offset;
-    uint32_t section_header_offset;
-    uint32_t flags;
-    uint16_t header_size;
-    uint16_t program_header_size;
-    uint16_t program_header_count;
-    uint16_t section_header_size;
-    uint16_t section_header_count;
-    uint16_t section_name_index;
-} ELF32_HEADER;
-
-typedef struct {
-    uint32_t type;
-    uint32_t offset;
-    uint32_t virtual_address;
-    uint32_t physical_address;
-    uint32_t file_size;
-    uint32_t memory_size;
-    uint32_t flags;
-    uint32_t alignment;
-} ELF32_PROGRAM_HEADER;
 
 static const EFI_GUID loaded_image_guid = {
     0x5B1B31A1, 0x9562, 0x11D2,
@@ -183,56 +157,6 @@ static void write_text(EFI_SYSTEM_TABLE *system_table, const CHAR16 *message)
         system_table->console_out->output_string(system_table->console_out, message);
 }
 
-static int validate_elf32(const void *data, EFI_UINTN size)
-{
-    if (size < sizeof(ELF32_HEADER))
-        return 0;
-
-    const ELF32_HEADER *header = (const ELF32_HEADER *)data;
-    if (header->ident[0] != 0x7F || header->ident[1] != 'E' ||
-        header->ident[2] != 'L' || header->ident[3] != 'F' ||
-        header->ident[4] != 1 || header->ident[5] != 1 ||
-        header->ident[6] != 1 || header->type != 2 ||
-        header->machine != 3 || header->version != 1 ||
-        header->header_size != sizeof(ELF32_HEADER) ||
-        header->program_header_size != sizeof(ELF32_PROGRAM_HEADER) ||
-        !header->program_header_count || header->entry < 0xC0000000U)
-        return 0;
-
-    uint64_t table_end = (uint64_t)header->program_header_offset +
-        (uint64_t)header->program_header_size * header->program_header_count;
-
-    if (table_end > size)
-        return 0;
-
-    const ELF32_PROGRAM_HEADER *program_headers =
-        (const ELF32_PROGRAM_HEADER *)((const uint8_t *)data + header->program_header_offset);
-    uint32_t loadable_segments = 0;
-    int entry_is_executable = 0;
-
-    for (uint32_t i = 0; i < header->program_header_count; ++i) {
-        const ELF32_PROGRAM_HEADER *segment = &program_headers[i];
-
-        if (segment->type != 1)
-            continue;
-
-        if (segment->file_size > segment->memory_size ||
-            (uint64_t)segment->offset + segment->file_size > size ||
-            (uint64_t)segment->physical_address + segment->memory_size > 0x100000000ULL ||
-            (uint64_t)segment->virtual_address + segment->memory_size > 0x100000000ULL ||
-            (segment->virtual_address & 0xFFFU) != (segment->physical_address & 0xFFFU))
-            return 0;
-
-        if ((segment->flags & 1U) &&
-            header->entry >= segment->virtual_address &&
-            (uint64_t)header->entry < (uint64_t)segment->virtual_address + segment->memory_size)
-            entry_is_executable = 1;
-
-        ++loadable_segments;
-    }
-
-    return loadable_segments != 0 && entry_is_executable;
-}
 
 EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table)
 {
@@ -310,7 +234,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
     kernel->close(kernel);
 
     if (EFI_ERROR(status) || read_size != file_size ||
-        !validate_elf32(file_data, read_size)) {
+        !elf32_validate_kernel(file_data, read_size)) {
         bs->free_pool(file_data);
         write_text(system_table, (const CHAR16[]){'I','A','-','3','2',' ','U','E','F','I',':',' ','i','n','v','a','l','i','d',' ','E','L','F','3','2',' ','k','e','r','n','e','l','.','\r','\n',0});
         return status ? status : 1;
