@@ -4,6 +4,7 @@
 
 #include <types.h>
 #include <arch/timer.h>
+#include <arch/x86/pit.h>
 #include <arch/interrupts.h>
 #include <arch/irq.h>
 #include <arch/x86/pic.h>
@@ -21,7 +22,7 @@ static void timer_tick(void)
     ++ticks;
 }
 
-void arch_timer_init(void)
+bool x86_pit_init(void)
 {
     u32 divisor = PIT_FREQUENCY / TIMER_FREQUENCY;
 
@@ -29,8 +30,15 @@ void arch_timer_init(void)
     outb(PIT_CHANNEL0, divisor & 0xFF);
     outb(PIT_CHANNEL0, (divisor >> 8) & 0xFF);
 
-    if (arch_irq_register(0, timer_tick))
-        unmaskirq(0);
+    if (!arch_irq_register(0, timer_tick))
+        return false;
+    unmaskirq(0);
+    return true;
+}
+
+void arch_timer_init(void)
+{
+    (void)x86_pit_init();
 }
 
 u64 arch_timer_ticks(void)
