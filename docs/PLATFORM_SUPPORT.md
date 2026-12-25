@@ -14,8 +14,7 @@ Support status:
 |---|---|---|---|
 | x86-64 | `x86-64` | Supported | Current primary target. The canonical AngOS build selection is `ARCH=x86-64`. |
 | IA-32 | `ia32` | Partial | 32-bit kernel foundations and a dedicated link target are being developed. It is not yet a supported bootable target. |
-| x86-16 | `x86-16` | Planned | Reserved architecture directory only. No kernel implementation or boot support. |
-| IA-64 (Itanium) | `ia64` | Planned | Reserved architecture directory only. IA-64 is distinct from x86-64. No kernel implementation or boot support. |
+| x86-16 | `x86-16` | Partial | 16-bit BIOS bootloader work exists, but there is no usable 16-bit kernel yet. |
 
 ## Boot methods and firmware
 
@@ -24,8 +23,7 @@ Support status:
 | UEFI x86-64 | Supported | AngOS's own Tosaithe UEFI bootloader is the current boot path. |
 | UEFI IA-32 | Planned | Requires a separate IA-32 UEFI loader and a verified 32-bit handoff. |
 | Legacy BIOS | Partial | An AngOS-owned two-stage BIOS disk loader is under development. It currently loads and executes a second-stage stub; kernel loading and TSBP handoff are not implemented. |
-| UEFI IA-64 | Planned | Requires a dedicated IA-64 loader and kernel handoff. |
-| Legacy 16-bit boot | Planned | Depends on a future x86-16 implementation. |
+| Legacy BIOS / x86-16 | Partial | An AngOS-owned two-stage BIOS loader exists; kernel loading and the 16-bit execution environment are still incomplete. |
 
 ## Filesystems
 
@@ -45,5 +43,5 @@ AngOS source directories, build targets, and user-facing architecture names use 
 - CPU architecture support, firmware boot support, and filesystem support are separate capabilities. Supporting one does not imply support for the others.
 - FAT support describes the filesystem implementation; it does not mean every firmware can boot from every FAT variant.
 - IA-32 foundations are not the same as a complete IA-32 bootable system.
-- The x86-16 and IA-64 directories are placeholders for future work. They must not be described as currently supported.
+- x86-16 and IA-32 are active development targets, but neither is currently a complete bootable platform.
 - Status should be upgraded only when the corresponding build and runtime checks pass.
