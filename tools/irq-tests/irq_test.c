@@ -65,5 +65,19 @@ int main(void)
     if (master_eoi_calls + slave_eoi_calls != total_eoi)
         return 10;
 
+    interrupt_state = 0;
+    if (!arch_irq_register(3, test_handler))
+        return 11;
+    if (interrupt_state != 0)
+        return 12;
+    if (arch_irq_register(3, test_handler))
+        return 13;
+    if (interrupt_state != 0)
+        return 14;
+
+    arch_irq_dispatch(3);
+    if (handler_calls != 3 || master_eoi_calls != 2)
+        return 15;
+
     return 0;
 }
