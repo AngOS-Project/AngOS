@@ -51,6 +51,7 @@ def main():
         "A20 gate enabled and verified.",
         "CPU supports PAE, MSR and long mode.",
         "VBE linear framebuffer enabled.",
+        "FAT32 kernel ELF loaded.",
     ]
 
     missing = [message for message in required if message not in output]
