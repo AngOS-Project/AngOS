@@ -3,7 +3,7 @@
 #include <string.h>
 #include "elf32.h"
 
-#define IMAGE_SIZE 256
+#define IMAGE_SIZE 512
 
 static uint8_t image[IMAGE_SIZE];
 
@@ -36,7 +36,7 @@ static void make_valid_image(void)
     segment->file_size = 16;
     segment->memory_size = 0x1000;
     segment->flags = 5;
-    segment->alignment = 0x1000;
+    segment->alignment = 0x100;
 }
 
 int main(void)
