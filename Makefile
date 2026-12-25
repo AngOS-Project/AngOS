@@ -340,9 +340,9 @@ test-syscall:
 x86-16-bootloader: bios-bootloader
 
 x86-16-check: x86-16-bootloader
-	@test "$(wc -c < $(BUILD)/bios/stage1.bin)" -eq 512
-	@test "$(wc -c < $(BUILD)/bios/stage2.bin)" -eq 8192
-	@test "$(od -An -tx1 -j510 -N2 $(BUILD)/bios/stage1.bin | tr -d ' \\n')" = "55aa"
+	@test "$$(wc -c < $(BUILD)/bios/stage1.bin)" -eq 512
+	@test "$$(wc -c < $(BUILD)/bios/stage2.bin)" -eq 8192
+	@test "$$(od -An -tx1 -j510 -N2 $(BUILD)/bios/stage1.bin | tr -d ' \\n')" = "55aa"
 	@echo "x86-16 BIOS bootloader image checks passed"
 
 bios-bootloader:
