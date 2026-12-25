@@ -1,6 +1,6 @@
 #include <keyboard.h>
 #include <task.h>
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 #include <terminal.h>
 
 extern void piceoi(bool isslave);
