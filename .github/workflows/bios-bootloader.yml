@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install BIOS build and emulation tools
-        run: sudo apt-get update && sudo apt-get install -y make nasm qemu-system-x86
+        run: sudo apt-get update && sudo apt-get install -y clang lld make nasm qemu-system-x86
       - name: Build BIOS boot image
         run: make bios-image
       - name: Boot image in QEMU
