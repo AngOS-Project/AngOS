@@ -27,8 +27,8 @@ BUILD := build
 KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
 
-X86_CFLAGS := --target=i386-unknown-elf -m32 -DANGOS_PHYS_MEMORY_ONLY -ffreestanding -fno-stack-protector -mgeneral-regs-only -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Ikernel/include -Ikernel/memory
-X86_KERNEL_C := \
+IA32_CFLAGS := --target=i386-unknown-elf -m32 -DANGOS_PHYS_MEMORY_ONLY -ffreestanding -fno-stack-protector -mgeneral-regs-only -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Ikernel/include -Ikernel/memory
+IA32_KERNEL_C := \
     kernel/arch/x86/interrupts.c \
     kernel/arch/x86/gdt.c \
     kernel/arch/x86/idt.c \
@@ -44,26 +44,26 @@ X86_KERNEL_C := \
     kernel/time/timer.c \
     kernel/memory/memory.c \
     kernel/libc/mem.c
-X86_KERNEL_ASM := \
+IA32_KERNEL_ASM := \
     kernel/arch/x86/boot.asm \
     kernel/arch/x86/gdt.asm \
     kernel/arch/x86/context.asm \
     kernel/arch/x86/paging.asm
-X86_KERNEL_OBJS := $(patsubst kernel/%.c,$(BUILD)/x86/%.o,$(X86_KERNEL_C)) \
-    $(patsubst kernel/%.asm,$(BUILD)/x86/%_asm.o,$(X86_KERNEL_ASM))
+IA32_KERNEL_OBJS := $(patsubst kernel/%.c,$(BUILD)/ia32/%.o,$(IA32_KERNEL_C)) \
+    $(patsubst kernel/%.asm,$(BUILD)/ia32/%_asm.o,$(IA32_KERNEL_ASM))
 
-.PHONY: x86-kernel
-x86-kernel: $(BUILD)/AngOS-x86.elf
+.PHONY: ia32-kernel
+ia32-kernel: $(BUILD)/AngOS-IA32.elf
 
-$(BUILD)/AngOS-x86.elf: $(X86_KERNEL_OBJS) kernel/arch/x86/kernel.ld
-	$(LD) -m elf_i386 -nostdlib -T kernel/arch/x86/kernel.ld $(X86_KERNEL_OBJS) -o $@
+$(BUILD)/AngOS-IA32.elf: $(IA32_KERNEL_OBJS) kernel/arch/x86/kernel.ld
+	$(LD) -m elf_i386 -nostdlib -T kernel/arch/x86/kernel.ld $(IA32_KERNEL_OBJS) -o $@
 	@echo "32-bit x86 kernel linked: $@"
 
-$(BUILD)/x86/%.o: kernel/%.c
+$(BUILD)/ia32/%.o: kernel/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(X86_CFLAGS) -c $< -o $@
+	$(CC) $(IA32_CFLAGS) -c $< -o $@
 
-$(BUILD)/x86/%_asm.o: kernel/%.asm
+$(BUILD)/ia32/%_asm.o: kernel/%.asm
 	@mkdir -p $(dir $@)
 	nasm -f elf32 $< -o $@
 
