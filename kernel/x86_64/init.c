@@ -3,7 +3,7 @@
 #include <arch/x86_64/gdt.h>
 #include <arch/x86/io.h>
 #include <arch/x86_64/idt.h>
-#include <cpu/PIT.h>
+#include <arch/timer.h>
 #include <memory.h>
 #include <types.h>
 #include <elf64.h>
@@ -446,7 +446,7 @@ void init(tosaithe_loader_data *loader_data) {
         diagnostics_log("Boot checkpoint: keyboard initialized.");
         diagnostics_log("Boot: keyboard initialized.");
 
-        init_timer();
+        arch_timer_init();
         diagnostics_log("Boot checkpoint: timer initialized.");
         diagnostics_log("Boot: timer initialized.");
         terminal_write("PIT PASS\n");
