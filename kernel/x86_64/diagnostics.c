@@ -1,5 +1,5 @@
 #include <types.h>
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 #include <diagnostics.h>
 
 #define WT_COM1 0x3F8
