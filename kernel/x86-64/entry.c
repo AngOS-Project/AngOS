@@ -2196,7 +2196,7 @@ void execute_command(const char *cmd) {
     } else if (strcmp_local(cmd, "ver") == 0) {
 
         terminal_write(
-            "AngOS v0.1.0 (x86_64 Architecture)\n"
+            "AngOS v0.1.0 (x86-64 Architecture)\n"
         );
 
     } else if (strcmp_local(cmd, "disk") == 0) {
