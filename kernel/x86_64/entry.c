@@ -157,8 +157,6 @@ static bool shell_resolve_path(
             combined[start + 1] == '.') {
             if (segment_count) {
                 out = segment_starts[--segment_count];
-                if (out > 3)
-                    --out;
             }
             continue;
         }
@@ -2047,6 +2045,7 @@ static void shell_help(const char *topic) {
         terminal_write("help / h                        help [command]\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
+        terminal_write("cd                              cd [directory]\n");
         terminal_write("install / i                     install <staged-file> [name]\n");
         terminal_write("clear / cls                     clear\n");
         terminal_write("version / ver                   version\n");
@@ -2088,10 +2087,15 @@ static void shell_help(const char *topic) {
     } else if (strcmp_local(topic, "i") == 0) {
         terminal_write("Command: install | i\nPurpose: Validate and install a staged native executable.\nUsage  : install <staged-8.3-name> [installed-8.3-name]\nAlias  : i (same arguments)\nSource: /vol/A/APPS/; existing files are not replaced.\nExample: install HELLO.ELF\n         i HELLO.ELF TEST.ELF\n");
     } else if (strcmp_local(topic, "cd") == 0) {
-        terminal_write("Command: cd (not implemented)\n");
-        terminal_write("Status : The shell does not yet track a current working directory, so cd cannot change directories.\n");
-        terminal_write("Workaround: use list <directory> to inspect a directory and absolute VFS paths to access files.\n");
-        terminal_write("Example: list /vol/A/APPS\n");
+        terminal_write("Command: cd\n");
+        terminal_write("Purpose: Change the shell's current directory on volume A.\n");
+        terminal_write("Usage  : cd [directory]\n");
+        terminal_write("Details: Paths are relative to the current directory; / starts at the volume root.\n");
+        terminal_write("         Use cd .. to move to the parent, cd . to stay, or cd with no path to return to root.\n");
+        terminal_write("         list, cat, status, new, remove and directory utilities use the current directory.\n");
+        terminal_write("Example: cd APPS\n");
+        terminal_write("         cd ..\n");
+        terminal_write("         list\n");
     } else if (strcmp_local(topic, "files") == 0) {
         terminal_write("Native utility: files\nUsage  : run FILES.ELF list [path]\n       run FILES.ELF cat <path>\n       run FILES.ELF copy <source> <destination>\n       run FILES.ELF remove|mkdir|rmdir <path>\n");
     } else if (strcmp_local(topic, "pk") == 0) {
@@ -2157,7 +2161,7 @@ static void shell_help(const char *topic) {
         terminal_write("Command: list | ls\n");
         terminal_write("Purpose: Display the entries in a directory.\n");
         terminal_write("Usage  : list [directory] | ls [directory]\n");
-        terminal_write("Details: If directory is omitted, the root directory on volume A is listed.\n");
+        terminal_write("Details: If directory is omitted, the current directory is listed. Use / for the volume root.\n");
         terminal_write("Example: list\n");
         terminal_write("          ls EFI/BOOT\n");
     } else if (strcmp_local(topic, "ct") == 0) {
@@ -2179,7 +2183,7 @@ static void shell_help(const char *topic) {
         terminal_write("Purpose: Create a new empty file.\n");
         terminal_write("Usage  : new <filename> | nw <filename>\n");
         terminal_write("Details: The filename is required. The current implementation supports\n");
-        terminal_write("          FAT 8.3 filenames in the native FAT12, FAT16 or FAT32 root directory.\n");
+        terminal_write("          FAT 8.3 filenames in the current directory on native FAT volumes.\n");
         terminal_write("          Existing files are left unchanged.\n");
         terminal_write("Example: new notes.txt\n");
         terminal_write("          nw notes.txt\n");
@@ -2744,6 +2748,10 @@ void execute_command(const char *cmd) {
 
         shell_ls(cmd + 3);
 
+    } else if (strcmp_local(cmd, "cd") == 0) {
+        shell_change_directory("");
+    } else if (starts_with_local(cmd, "cd ")) {
+        shell_change_directory(cmd + 3);
     } else if (strcmp_local(cmd, "ct") == 0) {
 
         shell_help("ct");
