@@ -47,8 +47,12 @@ static bool address_valid(u64 address) {
 
 static x86_page_table *allocate_table(void) {
     void *page = phys_page_alloc_below(X86_PHYSICAL_LIMIT);
-    if (!page || ((u64)page & (X86_PAGE_SIZE - 1U)))
+    if (!page)
         return 0;
+    if ((u64)page & (X86_PAGE_SIZE - 1U)) {
+        phys_page_free(page);
+        return 0;
+    }
     memset(page, 0, X86_PAGE_SIZE);
     return (x86_page_table *)page;
 }
@@ -71,6 +75,10 @@ static x86_page_table *split_large_page(u32 directory_index) {
 
     page_directory[directory_index] =
         (u32)(uintptr_t)table | X86_PAGE_PRESENT | X86_PAGE_WRITE;
+    if (paging_active) {
+        void *address = (void *)(uintptr_t)(directory_index << 22);
+        __asm__ volatile("invlpg (%0)" :: "r"(address) : "memory");
+    }
     return table;
 }
 
@@ -171,8 +179,12 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
         return false;
 
     void *directory = phys_page_alloc_below(X86_PHYSICAL_LIMIT);
-    if (!directory || ((u64)directory & (X86_PAGE_SIZE - 1U)))
+    if (!directory)
         return false;
+    if ((u64)directory & (X86_PAGE_SIZE - 1U)) {
+        phys_page_free(directory);
+        return false;
+    }
 
     page_directory = directory;
     memset(page_directory, 0, X86_PAGE_SIZE);
