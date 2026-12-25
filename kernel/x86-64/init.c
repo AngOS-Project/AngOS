@@ -1,8 +1,8 @@
 #include <stdlib.h>
 #include <string.h>
-#include <arch/x86_64/gdt.h>
+#include <arch/x86-64/gdt.h>
 #include <arch/x86/io.h>
-#include <arch/x86_64/idt.h>
+#include <arch/x86-64/idt.h>
 #include <arch/timer.h>
 #include <memory.h>
 #include <types.h>
