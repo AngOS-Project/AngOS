@@ -12,7 +12,7 @@ Support status:
 
 | Architecture | AngOS name | Status | Notes |
 |---|---|---|---|
-| x86-64 | `x86-64` | Supported | Current primary target. The Makefile also accepts `x86_64` as a compatibility alias. |
+| x86-64 | `x86-64` | Supported | Current primary target. The canonical AngOS build selection is `ARCH=x86-64`. |
 | IA-32 | `ia32` | Partial | 32-bit kernel foundations and a dedicated link target are being developed. It is not yet a supported bootable target. |
 | x86-16 | `x86-16` | Planned | Reserved architecture directory only. No kernel implementation or boot support. |
 | IA-64 (Itanium) | `ia64` | Planned | Reserved architecture directory only. IA-64 is distinct from x86-64. No kernel implementation or boot support. |
@@ -35,6 +35,10 @@ Support status:
 | FAT32 | Supported | FAT32 test-disk and runtime test artifacts exist in the repository. |
 | FAT12 | Not confirmed | Do not assume support until dedicated tests verify it. |
 | Other filesystems | Not supported | No other filesystem should be considered supported without implementation and tests. |
+
+## Naming and toolchain identifiers
+
+AngOS source directories, build targets, and user-facing architecture names use `x86-64`. The compiler target triple remains `x86_64-unknown-elf`, and ELF machine constants and QEMU executable names retain their externally defined spellings. These are toolchain and format identifiers, not AngOS architecture names; changing them would break compatibility with those tools and formats.
 
 ## Important distinctions
 
