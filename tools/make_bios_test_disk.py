@@ -85,6 +85,9 @@ def main():
     if len(kernel) < 64 or kernel[:4] != b"\x7FELF":
         raise SystemExit("kernel must be a valid ELF image")
 
+    if len(kernel) > 0x70000:
+        raise SystemExit("kernel exceeds the BIOS real-mode loading buffer")
+
     if CLUSTER_COUNT < 65525 or CLUSTER_COUNT + 2 > FAT_SECTORS * (SECTOR_SIZE // 4):
         raise SystemExit("invalid FAT32 geometry")
 
