@@ -20,7 +20,7 @@ void execute_command(const char *cmd) {
     } else if (strcmp_local(cmd, "clear") == 0) {
         terminal_clear();
     } else if (strcmp_local(cmd, "ver") == 0) {
-        terminal_write("AngOS v0.1.0 (x86_64 Architecture)\n");
+        terminal_write("AngOS v0.1.0 (x86-64 Architecture)\n");
     } else if (strcmp_local(cmd, "reboot") == 0) {
         terminal_write("Rebooting system...\n");
         outb(0x64, 0xFE); // Pulse CPU reset line via 8042 controller
