@@ -49,6 +49,8 @@ struct EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL {
     EFI_TEXT_STRING output_string;
 };
 
+typedef EFI_STATUS (EFIAPI *EFI_ALLOCATE_PAGES)(uint32_t, uint32_t, EFI_UINTN, uint64_t *);
+typedef EFI_STATUS (EFIAPI *EFI_FREE_PAGES)(uint64_t, EFI_UINTN);
 typedef EFI_STATUS (EFIAPI *EFI_HANDLE_PROTOCOL)(EFI_HANDLE, const EFI_GUID *, void **);
 typedef EFI_STATUS (EFIAPI *EFI_ALLOCATE_POOL)(uint32_t, EFI_UINTN, void **);
 typedef EFI_STATUS (EFIAPI *EFI_FREE_POOL)(void *);
@@ -57,8 +59,8 @@ typedef struct {
     EFI_TABLE_HEADER header;
     void *raise_tpl;
     void *restore_tpl;
-    void *allocate_pages;
-    void *free_pages;
+    EFI_ALLOCATE_PAGES allocate_pages;
+    EFI_FREE_PAGES free_pages;
     void *get_memory_map;
     EFI_ALLOCATE_POOL allocate_pool;
     EFI_FREE_POOL free_pool;
@@ -158,11 +160,85 @@ static void write_text(EFI_SYSTEM_TABLE *system_table, const CHAR16 *message)
 }
 
 
+
+#define EFI_ALLOCATE_ADDRESS 2U
+#define EFI_PAGE_SIZE 4096U
+#define IA32_MAX_LOAD_SEGMENTS 128U
+
+static void zero_memory(void *destination, uint32_t size)
+{
+    volatile uint8_t *out = (volatile uint8_t *)destination;
+    for (uint32_t i = 0; i < size; ++i)
+        out[i] = 0;
+}
+
+static EFI_STATUS load_elf32_segments(
+    EFI_BOOT_SERVICES *bs,
+    const void *file_data,
+    const ELF32_HEADER *header
+)
+{
+    if (!bs->allocate_pages || !bs->free_pages ||
+        header->program_header_count > IA32_MAX_LOAD_SEGMENTS)
+        return 1;
+
+    uint64_t allocated_bases[IA32_MAX_LOAD_SEGMENTS];
+    EFI_UINTN allocated_pages[IA32_MAX_LOAD_SEGMENTS];
+    uint32_t allocated_count = 0;
+    const ELF32_PROGRAM_HEADER *segments =
+        (const ELF32_PROGRAM_HEADER *)((const uint8_t *)file_data +
+            header->program_header_offset);
+
+    for (uint32_t i = 0; i < header->program_header_count; ++i) {
+        const ELF32_PROGRAM_HEADER *segment = &segments[i];
+        if (segment->type != 1)
+            continue;
+
+        uint64_t base = (uint64_t)segment->physical_address &
+            ~((uint64_t)EFI_PAGE_SIZE - 1U);
+        uint64_t offset = (uint64_t)segment->physical_address - base;
+        uint64_t span = offset + segment->memory_size;
+        EFI_UINTN pages = (EFI_UINTN)((span + EFI_PAGE_SIZE - 1U) / EFI_PAGE_SIZE);
+        uint64_t address = base;
+
+        EFI_STATUS status = bs->allocate_pages(
+            EFI_ALLOCATE_ADDRESS, EFI_LOADER_DATA, pages, &address
+        );
+
+        if (EFI_ERROR(status) || address != base) {
+            if (!EFI_ERROR(status))
+                bs->free_pages(address, pages);
+            while (allocated_count) {
+                --allocated_count;
+                bs->free_pages(allocated_bases[allocated_count],
+                    allocated_pages[allocated_count]);
+            }
+            return status ? status : 1;
+        }
+
+        allocated_bases[allocated_count] = base;
+        allocated_pages[allocated_count] = pages;
+        ++allocated_count;
+
+        uint8_t *destination = (uint8_t *)(uintptr_t)segment->physical_address;
+        memcpy(destination,
+            (const uint8_t *)file_data + segment->offset,
+            segment->file_size);
+        zero_memory(destination + segment->file_size,
+            segment->memory_size - segment->file_size);
+    }
+
+    return allocated_count ? EFI_SUCCESS : 1;
+}
+
 EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table)
 {
     if (!system_table || !system_table->boot_services ||
         !system_table->boot_services->handle_protocol ||
-        !system_table->boot_services->allocate_pool)
+        !system_table->boot_services->allocate_pool ||
+        !system_table->boot_services->free_pool ||
+        !system_table->boot_services->allocate_pages ||
+        !system_table->boot_services->free_pages)
         return 1;
 
     EFI_BOOT_SERVICES *bs = system_table->boot_services;
@@ -240,7 +316,16 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         return status ? status : 1;
     }
 
+    EFI_STATUS load_status = load_elf32_segments(
+        bs, file_data, (const ELF32_HEADER *)file_data
+    );
     bs->free_pool(file_data);
-    write_text(system_table, (const CHAR16[]){'I','A','-','3','2',' ','U','E','F','I',':',' ','E','L','F','3','2',' ','k','e','r','n','e','l',' ','v','a','l','i','d','a','t','e','d','.','\r','\n',0});
+
+    if (EFI_ERROR(load_status)) {
+        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',' ','U','E','F','I',':',' ','k','e','r','n','e','l',' ','s','e','g','m','e','n','t',' ','l','o','a','d',' ','f','a','i','l','e','d','.','\r','\n',0});
+        return load_status;
+    }
+
+    write_text(system_table, (const CHAR16[]){'I','A','-','3','2',' ','U','E','F','I',':',' ','E','L','F','3','2',' ','s','e','g','m','e','n','t','s',' ','l','o','a','d','e','d','.','\r','\n',0});
     return EFI_SUCCESS;
 }
