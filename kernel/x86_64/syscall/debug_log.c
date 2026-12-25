@@ -1,7 +1,7 @@
 #include <syscall.h>
 #include <stdarg.h>
 #include <stdlib.h>
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 #define COM1 0x3F8
 
 unsigned int logs(char *str) {
