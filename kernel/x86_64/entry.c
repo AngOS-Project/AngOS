@@ -2249,10 +2249,10 @@ static void shell_help(const char *topic) {
         terminal_write("  ed notes.txt +1 \"Text with spaces\"\n");
     } else if (strcmp_local(topic, "cp") == 0) {
         terminal_write("Command: copy | cp\n");
-        terminal_write("Purpose: Copy the contents of one file to a new root-directory file.\n");
+        terminal_write("Purpose: Copy one file to a destination in the current directory.\n");
         terminal_write("Usage  : copy <source-file> <destination-name> | cp <source-file> <destination-name>\n");
         terminal_write("Details: Both arguments are required. The source can be in a subdirectory;\n");
-        terminal_write("          the destination is a FAT 8.3 filename in the root directory.\n");
+        terminal_write("          the destination is a FAT 8.3 filename in the current directory.\n");
         terminal_write("          Directory copying is not supported.\n");
         terminal_write("Example: copy notes.txt backup.txt\n");
         terminal_write("          cp notes.txt backup.txt\n");
