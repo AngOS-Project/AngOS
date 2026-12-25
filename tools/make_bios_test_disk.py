@@ -26,8 +26,8 @@ def main():
         raise SystemExit("stage 1 is missing the BIOS boot signature")
 
     stage2_limit = SECTOR_SIZE * STAGE2_SECTORS
-    if not stage2 or len(stage2) > stage2_limit:
-        raise SystemExit("stage 2 must be between 1 and 8192 bytes")
+    if len(stage2) != stage2_limit:
+        raise SystemExit("stage 2 must be exactly 8192 bytes")
 
     image = bytearray(IMAGE_SECTORS * SECTOR_SIZE)
     image[:SECTOR_SIZE] = stage1
