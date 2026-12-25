@@ -48,15 +48,22 @@ This audit identifies candidates for a later compatibility cleanup; it does not 
 
 - [x] Normalize the public `FAT.h` header indentation and reflow selected long validation conditions in `FAT.c` and `FS.c` without changing their expressions or the existing `FS.c` line-ending convention.
 - [x] Remove the unreachable FAT16/FAT32 directory fallback from the active filesystem facade; keep the compatibility implementation isolated.
-- [ ] Extract helpers only where they improve the structure.
+- [x] Extract helpers only where they improve the structure.
 - [ ] Standardise naming in private implementation details without breaking public interfaces.
 
 ### Phase 4 — Validation
 
-- [ ] Build the kernel and UEFI targets. The standalone native filesystem test targets do not compile `FAT.c`, so the kernel build is required to validate the compatibility-layer edits.
-- [ ] Run the relevant native test targets.
-- [ ] Review all changes for behavioural differences.
-- [ ] Record remaining technical debt and checks that could not be run.
+- [x] Build the kernel and UEFI targets. The kernel build compiles the legacy `FAT.c` compatibility layer; the UEFI build uses Clang's Windows COFF target for the `lld-link` PE/COFF linker.
+- [x] Run the relevant native test targets through the filesystem and kernel CI workflows.
+- [x] Review the focused changes for behavioural differences.
+- [x] Record remaining technical debt and checks that could not be run.
+
+Validation notes:
+
+- The filesystem CI workflow passed the block, VFS, volume, FAT core, FAT node, filesystem API, FAT write, ATA flush, and FAT phase 2 tests, followed by the kernel and UEFI builds.
+- The kernel CI workflow passed the memory, heap, scheduler, task, ELF64, syscall, process, and filesystem tests, followed by the kernel build.
+- The legacy compatibility functions in `FAT.c` are compile-checked but do not have a dedicated native runtime test target. Their runtime behaviour remains unverified by this validation pass.
+- No QEMU or physical-machine boot smoke test was run.
 
 ## Rules for this audit
 
