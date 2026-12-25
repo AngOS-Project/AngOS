@@ -132,16 +132,12 @@ static void draw_cell(size_t x, size_t y) {
                 (bits & (1u << (GLYPH_W - 1 - gx))) ? FG : BG;
     }
 }
-static void redraw(void) {
+static void clear_framebuffer(void) {
     for (u32 y = 0; y < fb_h; ++y) {
         volatile pixel_t *row = row_ptr(y);
         for (u32 x = 0; x < fb_w; ++x)
             row[x] = BG;
     }
-    for (size_t y = 0; y < rows; ++y)
-        for (size_t x = 0; x < columns; ++x)
-            if (cells[y][x] != ' ')
-                draw_cell(x, y);
 }
 void terminal_clear(void) {
     if (!framebuffer_valid()) return;
@@ -154,7 +150,7 @@ void terminal_clear(void) {
             cells[y][x] = ' ';
     cursor_x = 0;
     cursor_y = 0;
-    redraw();
+    clear_framebuffer();
 }
 static void next_line(void) {
     cursor_x = 0;
@@ -162,12 +158,19 @@ static void next_line(void) {
         ++cursor_y;
         return;
     }
-    for (size_t y = 1; y < rows; ++y)
-        for (size_t x = 0; x < columns; ++x)
-            cells[y - 1][x] = cells[y][x];
+    for (size_t y = 0; y + 1 < rows; ++y)
+        for (size_t x = 0; x < columns; ++x) {
+            char next = cells[y + 1][x];
+            if (cells[y][x] != next) {
+                cells[y][x] = next;
+                draw_cell(x, y);
+            }
+        }
     for (size_t x = 0; x < columns; ++x)
-        cells[rows - 1][x] = ' ';
-    redraw();
+        if (cells[rows - 1][x] != ' ') {
+            cells[rows - 1][x] = ' ';
+            draw_cell(x, rows - 1);
+        }
 }
 void terminal_init(void) { terminal_clear(); }
 void terminal_putchar(char c) {
