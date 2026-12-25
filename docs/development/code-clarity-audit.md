@@ -23,8 +23,7 @@ The in-tree caller review confirms that the active filesystem API and the older 
 - `fat_detect()` is still used by the shell's FAT inspection commands. `fat_list_root()` and `fat_cat()` are also still used by the shell, so these diagnostic commands must be preserved unless the shell commands are deliberately migrated.
 - `fat_setup()` and `fat_probe()` have no in-tree production callers in the current branch. Volume discovery and mounting use `volume_manager_scan()`, `volume_mount_partition()`, and `fat_native_mount()` instead.
 - `FS.c` opens and reads files through `FATNode` and `FATWrite`; it does not call the old `fat_read()`, `fat16_read()`, or `fat_filesize()` entry points. Those read helpers and their lookup helpers are retained in `FAT.c`, but no in-tree production caller reaches them.
-- `opendir()` always creates a `fat_node_dir` iterator and marks the directory state as native. The older FAT16/FAT32 branches in `readdir()` and `closedir()` therefore have no creation path through the current public filesystem API. The old `fat16_dir_open()` and `fat32_dir_open()` functions also have no in-tree production callers.
-- The older directory read/close functions remain referenced by those dormant fallback branches. Keep this distinction explicit: they are not evidence that the active directory implementation still depends on them.
+- `opendir()` always creates a `fat_node_dir` iterator and marks the directory state as native. The older FAT16/FAT32 branches in `readdir()` and `closedir()` had no creation path through the current public filesystem API. Those unreachable branches have now been removed from `FS.c`; the legacy functions remain available in `FAT.c` for compatibility. The old `fat16_dir_open()` and `fat32_dir_open()` functions have no in-tree production callers.
 
 This audit identifies candidates for a later compatibility cleanup; it does not remove public declarations or implementations. Preserve the shell diagnostics and avoid deleting compatibility entry points until their intended external compatibility status is decided.
 
@@ -48,7 +47,7 @@ This audit identifies candidates for a later compatibility cleanup; it does not 
 ### Phase 3 — Focused readability work
 
 - [x] Normalize the public `FAT.h` header indentation and reflow selected long validation conditions in `FAT.c` and `FS.c` without changing their expressions or the existing `FS.c` line-ending convention.
-- [ ] Simplify long conditions and deeply nested control flow where safe.
+- [x] Remove the unreachable FAT16/FAT32 directory fallback from the active filesystem facade; keep the compatibility implementation isolated.
 - [ ] Extract helpers only where they improve the structure.
 - [ ] Standardise naming in private implementation details without breaking public interfaces.
 
