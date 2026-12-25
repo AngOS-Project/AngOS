@@ -78,7 +78,24 @@ KERNEL_ASM_OBJS := \
 
 KERNEL_OBJS := $(KERNEL_C_OBJS) $(KERNEL_ASM_OBJS)
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-task test-elf64 test-process
+ARCH_CHECK_CFLAGS := -ffreestanding -fno-stack-protector -Wall -Wextra -Werror -Ikernel/include
+
+arch-check: arch-x86-check arch-x86_64-check
+
+arch-x86-check:
+	@mkdir -p $(BUILD)/arch-check/x86
+	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/interrupts.c -o $(BUILD)/arch-check/x86/interrupts.o
+	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/context.c -o $(BUILD)/arch-check/x86/context.o
+	nasm -f elf32 kernel/arch/x86/context.asm -o $(BUILD)/arch-check/x86/context_asm.o
+
+arch-x86_64-check:
+	@mkdir -p $(BUILD)/arch-check/x86_64
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/interrupts.c -o $(BUILD)/arch-check/x86_64/interrupts.o
+	$(CC) --target=x86_64-unknown-elf -m64 -mcmodel=kernel -mno-red-zone -mgeneral-regs-only $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86_64/context.c -o $(BUILD)/arch-check/x86_64/context.o
+	nasm -f elf64 kernel/arch/x86_64/context.asm -o $(BUILD)/arch-check/x86_64/context_asm.o
+
+
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 arch-check arch-x86-check arch-x86_64-check test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-task test-elf64 test-process
 
 all: kernel uefi
 
