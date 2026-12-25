@@ -1,7 +1,5 @@
 #include <arch/timer.h>
 #include <types.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 static u64 current_ticks;
 static u64 simulated_flags;
@@ -35,35 +33,37 @@ void arch_flags_restore(u64 flags)
     ++flag_restores;
 }
 
-static void expect(bool condition, const char *message)
+static bool expect(bool condition)
 {
-    if (condition)
-        return;
-
-    fprintf(stderr, "FAIL: %s\n", message);
-    exit(1);
+    return condition;
 }
 
 int main(void)
 {
     simulated_flags = 0x202;
     timer_sleep_ticks(3);
-    expect(current_ticks == 3, "sleep waits for requested ticks");
-    expect(waits == 3, "sleep waits once per elapsed tick");
-    expect(restored_flags == 0x202, "enabled interrupt state is restored");
+    if (!expect(current_ticks == 3))
+        return 1;
+    if (!expect(waits == 3))
+        return 2;
+    if (!expect(restored_flags == 0x202))
+        return 3;
 
     current_ticks = UINT64_MAX - 1;
     simulated_flags = 0x2;
     timer_sleep_ticks(3);
-    expect(current_ticks == 1, "tick counter wraps safely");
-    expect(restored_flags == 0x2, "disabled interrupt state is restored");
+    if (!expect(current_ticks == 1))
+        return 4;
+    if (!expect(restored_flags == 0x2))
+        return 5;
 
     u32 previous_reads = flag_reads;
     u32 previous_restores = flag_restores;
     timer_sleep_ticks(0);
-    expect(flag_reads == previous_reads, "zero-length sleep does not read flags");
-    expect(flag_restores == previous_restores, "zero-length sleep does not restore flags");
+    if (!expect(flag_reads == previous_reads))
+        return 6;
+    if (!expect(flag_restores == previous_restores))
+        return 7;
 
-    puts("Timer sleep tests passed.");
     return 0;
 }
