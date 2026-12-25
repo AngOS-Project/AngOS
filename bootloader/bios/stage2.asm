@@ -5,6 +5,9 @@ E820_BUFFER equ 0x5000
 E820_COUNT equ 0x4FF0
 VBE_CONTROLLER equ 0x6000
 VBE_MODE_INFO equ 0x6200
+SECTOR_BUFFER equ 0x7000
+KERNEL_BUFFER_SEGMENT equ 0x2000
+KERNEL_BUFFER_LIMIT equ 0x70000
 E820_MAX_ENTRIES equ 128
 SMAP_SIGNATURE equ 0x534D4150
 
@@ -17,6 +20,8 @@ start:
     mov sp, 0x7C00
     sti
     cld
+
+    mov [boot_drive], dl
 
     mov si, start_message
     call print_string
@@ -48,10 +53,398 @@ start:
     mov si, vbe_message
     call print_string
 
+    call init_disk
+    jc disk_error
+    call load_kernel
+    jc kernel_error
+    mov si, kernel_message
+    call print_string
+
 halt:
     cli
     hlt
     jmp halt
+
+init_disk:
+    mov byte [edd_supported], 0
+    mov bx, 0x55AA
+    mov ah, 0x41
+    mov dl, [boot_drive]
+    int 0x13
+    jc .geometry
+    cmp bx, 0xAA55
+    jne .geometry
+    test cx, 1
+    jz .geometry
+    mov byte [edd_supported], 1
+
+.geometry:
+    mov ah, 0x08
+    mov dl, [boot_drive]
+    int 0x13
+    jc .failed
+    and cl, 0x3F
+    xor ch, ch
+    mov [sectors_per_track], cx
+    xor ax, ax
+    mov al, dh
+    inc ax
+    mov [head_count], ax
+    cmp word [sectors_per_track], 0
+    je .failed
+    cmp word [head_count], 0
+    je .failed
+    clc
+    ret
+
+.failed:
+    stc
+    ret
+
+read_sector:
+    mov [read_lba], eax
+    mov [disk_address_packet + 4], bx
+    mov ax, es
+    mov [disk_address_packet + 6], ax
+    mov [disk_address_packet + 8], eax
+    mov dword [disk_address_packet + 12], 0
+
+    cmp byte [edd_supported], 0
+    je .chs_start
+
+    mov byte [disk_retries], 3
+.edd_retry:
+    push ds
+    push es
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+    mov si, disk_address_packet
+    mov dl, [boot_drive]
+    mov ah, 0x42
+    int 0x13
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop es
+    pop ds
+    jnc .done
+
+    push ds
+    push es
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+    xor ah, ah
+    mov dl, [boot_drive]
+    int 0x13
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop es
+    pop ds
+
+    dec byte [disk_retries]
+    jnz .edd_retry
+
+.chs_start:
+    mov eax, [read_lba]
+    xor edx, edx
+    movzx ecx, word [sectors_per_track]
+    div ecx
+    mov [chs_sector], dl
+    inc byte [chs_sector]
+
+    xor edx, edx
+    movzx ecx, word [head_count]
+    div ecx
+    mov [chs_head], dl
+    mov [chs_cylinder], ax
+
+    mov byte [disk_retries], 3
+.chs_retry:
+    push ds
+    push es
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+
+    mov ax, [disk_address_packet + 6]
+    mov es, ax
+    mov bx, [disk_address_packet + 4]
+
+    mov ax, [chs_cylinder]
+    mov ch, al
+    mov al, ah
+    and al, 0x03
+    shl al, 6
+    mov cl, [chs_sector]
+    or cl, al
+    mov dh, [chs_head]
+    mov dl, [boot_drive]
+    mov ax, 0x0201
+    int 0x13
+
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop es
+    pop ds
+    jnc .done
+
+    push ds
+    push es
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+    xor ah, ah
+    mov dl, [boot_drive]
+    int 0x13
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop es
+    pop ds
+
+    dec byte [disk_retries]
+    jnz .chs_retry
+    stc
+    ret
+
+.done:
+    clc
+    ret
+
+fat_next_cluster:
+    shl eax, 2
+    mov ecx, eax
+    shr eax, 9
+    and ecx, 0x01FF
+    add eax, [fat_start_lba]
+    mov [fat_sector_lba], eax
+    mov [fat_entry_offset], cx
+
+    mov es, ax
+    xor ax, ax
+    mov es, ax
+    mov bx, SECTOR_BUFFER
+    mov eax, [fat_sector_lba]
+    call read_sector
+    jc .failed
+
+    mov si, SECTOR_BUFFER
+    add si, [fat_entry_offset]
+    mov eax, [es:si]
+    and eax, 0x0FFFFFFF
+    clc
+    ret
+
+.failed:
+    stc
+    ret
+
+load_kernel:
+    cmp word [0x7C0B], 512
+    jne .failed
+    movzx eax, byte [0x7C0D]
+    test eax, eax
+    jz .failed
+    mov [sectors_per_cluster], ax
+
+    movzx eax, word [0x7C0E]
+    mov [reserved_sectors], eax
+    movzx eax, byte [0x7C10]
+    test eax, eax
+    jz .failed
+    mov [fat_count], eax
+
+    mov eax, [0x7C24]
+    test eax, eax
+    jz .failed
+    mov [fat_size], eax
+
+    mov eax, [0x7C1C]
+    mov [hidden_sectors], eax
+    add eax, [reserved_sectors]
+    mov [fat_start_lba], eax
+
+    mov eax, [fat_count]
+    mul dword [fat_size]
+    test edx, edx
+    jnz .failed
+    add eax, [fat_start_lba]
+    mov [data_start_lba], eax
+
+    mov eax, [0x7C2C]
+    and eax, 0x0FFFFFFF
+    cmp eax, 2
+    jb .failed
+    mov [current_cluster], eax
+
+.root_cluster:
+    mov eax, [current_cluster]
+    sub eax, 2
+    mul dword [sectors_per_cluster]
+    test edx, edx
+    jnz .failed
+    add eax, [data_start_lba]
+    mov [current_lba], eax
+    mov eax, [sectors_per_cluster]
+    mov [cluster_sectors_remaining], eax
+
+.root_sector:
+    mov eax, [current_lba]
+    xor bx, bx
+    mov es, bx
+    mov bx, SECTOR_BUFFER
+    call read_sector
+    jc .failed
+
+    mov word [dir_scan_offset], 0
+.scan_entry:
+    mov di, SECTOR_BUFFER
+    add di, [dir_scan_offset]
+    cmp byte [es:di], 0
+    je .failed
+    cmp byte [es:di], 0xE5
+    je .next_entry
+    cmp byte [es:di + 11], 0x0F
+    je .next_entry
+    test byte [es:di + 11], 0x18
+    jnz .next_entry
+
+    push di
+    mov si, kernel_name
+    mov cx, 11
+    repe cmpsb
+    pop di
+    je .kernel_found
+
+.next_entry:
+    add word [dir_scan_offset], 32
+    cmp word [dir_scan_offset], SECTOR_BUFFER + 512 - SECTOR_BUFFER
+    jb .scan_entry
+
+    inc dword [current_lba]
+    dec dword [cluster_sectors_remaining]
+    jnz .root_sector
+
+    mov eax, [current_cluster]
+    call fat_next_cluster
+    jc .failed
+    cmp eax, 0x0FFFFFF8
+    jae .failed
+    cmp eax, 2
+    jb .failed
+    mov [current_cluster], eax
+    jmp .root_cluster
+
+.kernel_found:
+    mov eax, [es:di + 28]
+    test eax, eax
+    jz .failed
+    cmp eax, KERNEL_BUFFER_LIMIT
+    ja .failed
+    mov [kernel_file_size], eax
+
+    movzx eax, word [es:di + 20]
+    shl eax, 16
+    mov ax, [es:di + 26]
+    and eax, 0x0FFFFFFF
+    cmp eax, 2
+    jb .failed
+    mov [current_cluster], eax
+
+    mov eax, [kernel_file_size]
+    add eax, 511
+    shr eax, 9
+    mov [file_sectors_remaining], eax
+    mov word [kernel_dest_offset], 0
+    mov word [kernel_dest_segment], KERNEL_BUFFER_SEGMENT
+
+.file_cluster:
+    mov eax, [current_cluster]
+    sub eax, 2
+    mul dword [sectors_per_cluster]
+    test edx, edx
+    jnz .failed
+    add eax, [data_start_lba]
+    mov [current_lba], eax
+    mov eax, [sectors_per_cluster]
+    mov [cluster_sectors_remaining], eax
+
+.file_sector:
+    cmp dword [file_sectors_remaining], 0
+    je .kernel_loaded
+
+    mov eax, [current_lba]
+    mov bx, [kernel_dest_offset]
+    mov dx, [kernel_dest_segment]
+    mov es, dx
+    call read_sector
+    jc .failed
+
+    add word [kernel_dest_offset], 512
+    jnc .no_segment_wrap
+    add word [kernel_dest_segment], 0x1000
+.no_segment_wrap:
+    inc dword [current_lba]
+    dec dword [file_sectors_remaining]
+    dec dword [cluster_sectors_remaining]
+    jnz .file_sector
+
+    cmp dword [file_sectors_remaining], 0
+    je .kernel_loaded
+
+    mov eax, [current_cluster]
+    call fat_next_cluster
+    jc .failed
+    cmp eax, 0x0FFFFFF8
+    jae .failed
+    cmp eax, 2
+    jb .failed
+    mov [current_cluster], eax
+    jmp .file_cluster
+
+.kernel_loaded:
+    cmp dword [KERNEL_BUFFER_SEGMENT * 16], 0x464C457F
+    jne .failed
+    cmp byte [KERNEL_BUFFER_SEGMENT * 16 + 4], 2
+    jne .failed
+    cmp byte [KERNEL_BUFFER_SEGMENT * 16 + 5], 1
+    jne .failed
+    cmp word [KERNEL_BUFFER_SEGMENT * 16 + 18], 0x003E
+    jne .failed
+    clc
+    ret
+
+.failed:
+    stc
+    ret
 
 enable_a20:
     in al, 0x92
@@ -324,6 +717,16 @@ cpu_error:
     call print_string
     jmp halt
 
+disk_error:
+    mov si, disk_error_message
+    call print_string
+    jmp halt
+
+kernel_error:
+    mov si, kernel_error_message
+    call print_string
+    jmp halt
+
 vbe_error:
     mov si, vbe_error_message
     call print_string
@@ -379,10 +782,46 @@ cpu_message db 'CPU supports PAE, MSR and long mode.', 13, 10, 0
 e820_error_message db 'BIOS E820 memory map collection failed.', 13, 10, 0
 cpu_error_message db 'CPU lacks required x86-64 features.', 13, 10, 0
 vbe_message db 'VBE linear framebuffer enabled.', 13, 10, 0
+disk_error_message db 'BIOS disk services unavailable.', 13, 10, 0
+kernel_message db 'FAT32 kernel ELF loaded.', 13, 10, 0
+kernel_error_message db 'FAT32 kernel ELF load failed.', 13, 10, 0
 vbe_error_message db 'No supported VBE 32-bit linear framebuffer mode.', 13, 10, 0
 newline db 13, 10, 0
 hex_digits db '0123456789ABCDEF'
 a20_result db 0
+boot_drive db 0
+edd_supported db 0
+disk_retries db 0
+sectors_per_track dw 0
+head_count dw 0
+read_lba dd 0
+chs_sector db 0
+chs_head db 0
+chs_cylinder dw 0
+reserved_sectors dd 0
+fat_count dd 0
+fat_size dd 0
+hidden_sectors dd 0
+fat_start_lba dd 0
+data_start_lba dd 0
+fat_sector_lba dd 0
+fat_entry_offset dw 0
+current_cluster dd 0
+current_lba dd 0
+cluster_sectors_remaining dd 0
+dir_scan_offset dw 0
+kernel_file_size dd 0
+file_sectors_remaining dd 0
+kernel_dest_segment dw 0
+kernel_dest_offset dw 0
+kernel_name db 'ANGOS   ELF'
+disk_address_packet:
+    db 0x10
+    db 0
+    dw 1
+    dw 0
+    dw 0
+    dq 0
 vbe_mode_list_offset dw 0
 vbe_mode_list_segment dw 0
 vbe_modes_remaining dw 0
