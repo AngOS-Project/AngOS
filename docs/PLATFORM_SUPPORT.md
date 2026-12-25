@@ -23,7 +23,7 @@ Support status:
 |---|---|---|
 | UEFI x86-64 | Supported | AngOS's own Tosaithe UEFI bootloader is the current boot path. |
 | UEFI IA-32 | Planned | Requires a separate IA-32 UEFI loader and a verified 32-bit handoff. |
-| Legacy BIOS | Not supported | No supported BIOS boot path is currently provided. |
+| Legacy BIOS | Partial | An AngOS-owned two-stage BIOS disk loader is under development. It currently loads and executes a second-stage stub; kernel loading and TSBP handoff are not implemented. |
 | UEFI IA-64 | Planned | Requires a dedicated IA-64 loader and kernel handoff. |
 | Legacy 16-bit boot | Planned | Depends on a future x86-16 implementation. |
 
