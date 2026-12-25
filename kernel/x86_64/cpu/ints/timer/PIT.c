@@ -1,6 +1,6 @@
 #include <types.h>
 #include <cpu/IDT.h>
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 
 #define CHAN0 0x40
 #define CMD   0x43
