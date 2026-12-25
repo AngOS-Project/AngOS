@@ -26,6 +26,5 @@ bool x86_init_foundation(const tosaithe_loader_data *loader_data)
     if (!x86_paging_init(loader_data))
         return false;
 
-    init_malloc();
     return x86_pit_init();
 }
