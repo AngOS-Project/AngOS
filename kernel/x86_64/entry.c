@@ -187,12 +187,18 @@ static void shell_change_directory(const char *argument) {
     while (argument[length] && argument[length] != ' ' &&
            argument[length] != '\t')
         ++length;
-    if (argument[length]) {
+    const char *tail = argument + length;
+    while (*tail == ' ' || *tail == '\t')
+        ++tail;
+    if (*tail || length >= 128) {
         terminal_write("cd: expected one directory path\n");
         return;
     }
+    char requested[128];
+    memcpy(requested, argument, length);
+    requested[length] = '\0';
     char target[128];
-    if (!shell_resolve_path(argument, target, sizeof(target))) {
+    if (!shell_resolve_path(requested, target, sizeof(target))) {
         terminal_write("cd: invalid or overly long path\n");
         return;
     }
