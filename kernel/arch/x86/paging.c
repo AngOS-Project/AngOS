@@ -22,6 +22,16 @@ static bool paging_ready;
 
 extern bool x86_load_page_directory(u32 *directory);
 
+static bool x86_paging_supported(void) {
+    u32 a, b, c, d;
+    __asm__ volatile(
+        "cpuid"
+        : "=a"(a), "=b"(b), "=c"(c), "=d"(d)
+        : "a"(1U), "c"(0U)
+    );
+    return (d & (1U << 3)) != 0;
+}
+
 static bool address_valid(u64 address) {
     return address < X86_PHYSICAL_LIMIT;
 }
@@ -129,7 +139,7 @@ bool x86_paging_unmap_page(void *virtual_address) {
 }
 
 bool x86_paging_init(const tosaithe_loader_data *loader_data) {
-    if (paging_ready || !loader_data ||
+    if (paging_ready || !x86_paging_supported() || !loader_data ||
         !loader_data->kern_map || !loader_data->kern_map_entries)
         return false;
 
