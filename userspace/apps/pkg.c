@@ -76,7 +76,12 @@ static int parse(char *text,manifest *m) {
 }
 static int installed(const char *name) {
     char p[256]; ang_file_info i;
-    return path(p,"/vol/A/PKG/",name,".PKG")&&ang_stat(p,&i)==0;
+    return path(p,"/vol/A/PKG/",name,".PKG")&&
+        ang_stat(p,&i)==0&&i.type==ANG_FILE;
+}
+static int record_name(const char *name) {
+    size_t n=ang_strlen(name);
+    return n>4&&same(name+n-4,".PKG");
 }
 static int deps(const char *s,int check,const char *target) {
     if(!s||!*s) return 1;
@@ -113,7 +118,7 @@ static int remove_package(const char *name) {
     int dir=ang_opendir("/vol/A/PKG"); if(dir<0) return 1;
     ang_dir_entry e; int r,blocked=0;
     while((r=ang_readdir(dir,&e))>0) {
-        if(e.type!=ANG_FILE) continue;
+        if(e.type!=ANG_FILE||!record_name(e.name)) continue;
         char p[256],raw[1024],text[1024];
         if(!path(p,"/vol/A/PKG/",e.name,"")) { blocked=1; break; }
         int n=read_all(p,raw,sizeof(raw)); if(n<=0) { blocked=1; break; }
@@ -123,12 +128,19 @@ static int remove_package(const char *name) {
         if(!same(m.name,name)&&!deps(m.depends,0,name)) { blocked=1; break; }
     }
     if(ang_close(dir)||r<0||blocked) return 1;
-    char exe[256],record[256];
-    if(!path(exe,"/vol/A/",name,".ELF")||!path(record,"/vol/A/PKG/",name,".PKG")) return 1;
-    if(ang_remove(exe)) return 1;
-    return ang_remove(record)!=0;
+    char exe[256],record[256],raw[1024];
+    if(!path(exe,"/vol/A/",name,".ELF")||
+       !path(record,"/vol/A/PKG/",name,".PKG")) return 1;
+    int length=read_all(record,raw,sizeof(raw));
+    if(length<=0||ang_remove(record)) return 1;
+    if(ang_remove(exe)==0) return 0;
+    int fd=ang_open(record,ANG_WRITE|ANG_CREATE);
+    if(fd<0) return 1;
+    write_all(fd,raw,(size_t)length);
+    ang_close(fd);
+    return 1;
 }
-static int usage(void) { ang_puts("Usage: pkg install <manifest> | remove <name> | list | info <name>"); return 1; }
+static int usage(void) { ang_puts("Usage: package install <manifest> | remove <name> | list | info <name>"); return 1; }
 int main(int argc,char **argv) {
     if(argc<2) return usage();
     if(same(argv[1],"install")&&argc==3) return install(argv[2]);
@@ -140,7 +152,8 @@ int main(int argc,char **argv) {
     if(same(argv[1],"list")&&argc==2) {
         int d=ang_opendir("/vol/A/PKG"); if(d<0) return 1;
         ang_dir_entry e; int r;
-        while((r=ang_readdir(d,&e))>0) if(e.type==ANG_FILE) ang_puts(e.name);
+        while((r=ang_readdir(d,&e))>0)
+            if(e.type==ANG_FILE&&record_name(e.name)) ang_puts(e.name);
         return ang_close(d)||r<0;
     }
     return usage();
