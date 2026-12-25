@@ -58,6 +58,10 @@ jobs:
         run: make x86-16-check
       - name: Link IA-32 kernel foundation
         run: make ia32-kernel
+      - name: Build IA-32 UEFI loader
+        run: |
+          make ia32-uefi-loader
+          objdump -f build/BOOTIA32.EFI | grep -q 'pei-i386'
       - name: Verify IA-32 ELF image
         run: |
           readelf -h build/AngOS-IA32.elf | grep -q 'Class:.*ELF32'
