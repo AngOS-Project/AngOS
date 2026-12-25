@@ -108,7 +108,7 @@ arch-x86_64-check:
 	nasm -f elf64 kernel/arch/x86_64/paging.asm -o $(BUILD)/arch-check/x86_64/paging_asm.o
 
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 arch-check arch-x86-check arch-x86_64-check test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-timer test-irq test-task test-elf64 test-process
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 arch-check arch-x86-check arch-x86_64-check test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-timer test-irq test-pic test-task test-elf64 test-process
 
 all: kernel uefi
 
@@ -244,6 +244,11 @@ test-irq:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -mgeneral-regs-only -Ikernel/include kernel/arch/x86/common/irq.c tools/irq-tests/irq_test.c -o $(BUILD)/irq_test.exe
 	$(BUILD)/irq_test.exe
+
+test-pic:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -mgeneral-regs-only -Ikernel/include kernel/arch/x86/common/pic.c tools/pic-tests/pic_test.c -o $(BUILD)/pic_test.exe
+	$(BUILD)/pic_test.exe
 
 test-task:
 	@mkdir -p $(BUILD)
