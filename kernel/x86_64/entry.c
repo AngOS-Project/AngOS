@@ -101,27 +101,130 @@ static const char *strchr_local(const char *s, int c) {
     }
 }
 
+static char shell_current_directory[120];
+
+static bool shell_resolve_path(
+    const char *input,
+    char *output,
+    size_t capacity
+) {
+    if (!input || !output || capacity < 4)
+        return false;
+
+    char combined[256];
+    size_t length = 0;
+    bool absolute = input[0] == '/' || input[0] == '\\';
+
+    if (!absolute && shell_current_directory[0]) {
+        while (shell_current_directory[length]) {
+            if (length >= sizeof(combined) - 2)
+                return false;
+            combined[length] = shell_current_directory[length];
+            ++length;
+        }
+        if (input[0] && length)
+            combined[length++] = '/';
+    }
+
+    size_t i = 0;
+    while (input[i]) {
+        if (length >= sizeof(combined) - 1)
+            return false;
+        combined[length++] = input[i++];
+    }
+    combined[length] = '\0';
+
+    size_t segment_starts[64];
+    size_t segment_count = 0;
+    size_t out = 3;
+    output[0] = '|';
+    output[1] = 'A';
+    output[2] = '/';
+
+    i = 0;
+    while (i < length) {
+        while (combined[i] == '/' || combined[i] == '\\')
+            ++i;
+        size_t start = i;
+        while (combined[i] && combined[i] != '/' && combined[i] != '\\')
+            ++i;
+        size_t segment_length = i - start;
+        if (!segment_length)
+            continue;
+        if (segment_length == 1 && combined[start] == '.')
+            continue;
+        if (segment_length == 2 && combined[start] == '.' &&
+            combined[start + 1] == '.') {
+            if (segment_count) {
+                out = segment_starts[--segment_count];
+                if (out > 3)
+                    --out;
+            }
+            continue;
+        }
+        if (segment_count >= sizeof(segment_starts) / sizeof(segment_starts[0]) ||
+            out + segment_length + (i < length ? 1 : 0) >= capacity)
+            return false;
+        segment_starts[segment_count++] = out;
+        if (out > 3)
+            output[out++] = '/';
+        for (size_t j = 0; j < segment_length; ++j) {
+            char ch = combined[start + j];
+            if ((u8)ch < 32 || ch == ':' || ch == '|')
+                return false;
+            output[out++] = ch;
+        }
+    }
+    output[out] = '\0';
+    return true;
+}
+
+static void shell_change_directory(const char *argument) {
+    char path[128];
+    if (!argument)
+        argument = "";
+    while (*argument == ' ' || *argument == '\\t')
+        ++argument;
+    size_t length = 0;
+    while (argument[length] && argument[length] != ' ' &&
+           argument[length] != '\\t')
+        ++length;
+    if (argument[length]) {
+        terminal_write("cd: expected one directory path\\n");
+        return;
+    }
+    char target[128];
+    if (!shell_resolve_path(argument, target, sizeof(target))) {
+        terminal_write("cd: invalid or overly long path\\n");
+        return;
+    }
+    DIR *directory = opendir(target);
+    if (!directory) {
+        terminal_write("cd: directory not found\\n");
+        return;
+    }
+    closedir(directory);
+    size_t target_length = 0;
+    while (target[3 + target_length])
+        ++target_length;
+    if (target_length >= sizeof(shell_current_directory)) {
+        terminal_write("cd: path is too long\\n");
+        return;
+    }
+    memcpy(shell_current_directory, target + 3, target_length + 1);
+    terminal_write("cd: ");
+    terminal_write(shell_current_directory[0] ? shell_current_directory : "/");
+    terminal_write("\\n");
+}
+
 static void shell_ls(
     const char *argument
 ) {
     char path[128];
-
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-
-    u32 i = 0;
-
-    while (argument[i] &&
-           i < sizeof(path) - 4) {
-
-        path[i + 3] =
-            argument[i];
-
-        ++i;
+    if (!shell_resolve_path(argument, path, sizeof(path))) {
+        terminal_write("list: invalid or overly long path\\n");
+        return;
     }
-
-    path[i + 3] = '\0';
 
     DIR *dir =
         opendir(path);
@@ -163,23 +266,10 @@ static void shell_stat(
     }
 
     char path[128];
-
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-
-    u32 i = 0;
-
-    while (argument[i] &&
-           i < sizeof(path) - 4) {
-
-        path[i + 3] =
-            argument[i];
-
-        ++i;
+    if (!shell_resolve_path(argument, path, sizeof(path))) {
+        terminal_write("status: invalid or overly long path\\n");
+        return;
     }
-
-    path[i + 3] = '\0';
 
     terminal_write("Name: ");
     terminal_write(argument);
@@ -295,12 +385,11 @@ static void shell_nw(const char *argument) {
         return;
     }
 
-    char path[16];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, argument, length);
-    path[length + 3] = '\0';
+    char path[128];
+    if (!shell_resolve_path(argument, path, sizeof(path))) {
+        terminal_write("new: invalid or overly long path\\n");
+        return;
+    }
 
     FILE *existing = fopen(path, FOPEN_READ);
     if (existing) {
@@ -410,10 +499,10 @@ static void shell_rm(const char *argument) {
     }
 
     char path[128];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, filename, length + 1);
+    if (!shell_resolve_path(filename, path, sizeof(path))) {
+        terminal_write("remove: invalid or overly long path\\n");
+        return;
+    }
 
     int result = fremove(path);
 
@@ -493,10 +582,10 @@ static void shell_newdirectory(const char *argument) {
     }
 
     char path[128];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, directory_name, length + 1);
+    if (!shell_resolve_path(directory_name, path, sizeof(path))) {
+        terminal_write("newdirectory: invalid or overly long path\\n");
+        return;
+    }
 
     int result = fnewdirectory(path);
 
@@ -578,10 +667,10 @@ static void shell_removedirectory(const char *argument) {
     }
 
     char path[128];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, directory_name, length + 1);
+    if (!shell_resolve_path(directory_name, path, sizeof(path))) {
+        terminal_write("removedirectory: invalid or overly long path\\n");
+        return;
+    }
 
     int result = fremovedirectory(path);
 
@@ -689,10 +778,10 @@ static void shell_rename(const char *argument) {
     }
 
     char path[128];
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-    memcpy(path + 3, source_name, source_length + 1);
+    if (!shell_resolve_path(source_name, path, sizeof(path))) {
+        terminal_write("rename: invalid or overly long source path\\n");
+        return;
+    }
 
     int result = frename(path, new_name);
 
@@ -796,15 +885,11 @@ static void shell_cp(const char *argument) {
         return;
     }
 
-    source_path[0] = '|';
-    source_path[1] = 'A';
-    source_path[2] = '/';
-    memcpy(source_path + 3, source_name, source_length + 1);
-
-    destination_path[0] = '|';
-    destination_path[1] = 'A';
-    destination_path[2] = '/';
-    memcpy(destination_path + 3, destination_name, destination_length + 1);
+    if (!shell_resolve_path(source_name, source_path, sizeof(source_path)) ||
+        !shell_resolve_path(destination_name, destination_path, sizeof(destination_path))) {
+        terminal_write("copy: invalid or overly long path\\n");
+        return;
+    }
 
     DIR *source_dir = opendir(source_path);
     if (source_dir) {
@@ -1113,16 +1198,11 @@ static void shell_ed(const char *argument) {
         }
     }
 
-    char path[16];
-
-    path[0] = '|';
-    path[1] = 'A';
-    path[2] = '/';
-
-    for (u32 i = 0; i < filename_length; ++i)
-        path[i + 3] = filename[i];
-
-    path[filename_length + 3] = '\0';
+    char path[128];
+    if (!shell_resolve_path(filename, path, sizeof(path))) {
+        terminal_write("edit: invalid or overly long path\\n");
+        return;
+    }
 
     FILE *fp = fopen(path, 0);
 
@@ -2677,22 +2757,10 @@ void execute_command(const char *cmd) {
 
         char path[128];
 
-        path[0] = '|';
-        path[1] = 'A';
-        path[2] = '/';
-
-        u32 i = 0;
-
-        while (name[i] &&
-               i < sizeof(path) - 4) {
-
-            path[i + 3] =
-                name[i];
-
-            ++i;
+        if (!shell_resolve_path(name, path, sizeof(path))) {
+            terminal_write("cat: invalid or overly long path\\n");
+            return;
         }
-
-        path[i + 3] = '\0';
 
         FILE *fp =
             fopen(path, 0);
