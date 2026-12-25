@@ -287,7 +287,9 @@ FILE *fopen(char *path, u8 flags) {
         write_capacity = initial_size;
         if (!(mode & FOPEN_TRUNCATE)) {
             size_t loaded = 0;
-            if (!found || !fat_node_read(filesystem, &node, 0, write_buffer, initial_size, &loaded) || loaded != initial_size) {
+            if (!found ||
+                !fat_node_read(filesystem, &node, 0, write_buffer, initial_size, &loaded) ||
+                loaded != initial_size) {
                 free(write_buffer);
                 goto fail;
             }
