@@ -74,6 +74,21 @@ static x86_page_table *split_large_page(u32 directory_index) {
     return table;
 }
 
+static void discard_page_directory(void) {
+    if (!page_directory || paging_active)
+        return;
+
+    for (u32 i = 0; i < 1024; ++i) {
+        u32 entry = page_directory[i];
+        if ((entry & X86_PAGE_PRESENT) && !(entry & X86_PAGE_LARGE))
+            phys_page_free((void *)(uintptr_t)(entry & X86_PAGE_MASK));
+    }
+
+    phys_page_free(page_directory);
+    page_directory = 0;
+    paging_ready = false;
+}
+
 static bool map_page_internal(u64 physical, u64 virtual_address) {
     if (!paging_ready || !address_valid(physical) ||
         !address_valid(virtual_address) ||
@@ -177,24 +192,18 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
             virtual_address >= X86_PHYSICAL_LIMIT ||
             length > X86_PHYSICAL_LIMIT - physical ||
             length > X86_PHYSICAL_LIMIT - virtual_address) {
-            paging_ready = false;
-            phys_page_free(page_directory);
-            page_directory = 0;
+            discard_page_directory();
             return false;
         }
 
         u64 offset = physical & (X86_PAGE_SIZE - 1U);
         if ((virtual_address & (X86_PAGE_SIZE - 1U)) != offset) {
-            paging_ready = false;
-            phys_page_free(page_directory);
-            page_directory = 0;
+            discard_page_directory();
             return false;
         }
 
         if (physical < offset || virtual_address < offset) {
-            paging_ready = false;
-            phys_page_free(page_directory);
-            page_directory = 0;
+            discard_page_directory();
             return false;
         }
 
@@ -207,18 +216,14 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
             u64 current_physical = physical + page;
             if (current_virtual != current_physical &&
                 !map_page_internal(current_physical, current_virtual)) {
-                paging_ready = false;
-                phys_page_free(page_directory);
-                page_directory = 0;
+                discard_page_directory();
                 return false;
             }
         }
     }
 
     if (!x86_load_page_directory((u32 *)page_directory)) {
-        paging_ready = false;
-        phys_page_free(page_directory);
-        page_directory = 0;
+        discard_page_directory();
         return false;
     }
 
