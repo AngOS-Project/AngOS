@@ -2362,6 +2362,21 @@ void execute_command(const char *cmd) {
     char expanded_command[128];
     cmd = shell_expand_first_word(cmd, expanded_command, sizeof(expanded_command), false);
 
+    const char *argument = cmd;
+    while (*argument && *argument != ' ' && *argument != '\t') ++argument;
+    size_t command_length = (size_t)(argument - cmd);
+    while (*argument == ' ' || *argument == '\t') ++argument;
+    const char *no_args[] = {"cls", "ver", "disk", "diskread", "diskinit", "fstest", "fat", "fatls", "pd"};
+    if (*argument) {
+        for (u64 n = 0; n < sizeof(no_args) / sizeof(no_args[0]); ++n) {
+            size_t length = 0;
+            while (no_args[n][length]) ++length;
+            if (length == command_length && starts_with_local(cmd, no_args[n])) {
+                shell_help(no_args[n]);
+                return;
+            }
+        }
+    }
     if (strcmp_local(cmd, "delete") == 0 || strcmp_local(cmd, "del") == 0) {
         shell_help("rm");
         return;
