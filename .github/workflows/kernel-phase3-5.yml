@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make
+        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils
       - name: Test physical memory management
         run: make test-memory
       - name: Test kernel heap
@@ -56,5 +56,10 @@ jobs:
         run: make arch-check
       - name: Link IA-32 kernel foundation
         run: make ia32-kernel
+      - name: Verify IA-32 ELF image
+        run: |
+          readelf -h build/AngOS-IA32.elf | grep -q 'Class:.*ELF32'
+          readelf -h build/AngOS-IA32.elf | grep -q 'Machine:.*Intel 80386'
+          readelf -lW build/AngOS-IA32.elf
       - name: Build kernel
         run: make kernel
