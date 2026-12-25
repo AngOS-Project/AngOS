@@ -336,14 +336,14 @@ print_string:
     push ax
     push bx
     push si
+    mov dx, 0x00E9
+    out dx, al
     mov ah, 0x0E
     mov bx, 0x0007
     int 0x10
     pop si
     pop bx
     pop ax
-    mov dx, 0x00E9
-    out dx, al
     jmp print_string
 .done:
     ret
