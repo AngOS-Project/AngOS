@@ -65,3 +65,7 @@ jobs:
           readelf -lW build/AngOS-IA32.elf
       - name: Build kernel
         run: make kernel
+      - name: Build x86-64 UEFI loader
+        run: |
+          make uefi CXX=clang++ EFICFLAGS="--target=x86_64-pc-windows-msvc -ffreestanding -fbuiltin -fshort-wchar -mno-red-zone -fno-stack-protector -fno-stack-check -fpie"
+          objdump -f build/AngOS.efi | grep -q 'pei-x86-64'
