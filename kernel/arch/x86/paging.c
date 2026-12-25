@@ -14,6 +14,9 @@
 #define X86_PAGE_PRESENT 0x001U
 #define X86_PAGE_WRITE 0x002U
 #define X86_PAGE_LARGE 0x080U
+#define X86_PAGE_GLOBAL 0x100U
+#define X86_LARGE_PAGE_PAT 0x1000U
+#define X86_PAGE_TABLE_FLAGS 0x07FU
 #define X86_LARGE_PAGE_SIZE 0x400000U
 #define X86_LARGE_PAGE_MASK 0xFFC00000U
 #define X86_PHYSICAL_LIMIT 0x100000000ULL
@@ -77,12 +80,14 @@ static x86_page_table *split_large_page(u32 directory_index) {
         return 0;
 
     u32 base = entry & X86_LARGE_PAGE_MASK;
-    u32 flags = entry & (X86_PAGE_PRESENT | X86_PAGE_WRITE);
+    u32 flags = entry & (X86_PAGE_TABLE_FLAGS | X86_PAGE_GLOBAL);
+    if (entry & X86_LARGE_PAGE_PAT)
+        flags |= X86_PAGE_LARGE;
     for (u32 i = 0; i < 1024; ++i)
         table->entries[i] = (base + i * X86_PAGE_SIZE) | flags;
 
     page_directory[directory_index] =
-        (u32)(uintptr_t)table | X86_PAGE_PRESENT | X86_PAGE_WRITE;
+        (u32)(uintptr_t)table | (entry & 0x007U);
     if (paging_active) {
         void *address = (void *)(uintptr_t)(directory_index << 22);
         __asm__ volatile("invlpg (%0)" :: "r"(address) : "memory");
