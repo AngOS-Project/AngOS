@@ -149,9 +149,15 @@ print_string:
     lodsb
     test al, al
     jz .done
+    push ax
+    push bx
+    push si
     mov ah, 0x0E
     mov bx, 0x0007
     int 0x10
+    pop si
+    pop bx
+    pop ax
     jmp print_string
 .done:
     ret
@@ -160,12 +166,18 @@ print_hex16:
     mov cx, 4
 .hex_digit:
     rol ax, 4
+    push ax
+    push bx
+    push cx
     mov bx, ax
     and bx, 0x000F
     mov al, [hex_digits + bx]
     mov ah, 0x0E
     mov bx, 0x0007
     int 0x10
+    pop cx
+    pop bx
+    pop ax
     loop .hex_digit
     ret
 
