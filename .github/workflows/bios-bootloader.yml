@@ -1,0 +1,30 @@
+name: BIOS bootloader
+
+on:
+  push:
+    paths:
+      - "bootloader/bios/**"
+      - "tools/make_bios_test_disk.py"
+      - "tools/test_bios_boot.py"
+      - "Makefile"
+      - ".github/workflows/bios-bootloader.yml"
+  pull_request:
+    paths:
+      - "bootloader/bios/**"
+      - "tools/make_bios_test_disk.py"
+      - "tools/test_bios_boot.py"
+      - "Makefile"
+      - ".github/workflows/bios-bootloader.yml"
+
+jobs:
+  bios-boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install BIOS build and emulation tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld make nasm qemu-system-x86
+      - name: Build BIOS boot image
+        run: make bios-image
+      - name: Boot image in QEMU
+        run: make test-bios QEMU=qemu-system-x86_64
