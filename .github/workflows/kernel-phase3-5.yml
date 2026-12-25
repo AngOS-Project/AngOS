@@ -38,6 +38,8 @@ jobs:
         run: make test-scheduler
       - name: Test timer sleep behavior
         run: make test-timer
+      - name: Test shared IRQ dispatch
+        run: make test-irq
       - name: Test task lifecycle
         run: make test-task
       - name: Test ELF64 validation
