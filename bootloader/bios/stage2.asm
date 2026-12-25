@@ -3,6 +3,8 @@ ORG 0x8000
 
 E820_BUFFER equ 0x5000
 E820_COUNT equ 0x4FF0
+VBE_CONTROLLER equ 0x6000
+VBE_MODE_INFO equ 0x6200
 E820_MAX_ENTRIES equ 128
 SMAP_SIGNATURE equ 0x534D4150
 
@@ -39,6 +41,11 @@ start:
     jc cpu_error
 
     mov si, cpu_message
+    call print_string
+
+    call setup_vbe
+    jc vbe_error
+    mov si, vbe_message
     call print_string
 
 halt:
@@ -147,6 +154,117 @@ collect_e820:
     stc
     ret
 
+setup_vbe:
+    mov dword [VBE_CONTROLLER], 0x32454256
+    xor ax, ax
+    mov es, ax
+    mov di, VBE_CONTROLLER
+    mov ax, 0x4F00
+    int 0x10
+    cmp ax, 0x004F
+    jne .failed
+    cmp dword [VBE_CONTROLLER], 0x41534556
+    jne .failed
+
+    mov ax, [VBE_CONTROLLER + 14]
+    mov [vbe_mode_list_offset], ax
+    mov ax, [VBE_CONTROLLER + 16]
+    mov [vbe_mode_list_segment], ax
+    mov word [vbe_modes_remaining], 256
+
+.next_mode:
+    cmp word [vbe_modes_remaining], 0
+    je .failed
+
+    mov ax, [vbe_mode_list_segment]
+    mov es, ax
+    mov si, [vbe_mode_list_offset]
+    mov bx, [es:si]
+    add word [vbe_mode_list_offset], 2
+    dec word [vbe_modes_remaining]
+    cmp bx, 0xFFFF
+    je .failed
+    mov [vbe_candidate_mode], bx
+
+    xor ax, ax
+    mov es, ax
+    mov di, VBE_MODE_INFO
+    mov cx, [vbe_candidate_mode]
+    mov ax, 0x4F01
+    int 0x10
+    cmp ax, 0x004F
+    jne .next_mode
+
+    mov ax, [VBE_MODE_INFO]
+    and ax, 0x0091
+    cmp ax, 0x0091
+    jne .next_mode
+    cmp byte [VBE_MODE_INFO + 25], 32
+    jne .next_mode
+    cmp byte [VBE_MODE_INFO + 27], 6
+    jne .next_mode
+    cmp word [VBE_MODE_INFO + 18], 640
+    jb .next_mode
+    cmp word [VBE_MODE_INFO + 20], 480
+    jb .next_mode
+    cmp dword [VBE_MODE_INFO + 40], 0
+    je .next_mode
+    cmp byte [VBE_MODE_INFO + 54], 0
+    je .next_mode
+    cmp byte [VBE_MODE_INFO + 56], 0
+    je .next_mode
+    cmp byte [VBE_MODE_INFO + 58], 0
+    je .next_mode
+
+    mov ax, [VBE_MODE_INFO + 18]
+    shl ax, 2
+    cmp [VBE_MODE_INFO + 50], ax
+    jb .next_mode
+
+    mov bx, [vbe_candidate_mode]
+    or bx, 0x4000
+    mov ax, 0x4F02
+    int 0x10
+    cmp ax, 0x004F
+    jne .failed
+
+    mov eax, [VBE_MODE_INFO + 40]
+    mov [vbe_framebuffer_addr], eax
+    mov ax, [VBE_MODE_INFO + 50]
+    mov [vbe_framebuffer_pitch], ax
+    mov ax, [VBE_MODE_INFO + 18]
+    mov [vbe_framebuffer_width], ax
+    mov ax, [VBE_MODE_INFO + 20]
+    mov [vbe_framebuffer_height], ax
+    mov al, [VBE_MODE_INFO + 25]
+    mov [vbe_framebuffer_bpp], al
+    mov al, [VBE_MODE_INFO + 54]
+    mov [vbe_red_mask_size], al
+    mov al, [VBE_MODE_INFO + 55]
+    mov [vbe_red_mask_shift], al
+    mov al, [VBE_MODE_INFO + 56]
+    mov [vbe_green_mask_size], al
+    mov al, [VBE_MODE_INFO + 57]
+    mov [vbe_green_mask_shift], al
+    mov al, [VBE_MODE_INFO + 58]
+    mov [vbe_blue_mask_size], al
+    mov al, [VBE_MODE_INFO + 59]
+    mov [vbe_blue_mask_shift], al
+
+    mov ax, [vbe_framebuffer_pitch]
+    mul word [vbe_framebuffer_height]
+    mov [vbe_framebuffer_size], ax
+    mov [vbe_framebuffer_size + 2], dx
+    add dword [vbe_framebuffer_size], 0x0FFF
+    and dword [vbe_framebuffer_size], 0xFFFFF000
+
+    clc
+    ret
+
+.failed:
+    stc
+    ret
+
 check_cpu_features:
     pushfd
     pop eax
@@ -206,6 +324,11 @@ cpu_error:
     call print_string
     jmp halt
 
+vbe_error:
+    mov si, vbe_error_message
+    call print_string
+    jmp halt
+
 print_string:
     lodsb
     test al, al
@@ -255,8 +378,26 @@ e820_message db 'E820 entries: 0x', 0
 cpu_message db 'CPU supports PAE, MSR and long mode.', 13, 10, 0
 e820_error_message db 'BIOS E820 memory map collection failed.', 13, 10, 0
 cpu_error_message db 'CPU lacks required x86-64 features.', 13, 10, 0
+vbe_message db 'VBE linear framebuffer enabled.', 13, 10, 0
+vbe_error_message db 'No supported VBE 32-bit linear framebuffer mode.', 13, 10, 0
 newline db 13, 10, 0
 hex_digits db '0123456789ABCDEF'
 a20_result db 0
+vbe_mode_list_offset dw 0
+vbe_mode_list_segment dw 0
+vbe_modes_remaining dw 0
+vbe_candidate_mode dw 0
+vbe_framebuffer_addr dd 0
+vbe_framebuffer_size dd 0
+vbe_framebuffer_pitch dw 0
+vbe_framebuffer_width dw 0
+vbe_framebuffer_height dw 0
+vbe_framebuffer_bpp db 0
+vbe_red_mask_size db 0
+vbe_red_mask_shift db 0
+vbe_green_mask_size db 0
+vbe_green_mask_shift db 0
+vbe_blue_mask_size db 0
+vbe_blue_mask_shift db 0
 
 times 8192 - ($ - $$) db 0
