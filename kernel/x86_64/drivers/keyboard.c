@@ -2,8 +2,7 @@
 #include <task.h>
 #include <arch/x86/io.h>
 #include <terminal.h>
-
-extern void piceoi(bool isslave);
+#include <arch/x86/pic.h>
 
 static bool left_shift_pressed = false;
 static bool right_shift_pressed = false;
