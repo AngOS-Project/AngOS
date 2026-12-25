@@ -62,11 +62,15 @@ read_chs:
     and cl, 0x3F
     xor ch, ch
     mov [sectors_per_track], cx
+    cmp word [sectors_per_track], 0
+    je .failed
 
     xor ax, ax
     mov al, dh
     inc ax
     mov [head_count], ax
+    cmp word [head_count], 0
+    je .failed
 
     mov ax, STAGE2_LOAD_SEGMENT
     mov es, ax
