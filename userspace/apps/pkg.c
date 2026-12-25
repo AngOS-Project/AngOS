@@ -76,7 +76,12 @@ static int parse(char *text,manifest *m) {
 }
 static int installed(const char *name) {
     char p[256]; ang_file_info i;
-    return path(p,"/vol/A/PKG/",name,".PKG")&&ang_stat(p,&i)==0;
+    return path(p,"/vol/A/PKG/",name,".PKG")&&
+        ang_stat(p,&i)==0&&i.type==ANG_FILE;
+}
+static int record_name(const char *name) {
+    size_t n=ang_strlen(name);
+    return n>4&&same(name+n-4,".PKG");
 }
 static int deps(const char *s,int check,const char *target) {
     if(!s||!*s) return 1;
@@ -140,7 +145,8 @@ int main(int argc,char **argv) {
     if(same(argv[1],"list")&&argc==2) {
         int d=ang_opendir("/vol/A/PKG"); if(d<0) return 1;
         ang_dir_entry e; int r;
-        while((r=ang_readdir(d,&e))>0) if(e.type==ANG_FILE) ang_puts(e.name);
+        while((r=ang_readdir(d,&e))>0)
+            if(e.type==ANG_FILE&&record_name(e.name)) ang_puts(e.name);
         return ang_close(d)||r<0;
     }
     return usage();
