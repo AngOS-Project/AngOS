@@ -1,3 +1,7 @@
+#if !defined(__i386__)
+#error This file requires 32-bit x86
+#endif
+
 #include <arch/context.h>
 
 arch_stack_pointer arch_context_init(void *stack, size_t stack_size, void (*entry)(void)) {
