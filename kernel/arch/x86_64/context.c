@@ -1,3 +1,7 @@
+#if !defined(__x86_64__)
+#error This file requires x86-64
+#endif
+
 #include <arch/context.h>
 
 arch_stack_pointer arch_context_init(void *stack, size_t stack_size, void (*entry)(void)) {
