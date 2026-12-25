@@ -106,7 +106,7 @@ arch-x86_64-check:
 	nasm -f elf64 kernel/arch/x86_64/paging.asm -o $(BUILD)/arch-check/x86_64/paging_asm.o
 
 
-.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 arch-check arch-x86-check arch-x86_64-check test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-task test-elf64 test-process
+.PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 arch-check arch-x86-check arch-x86_64-check test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-timer test-task test-elf64 test-process
 
 all: kernel uefi
 
@@ -232,6 +232,11 @@ test-scheduler:
 	@mkdir -p $(BUILD)
 	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include -Ikernel/process kernel/process/scheduler_core.c tools/scheduler-tests/scheduler_core_test.c -o $(BUILD)/scheduler_core_test.exe
 	$(BUILD)/scheduler_core_test.exe
+
+test-timer:
+	@mkdir -p $(BUILD)
+	$(CC) -std=c11 -Wall -Wextra -Werror -Ikernel/include kernel/time/timer.c tools/timer-tests/timer_test.c -o $(BUILD)/timer_test.exe
+	$(BUILD)/timer_test.exe
 
 test-task:
 	@mkdir -p $(BUILD)
