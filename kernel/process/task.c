@@ -3,6 +3,7 @@
 #include <string.h>
 #include <task.h>
 #include <arch/interrupts.h>
+#include <arch/context.h>
 #include <syscall.h>
 #include <process.h>
 #include <memory/paging.h>
@@ -13,7 +14,7 @@ typedef struct {
     task_state state;
     u64 switches;
     u64 rflags;
-    u64 stack_pointer;
+    arch_stack_pointer stack_pointer;
     void *stack_allocation;
     size_t stack_size;
     task_entry entry;
@@ -25,8 +26,6 @@ static task_record task_table[TASK_MAX_COUNT];
 static u32 current_task;
 static u64 next_task_id = 1;
 static bool task_system_ready;
-
-extern void task_context_switch(u64 *old_stack_pointer, u64 new_stack_pointer);
 
 
 
@@ -88,7 +87,7 @@ static bool task_switch(bool requeue_current) {
     ++next_task->switches;
     current_task = next;
 
-    task_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
+    arch_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
     task_reap_finished();
     arch_flags_restore(task_table[current_task].rflags);
     return true;
@@ -149,24 +148,14 @@ u64 task_create(task_entry entry, void *argument, size_t stack_size) {
     if (!stack)
         return 0;
 
-    u64 top = ((u64)stack + stack_size) & ~(u64)15U;
-    top -= sizeof(u64);
-    u64 *saved = (u64 *)top;
-
-    *--saved = (u64)task_bootstrap;
-    *--saved = 0;
-    *--saved = 0;
-    *--saved = 0;
-    *--saved = 0;
-    *--saved = 0;
-    *--saved = 0;
+    arch_stack_pointer saved = arch_context_init(stack, stack_size, task_bootstrap);
 
     task_record *task = &task_table[slot];
     memset(task, 0, sizeof(*task));
     task->id = next_task_id++;
     task->state = TASK_READY;
     task->rflags = task_read_flags();
-    task->stack_pointer = (u64)saved;
+    task->stack_pointer = saved;
     task->stack_allocation = stack;
     task->stack_size = stack_size;
     task->entry = entry;
