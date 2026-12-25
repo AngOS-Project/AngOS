@@ -3,7 +3,7 @@
 arch_interrupt_state arch_interrupt_save(void) {
     u32 state;
     __asm__ volatile("pushfl; popl %0; cli" : "=r"(state) :: "memory");
-    return (arch_interrupt_state)state;
+    return state;
 }
 
 void arch_interrupt_restore(arch_interrupt_state state) {
@@ -12,24 +12,14 @@ void arch_interrupt_restore(arch_interrupt_state state) {
 }
 
 u64 arch_flags_read(void) {
-    u64 flags;
-#if defined(__x86_64__)
-    __asm__ volatile("pushfq; popq %0" : "=r"(flags));
-#else
-    u32 flags32;
-    __asm__ volatile("pushfl; popl %0" : "=r"(flags32));
-    flags = flags32;
-#endif
+    u32 flags;
+    __asm__ volatile("pushfl; popl %0" : "=r"(flags));
     return flags;
 }
 
 void arch_flags_restore(u64 flags) {
-#if defined(__x86_64__)
-    __asm__ volatile("pushq %0; popfq" :: "r"(flags) : "memory", "cc");
-#else
-    u32 flags32 = (u32)flags;
-    __asm__ volatile("pushl %0; popfl" :: "r"(flags32) : "memory", "cc");
-#endif
+    u32 state = (u32)flags;
+    __asm__ volatile("pushl %0; popfl" :: "r"(state) : "memory", "cc");
 }
 
 void arch_halt(void) {
