@@ -83,6 +83,7 @@ arch-x86-check:
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/interrupts.c -o $(BUILD)/arch-check/x86/interrupts.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/gdt.c -o $(BUILD)/arch-check/x86/gdt.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/idt.c -o $(BUILD)/arch-check/x86/idt.o
+	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/init.c -o $(BUILD)/arch-check/x86/init.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/pit.c -o $(BUILD)/arch-check/x86/pit.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/io.c -o $(BUILD)/arch-check/x86/io.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/common/pic.c -o $(BUILD)/arch-check/x86/pic.o
