@@ -86,7 +86,9 @@ arch-x86-check:
 	@mkdir -p $(BUILD)/arch-check/x86
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/interrupts.c -o $(BUILD)/arch-check/x86/interrupts.o
 	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/context.c -o $(BUILD)/arch-check/x86/context.o
+	$(CC) --target=i386-unknown-elf -m32 $(ARCH_CHECK_CFLAGS) -c kernel/arch/x86/paging.c -o $(BUILD)/arch-check/x86/paging.o
 	nasm -f elf32 kernel/arch/x86/context.asm -o $(BUILD)/arch-check/x86/context_asm.o
+	nasm -f elf32 kernel/arch/x86/paging.asm -o $(BUILD)/arch-check/x86/paging_asm.o
 
 arch-x86_64-check:
 	@mkdir -p $(BUILD)/arch-check/x86_64
