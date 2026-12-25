@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <task.h>
 #include <syscall.h>
-#include <cpu/IO.h>
+#include <arch/x86/io.h>
 #include <memory/paging.h>
 #include <terminal.h>
 #include <vfs.h>
