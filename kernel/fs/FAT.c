@@ -1072,28 +1072,7 @@ int fat_list_root(unsigned int disk) {
                 continue;
 
             char name[13];
-            u32 n = 0;
-
-            for (u32 i = 0; i < 8 && sector[off + i] != ' '; ++i)
-                name[n++] = sector[off + i];
-
-            bool has_extension = false;
-
-            for (u32 i = 0; i < 3; ++i) {
-                if (sector[off + 8 + i] != ' ') {
-                    has_extension = true;
-                    break;
-                }
-            }
-
-            if (has_extension) {
-                name[n++] = '.';
-
-                for (u32 i = 0; i < 3 && sector[off + 8 + i] != ' '; ++i)
-                    name[n++] = sector[off + 8 + i];
-            }
-
-            name[n] = '\0';
+            fat16_short_name(&sector[off], &sector[off + 8], name);
 
             terminal_write("  ");
             terminal_write(name);
@@ -1108,6 +1087,25 @@ int fat_list_root(unsigned int disk) {
     return 1;
 }
 
+static u32 fat16_short_name(const u8 *name, const u8 *extension, char output[13]) {
+    u32 length = 0;
+    for (u32 i = 0; i < 8 && name[i] != ' '; ++i)
+        output[length++] = name[i];
+
+    u32 extension_length = 0;
+    for (u32 i = 0; i < 3 && extension[i] != ' '; ++i)
+        ++extension_length;
+
+    if (extension_length != 0) {
+        output[length++] = '.';
+        for (u32 i = 0; i < extension_length; ++i)
+            output[length++] = extension[i];
+    }
+
+    output[length] = '\0';
+    return length;
+}
+
 static char fat_upper(char c) {
     if (c >= 'a' && c <= 'z')
         return (char)(c - 'a' + 'A');
@@ -1117,35 +1115,12 @@ static char fat_upper(char c) {
 
 static bool fat_name_equal(const char *input, const u8 *name, const u8 *ext) {
     char target[13];
-    u32 n = 0;
-
-    for (u32 i = 0; i < 8 && name[i] != ' '; ++i)
-        target[n++] = fat_upper(name[i]);
-
-    bool has_ext = false;
-
-    for (u32 i = 0; i < 3; ++i) {
-        if (ext[i] != ' ') {
-            has_ext = true;
-            break;
-        }
-    }
-
-    if (has_ext) {
-        target[n++] = '.';
-
-        for (u32 i = 0; i < 3 && ext[i] != ' '; ++i)
-            target[n++] = fat_upper(ext[i]);
-    }
-
-    target[n] = '\0';
+    fat16_short_name(name, ext, target);
 
     u32 i = 0;
-
     while (input[i] && target[i]) {
-        if (fat_upper(input[i]) != target[i])
+        if (fat_upper(input[i]) != fat_upper(target[i]))
             return false;
-
         ++i;
     }
 
