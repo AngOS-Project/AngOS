@@ -2,7 +2,7 @@
 #include <string.h>
 #include <arch/x86_64/gdt.h>
 #include <arch/x86/io.h>
-#include <cpu/IDT.h>
+#include <arch/x86_64/idt.h>
 #include <cpu/PIT.h>
 #include <memory.h>
 #include <types.h>
