@@ -1000,6 +1000,8 @@ static bool fat16_read_partition_boot(
     u32 *partition_lba
 );
 
+static void fat16_short_name(const u8 *name, const u8 *extension, char output[13]);
+
 int fat_list_root(unsigned int disk) {
     u8 mbr[512];
     u8 boot[512];
