@@ -1,5 +1,6 @@
 #include <types.h>
-#include <cpu/IDT.h>
+#include <arch/x86_64/idt.h>
+#include <arch/x86/pic.h>
 #include <arch/x86/io.h>
 
 #define CHAN0 0x40
