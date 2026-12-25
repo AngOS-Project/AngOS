@@ -111,6 +111,11 @@ check_cpu_features:
     test eax, 0x200000
     jz .unsupported
 
+    xor eax, eax
+    cpuid
+    cmp eax, 1
+    jb .unsupported
+
     mov eax, 1
     cpuid
     test edx, 0x40
