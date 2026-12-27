@@ -181,6 +181,17 @@ static void serial_write_byte(uint16_t port, uint8_t value)
     __asm__ volatile("outb %0, %1" :: "a"(value), "Nd"(port));
 }
 
+static void serial_init(void)
+{
+    serial_write_byte(0x3F9, 0);
+    serial_write_byte(0x3FB, 0x80);
+    serial_write_byte(0x3F8, 3);
+    serial_write_byte(0x3F9, 0);
+    serial_write_byte(0x3FB, 3);
+    serial_write_byte(0x3FA, 0xC7);
+    serial_write_byte(0x3FC, 0x0B);
+}
+
 static void serial_write(const char *message)
 {
     while (*message) {
@@ -314,6 +325,8 @@ fail:
 
 EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table)
 {
+    serial_init();
+    serial_write("IA32: loader entered\r\n");
     if (!system_table || !system_table->boot_services ||
         !system_table->boot_services->handle_protocol ||
         !system_table->boot_services->allocate_pool ||
@@ -399,6 +412,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         return status ? status : 1;
     }
 
+    serial_write("IA32: kernel file validated\r\n");
     IA32_HANDOFF *handoff = 0;
     const ELF32_HEADER *header = (const ELF32_HEADER *)file_data;
     if (!ia32_prepare_handoff(bs, header, file_data, &handoff)) {
@@ -407,9 +421,12 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         return 1;
     }
 
+    serial_write("IA32: handoff prepared\r\n");
     uint32_t entry = header->entry;
     EFI_STATUS load_status = load_elf32_segments(system_table, bs, file_data, header, handoff);
     bs->free_pool(file_data);
+    if (!EFI_ERROR(load_status) && load_status == EFI_SUCCESS)
+        serial_write("IA32: kernel segments loaded and paging built\r\n");
 
     if (EFI_ERROR(load_status) || load_status != EFI_SUCCESS) {
         bs->free_pages((uint64_t)(uintptr_t)handoff,
@@ -429,7 +446,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         return status;
     }
 
-    serial_write("IA32: ExitBootServices passed\\r\\n");
-    serial_write("IA32: entering trampoline\\r\\n");
+    serial_write("IA32: ExitBootServices passed\r\n");
+    serial_write("IA32: entering trampoline\r\n");
     ia32_enter_kernel(handoff, entry);
 }
