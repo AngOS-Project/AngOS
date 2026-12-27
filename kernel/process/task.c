@@ -96,6 +96,7 @@ static bool task_switch(bool requeue_current) {
     next_task->state = TASK_RUNNING;
     ++next_task->switches;
     current_task = next;
+    syscall_task_context_switch(previous, next);
 
     task_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
     task_reap_finished();
