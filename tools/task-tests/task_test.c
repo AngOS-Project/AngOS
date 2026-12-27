@@ -108,5 +108,21 @@ int main(void) {
     assert(address_space_destroys == 1);
     assert(task_count() == 1);
 
+
+    u32 cleanup_before = cleanup_calls;
+    u32 termination_before = termination_calls;
+    u32 destroys_before = address_space_destroys;
+    for (u32 i = 0; i < TASK_MAX_COUNT * 3; ++i) {
+        u64 repeated = task_create(empty_task, 0, TASK_MIN_STACK_SIZE);
+        assert(repeated != 0);
+        assert(task_set_address_space(repeated, &child_root));
+        assert(task_cancel(repeated));
+        assert(!task_get_info(repeated, &info));
+        assert(task_count() == 1);
+    }
+    assert(cleanup_calls == cleanup_before + TASK_MAX_COUNT * 3);
+    assert(termination_calls == termination_before + TASK_MAX_COUNT * 3);
+    assert(address_space_destroys == destroys_before + TASK_MAX_COUNT * 3);
+
     return 0;
 }

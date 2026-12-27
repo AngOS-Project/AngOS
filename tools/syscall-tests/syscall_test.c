@@ -243,6 +243,26 @@ int main(void) {
     syscall_task_cleanup(current_task);
     assert(file_closes == 2);
 
+    u32 files_before = file_closes;
+    u32 dirs_before = directory_closes;
+    u64 owned_file = syscall_dispatch(ANGOS_SYSCALL_OPEN, (u64)user_memory,
+        VFS_OPEN_READ | VFS_OPEN_WRITE, 0);
+    u64 owned_dir = syscall_dispatch(ANGOS_SYSCALL_OPENDIR,
+        (u64)(user_memory + 256), 0, 0);
+    current_task = 43;
+    u64 other_file = syscall_dispatch(ANGOS_SYSCALL_OPEN, (u64)user_memory,
+        VFS_OPEN_READ | VFS_OPEN_WRITE, 0);
+    assert(syscall_dispatch(ANGOS_SYSCALL_CLOSE, owned_file, 0, 0) == (u64)-1);
+    syscall_task_cleanup(42);
+    assert(file_closes == files_before + 1);
+    assert(directory_closes == dirs_before + 1);
+    syscall_task_cleanup(42);
+    assert(file_closes == files_before + 1);
+    assert(directory_closes == dirs_before + 1);
+    assert(syscall_dispatch(ANGOS_SYSCALL_CLOSE, other_file, 0, 0) == 0);
+    current_task = 42;
+    assert(syscall_dispatch(ANGOS_SYSCALL_CLOSE, owned_dir, 0, 0) == (u64)-1);
+
     assert(syscall_dispatch(ANGOS_SYSCALL_WRITE,
                             (u64)user_memory, 3, 0) == 3);
     assert(strcmp(terminal_data, "/vo") == 0);

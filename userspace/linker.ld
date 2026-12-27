@@ -3,7 +3,7 @@ ENTRY(_start)
 PHDRS { text PT_LOAD FLAGS(5); data PT_LOAD FLAGS(6); }
 SECTIONS {
     . = 0x10000000000;
-    .text : { *(.text .text.*) *(.rodata .rodata.*) } :text
+    .text : { *(.text .text.*) *(.ltext .ltext.*) *(.rodata .rodata.*) *(.lrodata .lrodata.*) } :text
     . = ALIGN(4096);
     .data : { BYTE(0); *(.data .data.*) } :data
     .bss : { *(.bss .bss.*) *(COMMON) } :data
