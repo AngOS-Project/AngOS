@@ -51,6 +51,8 @@ struct EFI_SIMPLE_TEXT_OUTPUT_PROTOCOL {
 
 typedef EFI_STATUS (EFIAPI *EFI_ALLOCATE_PAGES)(uint32_t, uint32_t, EFI_UINTN, uint64_t *);
 typedef EFI_STATUS (EFIAPI *EFI_FREE_PAGES)(uint64_t, EFI_UINTN);
+typedef EFI_STATUS (EFIAPI *EFI_GET_MEMORY_MAP)(EFI_UINTN *, void *, EFI_UINTN *, EFI_UINTN *, uint32_t *);
+typedef EFI_STATUS (EFIAPI *EFI_EXIT_BOOT_SERVICES)(EFI_HANDLE, EFI_UINTN);
 typedef EFI_STATUS (EFIAPI *EFI_HANDLE_PROTOCOL)(EFI_HANDLE, const EFI_GUID *, void **);
 typedef EFI_STATUS (EFIAPI *EFI_ALLOCATE_POOL)(uint32_t, EFI_UINTN, void **);
 typedef EFI_STATUS (EFIAPI *EFI_FREE_POOL)(void *);
@@ -61,7 +63,7 @@ typedef struct {
     void *restore_tpl;
     EFI_ALLOCATE_PAGES allocate_pages;
     EFI_FREE_PAGES free_pages;
-    void *get_memory_map;
+    EFI_GET_MEMORY_MAP get_memory_map;
     EFI_ALLOCATE_POOL allocate_pool;
     EFI_FREE_POOL free_pool;
     void *create_event;
@@ -74,6 +76,14 @@ typedef struct {
     void *reinstall_protocol_interface;
     void *uninstall_protocol_interface;
     EFI_HANDLE_PROTOCOL handle_protocol;
+    void *reserved;
+    void *register_protocol_notify;
+    void *locate_handle;
+    void *locate_device_path;
+    void *install_configuration_table;
+    void *load_image;
+    void *start_image;
+    EFI_EXIT_BOOT_SERVICES exit_boot_services;
 } EFI_BOOT_SERVICES;
 
 typedef struct {
@@ -172,6 +182,8 @@ static void zero_memory(void *destination, uint32_t size)
         out[i] = 0;
 }
 
+#include "handoff.h"
+
 static EFI_STATUS load_elf32_segments(
     EFI_BOOT_SERVICES *bs,
     const void *file_data,
@@ -238,7 +250,9 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         !system_table->boot_services->allocate_pool ||
         !system_table->boot_services->free_pool ||
         !system_table->boot_services->allocate_pages ||
-        !system_table->boot_services->free_pages)
+        !system_table->boot_services->free_pages ||
+        !system_table->boot_services->get_memory_map ||
+        !system_table->boot_services->exit_boot_services)
         return 1;
 
     EFI_BOOT_SERVICES *bs = system_table->boot_services;
@@ -316,16 +330,31 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         return status ? status : 1;
     }
 
-    EFI_STATUS load_status = load_elf32_segments(
-        bs, file_data, (const ELF32_HEADER *)file_data
-    );
+    IA32_HANDOFF *handoff = 0;
+    const ELF32_HEADER *header = (const ELF32_HEADER *)file_data;
+    if (!ia32_prepare_handoff(bs, header, file_data, &handoff)) {
+        bs->free_pool(file_data);
+        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','h','a','n','d','o','f','f',' ','s','e','t','u','p',' ','f','a','i','l','e','d','.','\r','\n',0});
+        return 1;
+    }
+
+    uint32_t entry = header->entry;
+    EFI_STATUS load_status = load_elf32_segments(bs, file_data, header);
     bs->free_pool(file_data);
 
     if (EFI_ERROR(load_status)) {
-        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',' ','U','E','F','I',':',' ','k','e','r','n','e','l',' ','s','e','g','m','e','n','t',' ','l','o','a','d',' ','f','a','i','l','e','d','.','\r','\n',0});
+        bs->free_pages((uint64_t)(uintptr_t)handoff,
+            IA32_HANDOFF_BYTES / EFI_PAGE_SIZE);
+        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','k','e','r','n','e','l',' ','s','e','g','m','e','n','t',' ','l','o','a','d',' ','f','a','i','l','e','d','.','\r','\n',0});
         return load_status;
     }
 
-    write_text(system_table, (const CHAR16[]){'I','A','-','3','2',' ','U','E','F','I',':',' ','E','L','F','3','2',' ','s','e','g','m','e','n','t','s',' ','l','o','a','d','e','d','.','\r','\n',0});
-    return EFI_SUCCESS;
+    write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','e','x','i','t','i','n','g',' ','b','o','o','t',' ','s','e','r','v','i','c','e','s','.','\r','\n',0});
+    status = ia32_exit_boot_services(image_handle, bs, handoff);
+    if (EFI_ERROR(status)) {
+        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','E','x','i','t','B','o','o','t','S','e','r','v','i','c','e','s',' ','f','a','i','l','e','d','.','\r','\n',0});
+        return status;
+    }
+
+    ia32_enter_kernel(handoff, entry);
 }
