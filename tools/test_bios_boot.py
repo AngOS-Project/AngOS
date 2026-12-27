@@ -11,11 +11,13 @@ def main():
     image = Path(sys.argv[1]).resolve()
     qemu = sys.argv[2]
     log = image.with_name("bios-debug.log")
+    serial_log = image.with_name("bios-serial.log")
 
     if not image.is_file():
         raise SystemExit(f"BIOS disk image not found: {image}")
 
     log.unlink(missing_ok=True)
+    serial_log.unlink(missing_ok=True)
 
     command = [
         qemu,
@@ -24,7 +26,7 @@ def main():
         "-m", "512M",
         "-display", "none",
         "-monitor", "none",
-        "-serial", "none",
+        "-serial", f"file:{serial_log}",
         "-debugcon", f"file:{log}",
         "-global", "isa-debugcon.iobase=0xe9",
         "-no-reboot",
@@ -63,6 +65,27 @@ def main():
             print(f"Missing BIOS output: {message}", file=sys.stderr)
         print(output, file=sys.stderr)
         raise SystemExit("BIOS boot smoke test failed")
+
+    serial_output = serial_log.read_text(encoding="ascii", errors="replace") if serial_log.exists() else ""
+    kernel_required = [
+        "Boot: kernel init entered.",
+        "Boot checkpoint: physical memory initialized.",
+        "Boot checkpoint: GDT initialized.",
+        "Boot checkpoint: IDT initialized.",
+        "Boot checkpoint: paging and heap initialized.",
+        "Boot checkpoint: timer initialized.",
+        "Boot checkpoint: kernel initialization complete.",
+    ]
+    missing_kernel = [message for message in kernel_required if message not in serial_output]
+    if missing_kernel:
+        for message in missing_kernel:
+            print(f"Missing kernel output: {message}", file=sys.stderr)
+        print(serial_output, file=sys.stderr)
+        raise SystemExit("BIOS kernel-entry test failed")
+
+    if "ANGOS WATCHTOWER - KERNEL PANIC" in serial_output:
+        print(serial_output, file=sys.stderr)
+        raise SystemExit("BIOS kernel entered but panicked")
 
     match = re.search(r"E820 entries: 0x([0-9A-F]{4})", output)
     if not match or int(match.group(1), 16) == 0:
