@@ -150,6 +150,8 @@ long_entry:
 .validate:
     call validate_elf64
     jc .stop
+    call load_elf64_segments
+    jc .stop
     mov rsi, elf_headers_message
     mov dx, 0xE9
 .report:
@@ -208,14 +210,80 @@ validate_elf64:
     cmp rax, rdi
     ja .bad
     mov rax, [rsi + 16]
+    mov rdx, 0xFFFFFFFF80000000
+    cmp rax, rdx
+    jb .bad
+    sub rax, rdx
     add rax, [rsi + 40]
     jc .bad
+    cmp rax, 0x200000
+    ja .bad
     inc word [kernel_load_count]
 .skip:
     add rsi, 56
     loop .next
     cmp word [kernel_load_count], 0
     je .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
+
+load_elf64_segments:
+    mov rbx, 0x200000
+    movzx ecx, word [E820_COUNT]
+    mov rsi, E820_BUFFER
+.find_memory:
+    test ecx, ecx
+    jz .bad
+    cmp dword [rsi + 16], 1
+    jne .next_region
+    mov rax, [rsi]
+    cmp rax, rbx
+    ja .next_region
+    add rax, [rsi + 8]
+    jc .next_region
+    cmp rax, 0x400000
+    jae .memory_found
+.next_region:
+    add rsi, 24
+    dec ecx
+    jmp .find_memory
+.memory_found:
+    mov rax, 0x200083
+    mov [0x16000 + 510 * 8], rax
+    mov rdi, rbx
+    xor eax, eax
+    mov ecx, 0x200000 / 8
+    rep stosq
+    mov rsi, 0x20000
+    add rsi, [rsi + 32]
+    movzx ecx, word [0x20038]
+.next_segment:
+    cmp dword [rsi], 1
+    jne .skip
+    push rcx
+    push rsi
+    mov rdi, [rsi + 16]
+    mov rax, 0xFFFFFFFF80000000
+    sub rdi, rax
+    add rdi, rbx
+    mov rcx, [rsi + 32]
+    mov rdx, [rsi + 40]
+    sub rdx, rcx
+    mov rax, [rsi + 8]
+    add rax, 0x20000
+    mov rsi, rax
+    rep movsb
+    mov rcx, rdx
+    xor eax, eax
+    rep stosb
+    pop rsi
+    pop rcx
+.skip:
+    add rsi, 56
+    loop .next_segment
     clc
     ret
 .bad:
