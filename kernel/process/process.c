@@ -160,6 +160,7 @@ static process_context *process_context_acquire(void) {
     return 0;
 }
 
+#ifndef ANGOS_PROCESS_TEST
 static void process_enter(void *argument) {
     process_context *context = argument;
     u64 entry = context->entry;
@@ -431,6 +432,8 @@ u64 process_create_vfs_args(
 u64 process_create_vfs(const char *path) {
     return process_create_vfs_args(path, 0, 0);
 }
+
+#endif
 
 #ifdef ANGOS_PROCESS_TEST
 bool process_test_reserve_context(u64 id) {
