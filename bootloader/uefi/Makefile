@@ -2,7 +2,7 @@ TOPDIR := $(CURDIR)
 
 EFICFLAGS ?= -ffreestanding -fbuiltin -fshort-wchar \
               -march=x86-64 -mno-red-zone \
-              -fno-stack-protector -fno-stack-check
+              -fno-stack-protector -fno-stack-check -fpie
 
 CFLAGS := -g -Os -Wall
 
