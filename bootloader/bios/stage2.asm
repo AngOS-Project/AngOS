@@ -196,6 +196,7 @@ validate_elf64:
     mov rax, [0x20018]
     mov [kernel_entry], rax
     mov word [kernel_load_count], 0
+    mov byte [kernel_entry_valid], 0
 .next:
     cmp dword [rsi], 1
     jne .skip
@@ -219,11 +220,22 @@ validate_elf64:
     cmp rax, 0x200000
     ja .bad
     inc word [kernel_load_count]
+    test dword [rsi + 4], 1
+    jz .skip
+    mov rax, [kernel_entry]
+    cmp rax, [rsi + 16]
+    jb .skip
+    sub rax, [rsi + 16]
+    cmp rax, [rsi + 40]
+    jae .skip
+    mov byte [kernel_entry_valid], 1
 .skip:
     add rsi, 56
     loop .next
     cmp word [kernel_load_count], 0
     je .bad
+    cmp byte [kernel_entry_valid], 1
+    jne .bad
     clc
     ret
 .bad:
@@ -252,7 +264,7 @@ load_elf64_segments:
     jmp .find_memory
 .memory_found:
     mov rax, 0x200083
-    mov [0x16000 + 510 * 8], rax
+    mov [0x12000], rax
     mov rdi, rbx
     xor eax, eax
     mov ecx, 0x200000 / 8
@@ -305,6 +317,7 @@ elf_headers_message db 'ELF64 program headers validated.', 13, 10, 0
 align 8
 kernel_entry dq 0
 kernel_load_count dw 0
+kernel_entry_valid db 0
 
 init_disk:
     mov byte [edd_supported], 0
