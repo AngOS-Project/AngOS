@@ -8,7 +8,7 @@ typedef uint16_t CHAR16;
 
 #define EFIAPI __attribute__((cdecl))
 #define EFI_SUCCESS 0U
-#define EFI_INVALID_PARAMETER 2U
+#define EFI_INVALID_PARAMETER 0x80000002U
 #define EFI_ERROR_BIT 0x80000000U
 #define EFI_ERROR(status) (((status) & EFI_ERROR_BIT) != 0)
 #define EFI_LOADER_DATA 2U
@@ -591,7 +591,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
     EFI_STATUS status = bs->handle_protocol(
         image_handle, &loaded_image_guid, (void **)&loaded_image
     );
-    if (EFI_ERROR(status) || !loaded_image || !loaded_image->device_handle)
+    if (EFI_ERROR(status) || !loaded_image || !loaded_image->device_handle || !loaded_image->image_base)
         return status ? status : 1;
 
     uint32_t image_start = (uint32_t)(uintptr_t)loaded_image->image_base;
