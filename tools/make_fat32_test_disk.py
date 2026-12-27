@@ -36,10 +36,16 @@ def directory(entries):
     return b.ljust(S, b"\0")
 
 def main():
-    if len(sys.argv) != 4:
-        raise SystemExit("Usage: python tools/make_fat32_test_disk.py OUTPUT EFI KERNEL")
+    if len(sys.argv) not in (4, 6):
+        raise SystemExit("Usage: python tools/make_fat32_test_disk.py OUTPUT EFI KERNEL [BOOT_NAME KERNEL_NAME]")
 
-    out, efi, kernel = map(Path, sys.argv[1:])
+    out, efi, kernel = map(Path, sys.argv[1:4])
+    boot_name = sys.argv[4] if len(sys.argv) == 6 else "BOOTX64.EFI"
+    kernel_name = sys.argv[5] if len(sys.argv) == 6 else "ANGOS.ELF"
+    boot_base, boot_ext = boot_name.rsplit(".", 1)
+    kernel_base, kernel_ext = kernel_name.rsplit(".", 1)
+    if len(boot_base) > 8 or len(boot_ext) > 3 or len(kernel_base) > 8 or len(kernel_ext) > 3:
+        raise SystemExit("FAT 8.3 boot and kernel names are too long")
     if not efi.is_file() or not kernel.is_file():
         raise SystemExit("Build AngOS.efi and AngOS.elf first")
 
@@ -80,7 +86,7 @@ def main():
         ent("TESTDIR", "", 0x10, 5),
         ent("RUNTIME", "TXT", 0x20, test_cluster, len(test_data)),
         ent("EMPTY", "TXT", 0x20, 0, 0),
-        ent("ANGOS", "ELF", 0x20, kernel_cluster, len(kernel_data))
+        ent(kernel_base, kernel_ext, 0x20, kernel_cluster, len(kernel_data))
     ])
     clusters[3] = directory([
         ent(".", "", 0x10, 3),
@@ -90,7 +96,7 @@ def main():
     clusters[4] = directory([
         ent(".", "", 0x10, 4),
         ent("..", "", 0x10, 3),
-        ent("BOOTX64", "EFI", 0x20, efi_cluster, len(efi_data))
+        ent(boot_base, boot_ext, 0x20, efi_cluster, len(efi_data))
     ])
     clusters[5] = directory([
         ent(".", "", 0x10, 5),
