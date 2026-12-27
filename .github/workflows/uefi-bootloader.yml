@@ -20,7 +20,7 @@ on:
 
 jobs:
   uefi-x86-64:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -36,7 +36,7 @@ jobs:
           python3 tools/make_fat32_test_disk.py build/AngOS-UEFI.img build/uefi-root/EFI/BOOT/BOOTX64.EFI build/uefi-root/AngOS.elf
       - name: Boot AngOS through UEFI in QEMU
         run: |
-          CODE="$(find /usr/share/OVMF -type f \\( -name 'OVMF_CODE.fd' -o -name 'OVMF_CODE_4M.fd' \\) | head -n 1)"
+          CODE="$(find /usr/share/OVMF -type f -name 'OVMF_CODE_4M.fd' | head -n 1)"
           VARS="${CODE/CODE/VARS}"
           test -n "$CODE"
           test -f "$VARS"
