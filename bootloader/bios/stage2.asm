@@ -8,7 +8,7 @@ VBE_MODE_INFO equ 0x6200
 SECTOR_BUFFER equ 0x7000
 KERNEL_BUFFER_SEGMENT equ 0x2000
 KERNEL_BUFFER_LIMIT equ 0x70000
-E820_MAX_ENTRIES equ 128
+E820_MAX_ENTRIES equ 64
 SMAP_SIGNATURE equ 0x534D4150
 
 start:
@@ -144,13 +144,83 @@ long_entry:
 .log:
     lodsb
     test al, al
-    jz .stop
+    jz .validate
     out dx, al
     jmp .log
+.validate:
+    call validate_elf64
+    jc .stop
+    mov rsi, elf_headers_message
+    mov dx, 0xE9
+.report:
+    lodsb
+    test al, al
+    jz .stop
+    out dx, al
+    jmp .report
 .stop:
     cli
     hlt
     jmp .stop
+
+
+validate_elf64:
+    mov rsi, 0x20000
+    cmp dword [kernel_file_size], 64
+    jb .bad
+    cmp word [rsi + 16], 2
+    jne .bad
+    cmp dword [rsi + 20], 1
+    jne .bad
+    cmp word [rsi + 52], 64
+    jne .bad
+    cmp word [rsi + 54], 56
+    jne .bad
+    movzx ecx, word [rsi + 56]
+    test ecx, ecx
+    jz .bad
+    mov rax, [rsi + 32]
+    cmp rax, 64
+    jb .bad
+    cmp rax, 0x70000
+    ja .bad
+    imul rdx, rcx, 56
+    add rdx, rax
+    jc .bad
+    mov edi, [kernel_file_size]
+    cmp rdx, rdi
+    ja .bad
+    add rsi, rax
+    mov rax, [0x20018]
+    mov [kernel_entry], rax
+    mov word [kernel_load_count], 0
+.next:
+    cmp dword [rsi], 1
+    jne .skip
+    mov rax, [rsi + 8]
+    mov rdx, [rsi + 32]
+    mov rdi, [rsi + 40]
+    cmp rdx, rdi
+    ja .bad
+    add rax, rdx
+    jc .bad
+    mov edi, [kernel_file_size]
+    cmp rax, rdi
+    ja .bad
+    mov rax, [rsi + 16]
+    add rax, [rsi + 40]
+    jc .bad
+    inc word [kernel_load_count]
+.skip:
+    add rsi, 56
+    loop .next
+    cmp word [kernel_load_count], 0
+    je .bad
+    clc
+    ret
+.bad:
+    stc
+    ret
 
 BITS 16
 align 8
@@ -163,6 +233,10 @@ long_gdt_ptr:
     dw long_gdt_end - long_gdt - 1
     dd long_gdt
 long_message db 'BIOS entered x86-64 long mode.', 13, 10, 0
+elf_headers_message db 'ELF64 program headers validated.', 13, 10, 0
+align 8
+kernel_entry dq 0
+kernel_load_count dw 0
 
 init_disk:
     mov byte [edd_supported], 0
