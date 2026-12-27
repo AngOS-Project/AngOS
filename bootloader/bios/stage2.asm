@@ -153,17 +153,24 @@ long_entry:
     call load_elf64_segments
     jc .stop
     mov rsi, elf_headers_message
-    mov dx, 0xE9
-.report:
-    lodsb
-    test al, al
-    jz .stop
-    out dx, al
-    jmp .report
+    call log64
+    mov rsi, elf_segments_message
+    call log64
 .stop:
     cli
     hlt
     jmp .stop
+
+log64:
+    mov dx, 0xE9
+.report:
+    lodsb
+    test al, al
+    jz .done
+    out dx, al
+    jmp .report
+.done:
+    ret
 
 
 validate_elf64:
@@ -314,6 +321,7 @@ long_gdt_ptr:
     dd long_gdt
 long_message db 'BIOS entered x86-64 long mode.', 13, 10, 0
 elf_headers_message db 'ELF64 program headers validated.', 13, 10, 0
+elf_segments_message db 'ELF64 loadable segments copied and zero-filled.', 13, 10, 0
 align 8
 kernel_entry dq 0
 kernel_load_count dw 0
