@@ -1,0 +1,43 @@
+name: UEFI bootloader
+
+on:
+  push:
+    paths:
+      - "bootloader/uefi/**"
+      - "kernel/**"
+      - "tools/make_fat32_test_disk.py"
+      - "tools/test_uefi_boot.py"
+      - "Makefile"
+      - ".github/workflows/uefi-bootloader.yml"
+  pull_request:
+    paths:
+      - "bootloader/uefi/**"
+      - "kernel/**"
+      - "tools/make_fat32_test_disk.py"
+      - "tools/test_uefi_boot.py"
+      - "Makefile"
+      - ".github/workflows/uefi-bootloader.yml"
+
+jobs:
+  uefi-x86-64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and emulation tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld make nasm qemu-system-x86 ovmf python3
+      - name: Build kernel and UEFI application
+        run: make all UEFI_TARGET=--target=x86_64-pc-windows-msvc CXX=clang++
+      - name: Create FAT32 UEFI disk
+        run: |
+          mkdir -p build/uefi-root/EFI/BOOT
+          cp build/AngOS.efi build/uefi-root/EFI/BOOT/BOOTX64.EFI
+          cp build/AngOS.elf build/uefi-root/AngOS.elf
+          python3 tools/make_fat32_test_disk.py build/AngOS-UEFI.img build/uefi-root/EFI/BOOT/BOOTX64.EFI build/uefi-root/AngOS.elf
+      - name: Boot AngOS through UEFI in QEMU
+        run: |
+          CODE="$(find /usr/share/OVMF -type f \\( -name 'OVMF_CODE.fd' -o -name 'OVMF_CODE_4M.fd' \\) | head -n 1)"
+          VARS="${CODE/CODE/VARS}"
+          test -n "$CODE"
+          test -f "$VARS"
+          python3 tools/test_uefi_boot.py build/AngOS-UEFI.img qemu-system-x86_64 "$CODE" "$VARS"
