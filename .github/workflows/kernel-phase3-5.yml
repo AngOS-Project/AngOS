@@ -72,6 +72,7 @@ jobs:
         run: |
           git clone --depth 1 --branch edk2-stable202505 --recurse-submodules --shallow-submodules https://github.com/tianocore/edk2.git /tmp/angos-edk2
           cd /tmp/angos-edk2
+          sed -i 's/CHAR8     \*Ptr0;/CONST CHAR8 *Ptr0;/' BaseTools/Source/C/EfiRom/EfiRom.c
           make -C BaseTools
           source edksetup.sh
           build -a IA32 -t GCC5 -p OvmfPkg/OvmfPkgIa32.dsc -b RELEASE -n 2
