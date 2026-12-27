@@ -209,6 +209,7 @@ static EFI_STATUS load_elf32_segments(
     EFI_UINTN allocated_pages[IA32_MAX_LOAD_SEGMENTS];
     uint32_t allocated_count = 0;
     uint32_t mapping_index = 0;
+    EFI_STATUS failure_status = 1;
     const ELF32_PROGRAM_HEADER *segments =
         (const ELF32_PROGRAM_HEADER *)((const uint8_t *)file_data +
             header->program_header_offset);
@@ -230,6 +231,7 @@ static EFI_STATUS load_elf32_segments(
             0U, EFI_LOADER_DATA, pages, &address
         );
         if (EFI_ERROR(status)) {
+            failure_status = status;
             write_text(system_table, (const CHAR16[]){'I','A','3','2',' ','s','e','g',' ','a','l','l','o','c',' ','s','t','a','t','u','s',' ',0});
             write_hex32(system_table, status);
             goto fail;
@@ -268,7 +270,7 @@ fail:
         bs->free_pages(allocated_bases[allocated_count],
             allocated_pages[allocated_count]);
     }
-    return 1;
+    return failure_status;
 }
 
 EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table)
@@ -370,7 +372,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
     EFI_STATUS load_status = load_elf32_segments(system_table, bs, file_data, header, handoff);
     bs->free_pool(file_data);
 
-    if (EFI_ERROR(load_status)) {
+    if (EFI_ERROR(load_status) || load_status != EFI_SUCCESS) {
         bs->free_pages((uint64_t)(uintptr_t)handoff,
             IA32_HANDOFF_BYTES / EFI_PAGE_SIZE);
         write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','s','e','g','m','e','n','t',' ','l','o','a','d',' ','s','t','a','t','u','s',':',' ',0});
