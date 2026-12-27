@@ -4,6 +4,7 @@ on:
     branches:
       - angos-stability-overhaul
       - architecture/x86-family-foundation
+      - feature/bios-fat32-elf-load-final
   pull_request:
     paths:
       - 'kernel/include/memory.h'
