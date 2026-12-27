@@ -170,6 +170,9 @@ long_entry:
     call log64
     call build_handoff
     mov rdi, loader_data
+    mov rsp, [0xFFFFFFFF80000010]
+    and rsp, -16
+    xor rbp, rbp
     mov rax, [kernel_entry]
     jmp rax
 .invalid_elf:
