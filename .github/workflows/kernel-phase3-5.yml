@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils qemu-system-x86 ovmf
+        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils qemu-system-x86 iasl uuid-dev python3
       - name: Test physical memory management
         run: make test-memory
       - name: Test kernel heap
@@ -67,13 +67,21 @@ jobs:
         run: |
           make ia32-uefi-loader
           objdump -f build/BOOTIA32.EFI | grep -q 'pei-i386'
+      - name: Build IA-32 OVMF firmware
+        shell: bash
+        run: |
+          git clone --depth 1 --branch edk2-stable202505 --recurse-submodules --shallow-submodules https://github.com/tianocore/edk2.git /tmp/angos-edk2
+          cd /tmp/angos-edk2
+          make -C BaseTools
+          source edksetup.sh
+          build -a IA32 -t GCC5 -p OvmfPkg/OvmfPkgIa32.dsc -b RELEASE -n 2
+          test -s Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_CODE.fd
+          test -s Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_VARS.fd
       - name: Boot IA-32 kernel in QEMU
         env:
-          IA32_OVMF_CODE: /usr/share/qemu/edk2-i386-code.fd
-          IA32_OVMF_VARS: /usr/share/qemu/edk2-i386-vars.fd
-        run: |
-          find /usr/share/qemu /usr/share/OVMF -type f | grep -Ei 'i386|ia32|ovmf' || true
-          make ia32-uefi-smoke
+          IA32_OVMF_CODE: /tmp/angos-edk2/Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_CODE.fd
+          IA32_OVMF_VARS: /tmp/angos-edk2/Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_VARS.fd
+        run: make ia32-uefi-smoke
       - name: Verify IA-32 ELF image
         run: |
           readelf -h build/AngOS-IA32.elf | grep -q 'Class:.*ELF32'
