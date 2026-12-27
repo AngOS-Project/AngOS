@@ -73,19 +73,23 @@ static int ia32_build_memory_map(
     if (count > IA32_MAX_MAP_ENTRIES)
         return 0;
 
+    uint32_t output_count = 0;
     for (uint32_t i = 0; i < count; ++i) {
         const IA32_EFI_DESCRIPTOR *descriptor =
             (const IA32_EFI_DESCRIPTOR *)(handoff->raw_map + i * descriptor_size);
-        if (descriptor->number_of_pages > 0xFFFFFU ||
-            descriptor->physical_start > 0xFFFFFFFFULL)
+        uint64_t start = descriptor->physical_start;
+        if (start >= 0xC0000000ULL)
+            continue;
+        if ((start & 0xFFFU) || descriptor->number_of_pages > (~0ULL >> 12))
             return 0;
         uint64_t length = descriptor->number_of_pages << 12;
-        if (length > 0xFFFFFFFFULL ||
-            descriptor->physical_start + length > 0x100000000ULL)
-            return 0;
+        if (length > 0xC0000000ULL - start)
+            length = 0xC0000000ULL - start;
+        if (!length)
+            continue;
 
-        tsbp_mmap_entry *entry = &handoff->memory_map[i];
-        entry->base = (uintptr_t)descriptor->physical_start;
+        tsbp_mmap_entry *entry = &handoff->memory_map[output_count++];
+        entry->base = (uintptr_t)start;
         entry->length = (uintptr_t)length;
         entry->type = ia32_memory_type(descriptor->type);
         entry->flags = ia32_cache_flags(descriptor->attribute);
@@ -93,10 +97,10 @@ static int ia32_build_memory_map(
             entry->flags |= TSBP_MMAP_UEFI_RUNTIME;
     }
 
-    handoff->loader.memmap_entries = count;
+    handoff->loader.memmap_entries = output_count;
     handoff->loader.efi_memmap_descr_size = descriptor_size;
     handoff->loader.efi_memmap_size = raw_size;
-    return count != 0;
+    return output_count != 0;
 }
 
 static int ia32_map_page(IA32_HANDOFF *handoff, uint32_t physical, uint32_t virtual_address)
