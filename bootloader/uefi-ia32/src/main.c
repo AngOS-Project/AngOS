@@ -225,10 +225,10 @@ static EFI_STATUS load_elf32_segments(
             ((uint64_t)EFI_PAGE_SIZE - 1U);
         uint64_t span = offset + segment->memory_size;
         EFI_UINTN pages = (EFI_UINTN)((span + EFI_PAGE_SIZE - 1U) / EFI_PAGE_SIZE);
-        uint64_t address = 0;
+        uint64_t address = 0xBFFFFFFFULL;
 
         EFI_STATUS status = bs->allocate_pages(
-            0U, EFI_LOADER_DATA, pages, &address
+            1U, EFI_LOADER_DATA, pages, &address
         );
         if (EFI_ERROR(status)) {
             failure_status = status;
