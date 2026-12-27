@@ -74,6 +74,7 @@ def main():
         "Boot checkpoint: IDT initialized.",
         "Boot checkpoint: paging and heap initialized.",
         "Boot checkpoint: timer initialized.",
+        "Boot checkpoint: timer interrupts verified.",
         "Boot checkpoint: kernel initialization complete.",
     ]
     missing_kernel = [message for message in kernel_required if message not in serial_output]
