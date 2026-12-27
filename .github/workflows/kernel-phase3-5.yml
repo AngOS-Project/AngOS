@@ -108,3 +108,26 @@ jobs:
           test -n "$code"
           test -n "$vars"
           X64_OVMF_CODE="$code" X64_OVMF_VARS="$vars" make x86-64-uefi-smoke
+
+  x86-64-boot:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install x86-64 boot test tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils qemu-system-x86 ovmf
+      - name: Build x86-64 kernel
+        run: make kernel
+      - name: Build x86-64 UEFI loader
+        run: |
+          make uefi CXX=clang++ EFICFLAGS="--target=x86_64-pc-windows-msvc -ffreestanding -fbuiltin -fshort-wchar -mno-red-zone -fno-stack-protector -fno-stack-check"
+          objdump -f build/AngOS.efi | grep -q 'pei-x86-64'
+      - name: Boot x86-64 kernel in QEMU
+        shell: bash
+        run: |
+          code="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' ! -name '*secboot*' | sort | head -n 1)"
+          vars="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_VARS*.fd' ! -name '*secboot*' | sort | head -n 1)"
+          test -n "$code"
+          test -n "$vars"
+          X64_OVMF_CODE="$code" X64_OVMF_VARS="$vars" make x86-64-uefi-smoke
