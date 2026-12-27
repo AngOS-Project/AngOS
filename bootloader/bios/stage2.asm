@@ -149,12 +149,20 @@ long_entry:
     jmp .log
 .validate:
     call validate_elf64
-    jc .stop
+    jc .invalid_elf
     call load_elf64_segments
-    jc .stop
+    jc .no_memory
     mov rsi, elf_headers_message
     call log64
     mov rsi, elf_segments_message
+    call log64
+    jmp .stop
+.invalid_elf:
+    mov rsi, elf_invalid_message
+    call log64
+    jmp .stop
+.no_memory:
+    mov rsi, elf_memory_message
     call log64
 .stop:
     cli
@@ -322,6 +330,8 @@ long_gdt_ptr:
 long_message db 'BIOS entered x86-64 long mode.', 13, 10, 0
 elf_headers_message db 'ELF64 program headers validated.', 13, 10, 0
 elf_segments_message db 'ELF64 loadable segments copied and zero-filled.', 13, 10, 0
+elf_invalid_message db 'BIOS error: invalid ELF64 kernel.', 13, 10, 0
+elf_memory_message db 'BIOS error: no suitable kernel memory region.', 13, 10, 0
 align 8
 kernel_entry dq 0
 kernel_load_count dw 0
