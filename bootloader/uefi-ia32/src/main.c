@@ -169,14 +169,26 @@ static void write_text(EFI_SYSTEM_TABLE *system_table, const CHAR16 *message)
         system_table->console_out->output_string(system_table->console_out, message);
 }
 
+static uint8_t serial_read(uint16_t port)
+{
+    uint8_t value;
+    __asm__ volatile("inb %1, %0" : "=a"(value) : "Nd"(port));
+    return value;
+}
+
+static void serial_write_byte(uint16_t port, uint8_t value)
+{
+    __asm__ volatile("outb %0, %1" :: "a"(value), "Nd"(port));
+}
+
 static void serial_write(const char *message)
 {
     while (*message) {
         uint32_t timeout = 100000U;
-        while (timeout-- && !(__builtin_ia32_inb(0x3FD) & 0x20U))
+        while (timeout-- && !(serial_read(0x3FD) & 0x20U))
             ;
-        if (__builtin_ia32_inb(0x3FD) & 0x20U)
-            __builtin_ia32_outb((uint8_t)*message, 0x3F8);
+        if (serial_read(0x3FD) & 0x20U)
+            serial_write_byte(0x3F8, (uint8_t)*message);
         ++message;
     }
 }
@@ -188,10 +200,10 @@ static void serial_hex32(uint32_t value)
     for (uint32_t i = 0; i < 8; ++i) {
         uint8_t digit = (uint8_t)((value >> ((7U - i) * 4U)) & 0xFU);
         uint32_t timeout = 100000U;
-        while (timeout-- && !(__builtin_ia32_inb(0x3FD) & 0x20U))
+        while (timeout-- && !(serial_read(0x3FD) & 0x20U))
             ;
-        if (__builtin_ia32_inb(0x3FD) & 0x20U)
-            __builtin_ia32_outb((uint8_t)digits[digit], 0x3F8);
+        if (serial_read(0x3FD) & 0x20U)
+            serial_write_byte(0x3F8, (uint8_t)digits[digit]);
     }
     serial_write("\r\n");
 }
