@@ -82,6 +82,8 @@ jobs:
           build -a IA32 -t GCC5 -p OvmfPkg/OvmfPkgIa32.dsc -b RELEASE -n 2
           test -s Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_CODE.fd
           test -s Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_VARS.fd
+      - name: Inspect IA-32 ELF load segments
+        run: readelf -h -lW build/AngOS-IA32.elf
       - name: Boot IA-32 kernel in QEMU
         env:
           IA32_OVMF_CODE: /tmp/angos-edk2/Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_CODE.fd
