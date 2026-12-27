@@ -5,6 +5,10 @@
 _Noreturn void ang_exit(int status);
 long ang_write(const void *data, size_t length);
 uint64_t ang_task_id(void);
+long ang_exec(const char *path, const char *const *arguments);
+int ang_process_info(uint64_t id, struct ang_process_info *info);
+int ang_process_wait(uint64_t id, int *exit_code);
+typedef struct ang_process_info { uint64_t id; uint64_t parent_id; uint64_t switches; uint64_t stack_size; uint32_t state; int exit_code; } ang_process_info;
 size_t ang_strlen(const char *s);
 int ang_puts(const char *s);
 long ang_read(void *data, size_t length);
