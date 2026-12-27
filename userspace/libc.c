@@ -23,7 +23,7 @@ long ang_write(const void *data, size_t length) {
 }
 uint64_t ang_task_id(void) { return (uint64_t)call3(0, 0, 0, 0); }
 long ang_exec(const char *path, const char *const *arguments) { return call3(15, (uintptr_t)path, (uintptr_t)arguments, 0); }
-int ang_process_info(uint64_t id, ang_process_info *info) { return (int)call3(17, (uintptr_t)id, (uintptr_t)info, 0); }
+int ang_get_process_info(uint64_t id, ang_process_info *info) { return (int)call3(17, (uintptr_t)id, (uintptr_t)info, 0); }
 int ang_process_wait(uint64_t id, int *exit_code) { return (int)call3(19, (uintptr_t)id, (uintptr_t)exit_code, 0); }
 size_t ang_strlen(const char *s) { size_t n = 0; while (s[n]) ++n; return n; }
 int ang_puts(const char *s) {
