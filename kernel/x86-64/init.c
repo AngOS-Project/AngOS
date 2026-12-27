@@ -512,10 +512,10 @@ void init(tosaithe_loader_data *loader_data) {
         while (arch_timer_ticks() - timer_start < 10 && timer_timeout--)
                 __asm__ volatile("pause");
         if (arch_timer_ticks() - timer_start >= 10) {
-                terminal_write("TIMER INTERRUPT PASS\\n");
+                terminal_write("TIMER INTERRUPT PASS\n");
                 diagnostics_log("Runtime test: PIT timer interrupts passed.");
         } else {
-                terminal_write("TIMER INTERRUPT FAIL\\n");
+                terminal_write("TIMER INTERRUPT FAIL\n");
                 diagnostics_log("Runtime test: PIT timer interrupts failed.");
         }
 }
