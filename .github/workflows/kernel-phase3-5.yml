@@ -45,6 +45,8 @@ jobs:
         run: make test-timer
       - name: Test shared IRQ dispatch
         run: make test-irq
+      - name: Test block, volume and VFS subsystems
+        run: make test-block test-volume test-vfs
       - name: Test PIC spurious IRQ detection
         run: make test-pic
       - name: Test task lifecycle
