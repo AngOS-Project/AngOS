@@ -169,6 +169,33 @@ static void write_text(EFI_SYSTEM_TABLE *system_table, const CHAR16 *message)
         system_table->console_out->output_string(system_table->console_out, message);
 }
 
+static void serial_write(const char *message)
+{
+    while (*message) {
+        uint32_t timeout = 100000U;
+        while (timeout-- && !(__builtin_ia32_inb(0x3FD) & 0x20U))
+            ;
+        if (__builtin_ia32_inb(0x3FD) & 0x20U)
+            __builtin_ia32_outb((uint8_t)*message, 0x3F8);
+        ++message;
+    }
+}
+
+static void serial_hex32(uint32_t value)
+{
+    static const char digits[] = "0123456789ABCDEF";
+    serial_write("0x");
+    for (uint32_t i = 0; i < 8; ++i) {
+        uint8_t digit = (uint8_t)((value >> ((7U - i) * 4U)) & 0xFU);
+        uint32_t timeout = 100000U;
+        while (timeout-- && !(__builtin_ia32_inb(0x3FD) & 0x20U))
+            ;
+        if (__builtin_ia32_inb(0x3FD) & 0x20U)
+            __builtin_ia32_outb((uint8_t)digits[digit], 0x3F8);
+    }
+    serial_write("\r\n");
+}
+
 static void write_hex32(EFI_SYSTEM_TABLE *system_table, uint32_t value)
 {
     static const CHAR16 digits[] = {'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F'};
@@ -382,8 +409,13 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
 
     write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','e','x','i','t','i','n','g',' ','b','o','o','t',' ','s','e','r','v','i','c','e','s','.','\r','\n',0});
     status = ia32_exit_boot_services(image_handle, bs, handoff);
-    if (EFI_ERROR(status))
+    if (EFI_ERROR(status)) {
+        serial_write("IA32: ExitBootServices failed ");
+        serial_hex32(status);
         return status;
+    }
 
+    serial_write("IA32: ExitBootServices passed\\r\\n");
+    serial_write("IA32: entering trampoline\\r\\n");
     ia32_enter_kernel(handoff, entry);
 }
