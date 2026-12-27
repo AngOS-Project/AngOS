@@ -4,7 +4,7 @@ UEFI_TARGET ?=
 
 EFICFLAGS := $(UEFI_TARGET) -ffreestanding -fbuiltin -fshort-wchar \
              -march=x86-64 -mno-red-zone \
-             -fno-stack-protector -fno-stack-check -fpie
+             -fno-stack-protector -fno-stack-check
 
 CFLAGS := -g -Os -Wall
 
