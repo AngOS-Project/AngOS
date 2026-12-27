@@ -449,6 +449,11 @@ void init(tosaithe_loader_data *loader_data) {
         arch_timer_init();
         diagnostics_log("Boot checkpoint: timer initialized.");
         diagnostics_log("Boot: timer initialized.");
+        u64 timer_start = arch_timer_ticks();
+        timer_sleep_ticks(3);
+        if (arch_timer_ticks() - timer_start < 3)
+                diagnostics_panic("PIT interrupt verification failed", 0, 0, false, 0, false, 0);
+        diagnostics_log("Boot checkpoint: timer interrupts verified.");
         terminal_write("PIT PASS\n");
 
         void *test = malloc(8192);
