@@ -153,7 +153,7 @@ static int ia32_build_paging(IA32_HANDOFF *handoff)
 extern const uint8_t ia32_trampoline_start[];
 extern const uint8_t ia32_trampoline_end[];
 
-__attribute__((naked, noinline))
+__attribute__((naked, noinline, used))
 static void ia32_trampoline_template(void)
 {
     __asm__ volatile(
@@ -187,7 +187,9 @@ static int ia32_prepare_handoff(
 {
     uint32_t cr4;
     __asm__ volatile("mov %%cr4, %0" : "=r"(cr4));
-    if (cr4 & 0x20U)
+    uint32_t eax = 1, ebx, ecx, edx;
+    __asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx));
+    if ((cr4 & 0x20U) || !(edx & 8U))
         return 0;
 
     uint64_t address = IA32_HANDOFF_LIMIT;
