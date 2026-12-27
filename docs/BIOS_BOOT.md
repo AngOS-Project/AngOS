@@ -34,6 +34,6 @@ The resulting image is `build/AngOS-bios.img`. The smoke test boots it in QEMU, 
 
 ## Current limitations
 
-This remains an early bootloader milestone, not a bootable AngOS installation. Stage two currently stops after firmware memory-map collection and CPU feature checks. It does not yet load the ELF program segments, map the framebuffer into the kernel's page tables, enter protected mode or long mode, construct the TSBP handoff structure, or transfer control to the kernel. The current real-mode kernel-file buffer is limited to `0x70000` bytes.
+This remains an early bootloader milestone, not a bootable AngOS installation. Stage two currently stops after firmware memory-map collection and CPU feature checks. Stage two builds bootstrap page tables with a 4 GiB identity map and a high-half alias, then enters x86-64 long mode. The transition emits a QEMU debug-console marker before halting.\n\nIt does not yet load the ELF program segments, map the framebuffer into the kernel's page tables, enter protected mode or long mode, construct the TSBP handoff structure, or transfer control to the kernel. The current real-mode kernel-file buffer is limited to `0x70000` bytes.
 
 The next milestones are the x86-64 mode transition, ELF64 segment loading, page-table construction, framebuffer mapping and the TSBP handoff. BIOS-provided memory and disk information must be captured while real-mode BIOS services are still available.
