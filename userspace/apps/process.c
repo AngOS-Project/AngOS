@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     }
 
     ang_process_info info;
-    if (ang_process_info((uint64_t)child, &info) != 0 ||
+    if (ang_get_process_info((uint64_t)child, &info) != 0 ||
         info.id != (uint64_t)child || info.parent_id != parent ||
         (info.state != 1 && info.state != 2)) {
         ang_puts("PROCESS TEST: FAIL (process information)");
