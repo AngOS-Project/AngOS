@@ -1,6 +1,8 @@
 TOPDIR := $(CURDIR)
 
-EFICFLAGS := -ffreestanding -fbuiltin -fshort-wchar \
+UEFI_TARGET ?=
+
+EFICFLAGS := $(UEFI_TARGET) -ffreestanding -fbuiltin -fshort-wchar \
              -march=x86-64 -mno-red-zone \
              -fno-stack-protector -fno-stack-check -fpie
 
