@@ -9,19 +9,12 @@ TARGET := x86_64-unknown-elf
 ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86/common/irq.c kernel/arch/x86-64/interrupts.c kernel/arch/x86-64/context.c kernel/arch/x86-64/paging.c kernel/arch/x86-64/pit.c
 ARCH_ASM := kernel/arch/x86-64/context.asm kernel/arch/x86-64/paging.asm
 else ifeq ($(ARCH),x86)
-$(error The 32-bit x86 kernel target is not complete yet)
+TARGET := i386-unknown-elf
+ARCH_C :=
+ARCH_ASM :=
 else
 $(error Unsupported ARCH '$(ARCH)'; available architecture target: x86-64)
 endif
-
-CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
-          -ffreestanding -fno-stack-protector -mgeneral-regs-only \
-          -fno-asynchronous-unwind-tables -fno-unwind-tables \
-          -Wall -Wextra \
-          -Ikernel/include \
-          -Ikernel/x86-64
-
-ASFLAGS := --target=$(TARGET) -m64
 
 BUILD := build
 QEMU ?= /mingw64/bin/qemu-system-x86_64.exe
@@ -52,6 +45,19 @@ IA32_KERNEL_ASM := \
     kernel/arch/x86/paging.asm
 IA32_KERNEL_OBJS := $(patsubst kernel/%.c,$(BUILD)/ia32/%.o,$(IA32_KERNEL_C)) \
     $(patsubst kernel/%.asm,$(BUILD)/ia32/%_asm.o,$(IA32_KERNEL_ASM))
+
+ifeq ($(ARCH),x86)
+CFLAGS := $(IA32_CFLAGS)
+ASFLAGS := --target=$(TARGET) -m32
+else
+CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
+          -ffreestanding -fno-stack-protector -mgeneral-regs-only \
+          -fno-asynchronous-unwind-tables -fno-unwind-tables \
+          -Wall -Wextra \
+          -Ikernel/include \
+          -Ikernel/x86-64
+ASFLAGS := --target=$(TARGET) -m64
+endif
 
 .PHONY: ia32-kernel ia32-uefi-loader test-ia32-elf
 
@@ -165,11 +171,15 @@ arch-x86-64-check:
 
 .PHONY: all kernel uefi clean deploy run run-fat32 run-fat16 arch-check arch-x86-check arch-x86-64-check test-block test-vfs test-volume test-syscall test-fat-core test-fat-node test-fs-api test-fat-write test-fat-phase2 test-memory test-heap test-scheduler test-timer test-irq test-pic test-task test-elf64 test-process
 
+ifeq ($(ARCH),x86)
+all: ia32-kernel ia32-uefi-loader
+kernel: ia32-kernel
+uefi: ia32-uefi-loader
+else
 all: kernel uefi
-
 kernel: $(KERNEL)
-
 uefi: $(UEFI)
+endif
 
 $(KERNEL): $(KERNEL_OBJS) kernel/linker.ld
 	@mkdir -p $(dir $@)
