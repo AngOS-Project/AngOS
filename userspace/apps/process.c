@@ -1,13 +1,5 @@
 #include <angos.h>
 
-static int same(const char *a, const char *b) {
-    while (*a && *a == *b) {
-        ++a;
-        ++b;
-    }
-    return *a == *b;
-}
-
 int main(int argc, char **argv) {
     if (argc != 2) {
         ang_puts("Usage: process <executable-path>");
