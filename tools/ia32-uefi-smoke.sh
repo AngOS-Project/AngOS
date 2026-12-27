@@ -29,6 +29,8 @@ timeout 30s qemu-system-i386 \
     -monitor none \
     -serial "file:$root/serial.log" \
     -no-reboot \
+    -d int,guest_errors \
+    -D "$root/qemu-debug.log" \
     -drive "if=pflash,format=raw,readonly=on,file=$IA32_OVMF_CODE" \
     -drive "if=pflash,format=raw,file=$root/vars.fd" \
     -drive "format=raw,file=fat:rw:$root/esp" || status=$?
@@ -42,6 +44,10 @@ if ! grep -q 'ANGOS X86 FOUNDATION PASS' "$root/serial.log" ||
    ! grep -q 'ANGOS X86 TIMER PASS' "$root/serial.log" ||
    grep -q 'ANGOS X86 .* FAIL' "$root/serial.log"; then
     cat "$root/serial.log" 2>/dev/null || true
+    if [ -s "$root/qemu-debug.log" ]; then
+        echo "Final QEMU exception diagnostics:" >&2
+        tail -n 120 "$root/qemu-debug.log" >&2
+    fi
     echo "IA-32 UEFI kernel smoke test did not reach the expected serial milestones." >&2
     exit 1
 fi
