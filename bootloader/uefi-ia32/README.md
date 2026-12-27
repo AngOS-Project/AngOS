@@ -1,15 +1,19 @@
 # IA-32 UEFI bootloader
 
-**Status: Partial implementation — ELF32 kernel segments load into physical memory.**
+The IA-32 UEFI application is a separate 32-bit PE/COFF executable named `BOOTIA32.EFI`. It uses the IA-32 UEFI calling convention and loads the ELF32 kernel from the boot volume.
 
-This target builds a separate 32-bit UEFI application named `BOOTIA32.EFI`. It uses the IA-32 PE/COFF machine type and the 32-bit UEFI calling convention. It is deliberately separate from the x86-64 Tosaithe loader.
+The loader validates the ELF32 image and its load segments, allocates the kernel at its linked physical addresses, copies segment contents, and clears BSS. It then builds the initial 32-bit page directory and high-half kernel page tables, constructs the Tosaithe loader data and memory map, retrieves the final EFI memory map, exits boot services, enables paging, and transfers control to the kernel entry point.
 
-The application obtains its own loaded-image device, opens that device's Simple File System volume, reads `\\AngOS-IA32.elf`, and validates the ELF32 header, load-segment file and memory ranges, physical/virtual alignment, and executable entry point. It allocates each loadable segment at its requested physical address, copies its file contents, and clears its zero-initialized memory region.
+The IA-32 kernel target is built with:
 
-It does not yet construct paging structures or the Tosaithe handoff, build the final memory map, exit boot services, or transfer control to the kernel. It is not yet a bootable IA-32 system.
+```sh
+make ia32-kernel
+```
 
-Build it with:
+The UEFI application is built with:
 
 ```sh
 make ia32-uefi-loader
 ```
+
+The QEMU workflow builds both targets, creates a FAT32 boot disk, and checks that the kernel reports successful x86 foundation and timer initialization. A successful compile alone is not considered a successful boot.
