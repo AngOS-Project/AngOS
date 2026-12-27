@@ -169,6 +169,15 @@ static void write_text(EFI_SYSTEM_TABLE *system_table, const CHAR16 *message)
         system_table->console_out->output_string(system_table->console_out, message);
 }
 
+static void write_hex32(EFI_SYSTEM_TABLE *system_table, uint32_t value)
+{
+    static const CHAR16 digits[] = {'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F'};
+    CHAR16 output[] = {'0','x','0','0','0','0','0','0','0','0',0,'\r','\n',0};
+    for (uint32_t i = 0; i < 8; ++i)
+        output[2 + i] = digits[(value >> ((7U - i) * 4U)) & 0xFU];
+    write_text(system_table, output);
+}
+
 
 
 #define EFI_ALLOCATE_ADDRESS 2U
@@ -345,7 +354,8 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
     if (EFI_ERROR(load_status)) {
         bs->free_pages((uint64_t)(uintptr_t)handoff,
             IA32_HANDOFF_BYTES / EFI_PAGE_SIZE);
-        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','k','e','r','n','e','l',' ','s','e','g','m','e','n','t',' ','l','o','a','d',' ','f','a','i','l','e','d','.','\r','\n',0});
+        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','s','e','g','m','e','n','t',' ','l','o','a','d',' ','s','t','a','t','u','s',':',' ',0});
+        write_hex32(system_table, load_status);
         return load_status;
     }
 
