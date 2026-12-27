@@ -53,6 +53,7 @@ def main():
         "VBE linear framebuffer enabled.",
         "FAT32 kernel ELF loaded.",
         "BIOS entered x86-64 long mode.",
+        "ELF64 program headers validated.",
     ]
 
     missing = [message for message in required if message not in output]
