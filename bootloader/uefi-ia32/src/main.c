@@ -653,6 +653,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
     }
 
     const ELF32_HEADER *header = (const ELF32_HEADER *)(uintptr_t)file_address;
+    uint32_t kernel_entry = header->entry;
     uint64_t kernel_allocation = 0;
     EFI_UINTN kernel_pages = 0;
     if (!allocate_kernel_segments(bs, (void *)(uintptr_t)file_address,
@@ -694,7 +695,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         entry_header->min_reqd_version > 1 ||
         kernel_stack < IA32_KERNEL_VIRTUAL_BASE ||
         (kernel_stack & 0xFU) ||
-        header->entry < IA32_KERNEL_VIRTUAL_BASE) {
+        kernel_entry < IA32_KERNEL_VIRTUAL_BASE) {
         bs->free_pages(file_address, file_pages);
         return 1;
     }
@@ -743,7 +744,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
 
     enter_kernel(
         (uint32_t)(uintptr_t)page_directory,
-        header->entry,
+        kernel_entry,
         (uint32_t)(uintptr_t)&loader_data
     );
 }
