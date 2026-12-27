@@ -72,7 +72,9 @@ static int elf32_validate_kernel(const void *data, size_t size)
         uint32_t alignment = segment->alignment;
 
         if (!segment->memory_size || segment->file_size > segment->memory_size ||
-            file_end > size || physical_end > 0x100000000ULL ||
+            file_end > size || segment->physical_address < 0x00100000U ||
+            physical_end > 0xC0000000ULL ||
+            segment->virtual_address < 0xC0000000U ||
             virtual_end > 0x100000000ULL ||
             (segment->virtual_address & 0xFFFU) !=
                 (segment->physical_address & 0xFFFU))
