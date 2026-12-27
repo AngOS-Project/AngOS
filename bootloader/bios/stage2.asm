@@ -110,9 +110,17 @@ enter_long_mode:
     add eax, 0x200000
     loop .pages
 
+    mov ax, 0x1700
+    mov es, ax
+    xor di, di
+    xor eax, eax
+    mov ecx, 1024
+    rep stosd
+    mov dword [es:0], 0x200083
+
     mov ax, 0x1600
     mov es, ax
-    mov dword [es:510 * 8], 0x12003
+    mov dword [es:510 * 8], 0x17003
 
     lgdt [long_gdt_ptr]
     mov eax, cr4
@@ -293,8 +301,6 @@ load_elf64_segments:
     dec ecx
     jmp .find_memory
 .memory_found:
-    mov rax, 0x200083
-    mov [0x12000], rax
     mov rdi, rbx
     xor eax, eax
     mov ecx, 0x200000 / 8
