@@ -180,7 +180,7 @@ static void write_hex32(EFI_SYSTEM_TABLE *system_table, uint32_t value)
 
 
 
-#define EFI_ALLOCATE_ADDRESS 2U
+#define EFI_ALLOCATE_ANY_PAGES 0U
 #define EFI_PAGE_SIZE 4096U
 #define IA32_MAX_LOAD_SEGMENTS 128U
 
@@ -197,7 +197,8 @@ static EFI_STATUS load_elf32_segments(
     EFI_SYSTEM_TABLE *system_table,
     EFI_BOOT_SERVICES *bs,
     const void *file_data,
-    const ELF32_HEADER *header
+    const ELF32_HEADER *header,
+    IA32_HANDOFF *handoff
 )
 {
     if (!bs->allocate_pages || !bs->free_pages ||
@@ -216,20 +217,18 @@ static EFI_STATUS load_elf32_segments(
         if (segment->type != 1)
             continue;
 
-        uint64_t base = (uint64_t)segment->physical_address &
-            ~((uint64_t)EFI_PAGE_SIZE - 1U);
-        uint64_t offset = (uint64_t)segment->physical_address - base;
+        uint64_t offset = (uint64_t)segment->physical_address &
+            (EFI_PAGE_SIZE - 1U);
         uint64_t span = offset + segment->memory_size;
+        uint64_t base = 0;
         EFI_UINTN pages = (EFI_UINTN)((span + EFI_PAGE_SIZE - 1U) / EFI_PAGE_SIZE);
-        uint64_t address = base;
-
-        write_text(system_table, (const CHAR16[]){'I','A','3','2',' ','s','e','g',' ','b','a','s','e',' ',0});
-        write_hex32(system_table, (uint32_t)base);
+        uint64_t address = 0;
         EFI_STATUS status = bs->allocate_pages(
-            EFI_ALLOCATE_ADDRESS, EFI_LOADER_DATA, pages, &address
+            EFI_ALLOCATE_ANY_PAGES, EFI_LOADER_DATA, pages, &address
         );
 
-        if (EFI_ERROR(status) || address != base) {
+        if (EFI_ERROR(status) || address >= 0xC0000000ULL ||
+            span > 0xC0000000ULL - address) {
             write_text(system_table, (const CHAR16[]){'I','A','3','2',' ','s','e','g',' ','s','t','a','t','u','s',' ',0});
             write_hex32(system_table, status);
             if (!EFI_ERROR(status))
@@ -242,11 +241,24 @@ static EFI_STATUS load_elf32_segments(
             return status ? status : 1;
         }
 
+        base = address;
         allocated_bases[allocated_count] = base;
         allocated_pages[allocated_count] = pages;
         ++allocated_count;
 
-        uint8_t *destination = (uint8_t *)(uintptr_t)segment->physical_address;
+        uint8_t *destination = (uint8_t *)(uintptr_t)(address + offset);
+        uint32_t mapping_index = 0;
+        while (mapping_index < handoff->loader.kern_map_entries &&
+            handoff->mappings[mapping_index].base_virt != segment->virtual_address)
+            ++mapping_index;
+        if (mapping_index == handoff->loader.kern_map_entries) {
+            while (allocated_count) {
+                --allocated_count;
+                bs->free_pages(allocated_bases[allocated_count], allocated_pages[allocated_count]);
+            }
+            return 1;
+        }
+        handoff->mappings[mapping_index].base_phys = (uintptr_t)(address + offset);
         memcpy(destination,
             (const uint8_t *)file_data + segment->offset,
             segment->file_size);
@@ -353,7 +365,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
     }
 
     uint32_t entry = header->entry;
-    EFI_STATUS load_status = load_elf32_segments(system_table, bs, file_data, header);
+    EFI_STATUS load_status = load_elf32_segments(system_table, bs, file_data, header, handoff);
     bs->free_pool(file_data);
 
     if (EFI_ERROR(load_status)) {
