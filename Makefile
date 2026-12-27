@@ -13,7 +13,7 @@ TARGET := i386-unknown-elf
 ARCH_C :=
 ARCH_ASM :=
 else
-$(error Unsupported ARCH '$(ARCH)'; available architecture target: x86-64)
+$(error Unsupported ARCH '$(ARCH)'; available architecture targets: x86-64 and x86)
 endif
 
 BUILD := build
