@@ -69,10 +69,10 @@ jobs:
           objdump -f build/BOOTIA32.EFI | grep -q 'pei-i386'
       - name: Boot IA-32 kernel in QEMU
         env:
-          IA32_OVMF_CODE: /usr/share/OVMF/OVMF32_CODE_4M.fd
-          IA32_OVMF_VARS: /usr/share/OVMF/OVMF32_VARS_4M.fd
+          IA32_OVMF_CODE: /usr/share/qemu/edk2-i386-code.fd
+          IA32_OVMF_VARS: /usr/share/qemu/edk2-i386-vars.fd
         run: |
-          dpkg -L ovmf | grep -Ei 'ia32|ovmf32|i386' || true
+          find /usr/share/qemu /usr/share/OVMF -type f | grep -Ei 'i386|ia32|ovmf' || true
           make ia32-uefi-smoke
       - name: Verify IA-32 ELF image
         run: |
