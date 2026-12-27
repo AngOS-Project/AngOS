@@ -22,6 +22,8 @@ on:
       - 'tools/ia32-elf-tests/**'
       - 'bootloader/uefi-ia32/**'
       - 'tools/ia32-uefi-smoke.sh'
+      - 'tools/x86-64-uefi-smoke.sh'
+      - 'kernel/x86-64/init.c'
       - 'Makefile'
       - '.github/workflows/kernel-phase3-5.yml'
 jobs:
@@ -32,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils qemu-system-x86 iasl uuid-dev python3
+        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils qemu-system-x86 ovmf iasl uuid-dev python3
       - name: Test physical memory management
         run: make test-memory
       - name: Test kernel heap
@@ -94,3 +96,11 @@ jobs:
         run: |
           make uefi CXX=clang++ EFICFLAGS="--target=x86_64-pc-windows-msvc -ffreestanding -fbuiltin -fshort-wchar -mno-red-zone -fno-stack-protector -fno-stack-check"
           objdump -f build/AngOS.efi | grep -q 'pei-x86-64'
+      - name: Boot x86-64 kernel in QEMU
+        shell: bash
+        run: |
+          code="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' ! -name '*secboot*' | sort | head -n 1)"
+          vars="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_VARS*.fd' ! -name '*secboot*' | sort | head -n 1)"
+          test -n "$code"
+          test -n "$vars"
+          X64_OVMF_CODE="$code" X64_OVMF_VARS="$vars" make x86-64-uefi-smoke
