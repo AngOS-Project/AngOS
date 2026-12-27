@@ -2049,7 +2049,7 @@ static void shell_help(const char *topic) {
         terminal_write("COMMAND / ALIAS                 USAGE\n");
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
-        terminal_write("run / r                         run <executable> [arguments]\n");
+        terminal_write("run / r                         run <executable> [arguments]\nruncheck                        repeat app and compare free pages\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
         terminal_write("cd                              cd [directory]\n");
         terminal_write("install / i                     install <staged-file> [name]\n");
@@ -2374,7 +2374,7 @@ static bool shell_app_path(const char *name, char path[VFS_PATH_MAX], bool stage
     return i && !name[i];
 }
 
-static void shell_run_app(const char *argument) {
+static void shell_run_app_checked(const char *argument, bool check_memory) {
     char input[128], path[VFS_PATH_MAX];
     const char *argv[16];
     u32 length = 0, argc = 0;
@@ -2395,19 +2395,43 @@ static void shell_run_app(const char *argument) {
     if (!argc || !shell_app_path(argv[0], path, false)) {
         shell_help("run"); return;
     }
-    u64 id = process_create_vfs_args(path, argc, argv);
-    if (!id) { terminal_write("run: executable not found or invalid\n"); return; }
-    int status;
-    syscall_console_set_input_owner(id);
-    bool waited = process_wait(id, &status);
-    syscall_console_set_input_owner(0);
-    if (!waited) {
-        terminal_write("run: process wait failed\n"); return;
+    u64 baseline = 0;
+    u32 rounds = check_memory ? 6U : 1U;
+    for (u32 round = 0; round < rounds; ++round) {
+        u64 id = process_create_vfs_args(path, argc, argv);
+        if (!id) { terminal_write("run: executable not found or invalid\n"); return; }
+        int status;
+        syscall_console_set_input_owner(id);
+        bool waited = process_wait(id, &status);
+        syscall_console_set_input_owner(0);
+        if (!waited) {
+            terminal_write("run: process wait failed\n"); return;
+        }
+        terminal_write("run: exit code ");
+        if (status < 0) { terminal_write("-"); print_u64_decimal((u64)(-(long long)status)); }
+        else print_u64_decimal((u64)status);
+        terminal_write("\n");
+        if (check_memory) {
+            u64 free_pages = phys_memory_free_pages();
+            if (round == 0) {
+                baseline = free_pages;
+                terminal_write("runcheck: baseline free pages ");
+                print_u64_decimal(baseline);
+                terminal_write("\n");
+            } else if (free_pages != baseline) {
+                terminal_write("runcheck: free-page count changed: ");
+                print_u64_decimal(free_pages);
+                terminal_write("\n");
+                return;
+            }
+        }
     }
-    terminal_write("run: exit code ");
-    if (status < 0) { terminal_write("-"); print_u64_decimal((u64)(-(long long)status)); }
-    else print_u64_decimal((u64)status);
-    terminal_write("\n");
+    if (check_memory)
+        terminal_write("runcheck: PASS (5 stable launches after warmup)\n");
+}
+
+static void shell_run_app(const char *argument) {
+    shell_run_app_checked(argument, false);
 }
 
 static void shell_install_app(const char *argument) {
@@ -2527,7 +2551,11 @@ void execute_command(const char *cmd) {
             return;
         }
     }
-    if (strcmp_local(cmd, "r") == 0) {
+    if (strcmp_local(cmd, "runcheck") == 0) {
+        terminal_write("Usage: runcheck <executable> [arguments]\n");
+    } else if (starts_with_local(cmd, "runcheck ")) {
+        shell_run_app_checked(cmd + 9, true);
+    } else if (strcmp_local(cmd, "r") == 0) {
         shell_help("run");
     } else if (starts_with_local(cmd, "r ")) {
         shell_run_app(cmd + 2);
