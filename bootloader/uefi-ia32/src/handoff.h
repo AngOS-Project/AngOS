@@ -231,9 +231,6 @@ static int ia32_prepare_handoff(
         mapping->flags = segment->flags;
     }
 
-    if (!ia32_build_paging(handoff))
-        goto fail;
-
     uint32_t trampoline_size =
         (uint32_t)(ia32_trampoline_end - ia32_trampoline_start);
     if (!trampoline_size || trampoline_size > sizeof(handoff->trampoline))
