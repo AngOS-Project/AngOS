@@ -9,6 +9,7 @@ SECTOR_BUFFER equ 0x7000
 KERNEL_BUFFER_SEGMENT equ 0x2000
 KERNEL_BUFFER_LIMIT equ 0x70000
 E820_MAX_ENTRIES equ 64
+HANDOFF_MAP equ 0x18000
 SMAP_SIGNATURE equ 0x534D4150
 
 start:
@@ -344,62 +345,119 @@ load_elf64_segments:
 build_handoff:
     mov rsi, E820_BUFFER
     movzx ecx, word [E820_COUNT]
-    mov rdi, handoff_map
+    mov rdi, HANDOFF_MAP
     xor ebx, ebx
 .map:
     test ecx, ecx
-    jz .done
+    jz .finish_map
     push rcx
     push rsi
     cmp dword [rsi + 16], 1
-    jne .reserved
-    mov rax, [rsi]
-    mov rdx, [rsi + 8]
-    add rdx, rax
-    jc .reserved
-    cmp rax, 0x200000
-    jae .upper
+    jne .non_usable
+    mov r8, [rsi]
+    mov r9, r8
+    add r9, [rsi + 8]
+    jc .next_entry
+
+    mov rax, r8
+    mov rdx, r9
+    cmp rdx, 0x5000
+    jbe .after_low_reservation
+    cmp rax, 0x5000
+    jae .after_low_reservation
+    mov rdx, 0x5000
+    call append_usable
+
+.after_low_reservation:
+    mov rax, r8
+    cmp rax, 0x91000
+    jae .low_start_ready
+    mov rax, 0x91000
+.low_start_ready:
+    mov rdx, r9
     cmp rdx, 0x200000
-    jbe .reserved
-    mov rax, 0x200000
-.upper:
+    jbe .after_kernel_reservation
+    mov rdx, 0x200000
+.after_kernel_reservation:
+    call append_usable
+
+    mov rax, r8
     cmp rax, 0x400000
-    jae .usable
-    cmp rdx, 0x400000
-    jbe .skip
+    jae .next_entry
     mov rax, 0x400000
-.usable:
-    cmp rax, rdx
-    jae .skip
-    stosq
-    sub rdx, rax
-    mov rax, rdx
-    stosq
-    xor eax, eax
-    stosd
-    stosd
-    inc ebx
-    jmp .skip
-.reserved:
+    mov rdx, r9
+    call append_usable
+    jmp .next_entry
+
+.non_usable:
     mov rax, [rsi]
     stosq
     mov rax, [rsi + 8]
     stosq
     mov eax, [rsi + 16]
+    cmp eax, 2
+    je .acpi_reclaimable
+    cmp eax, 3
+    je .acpi_nvs
+    cmp eax, 4
+    je .runtime_code
+    cmp eax, 5
+    je .bad_memory
+    cmp eax, 7
+    je .persistent
+    mov eax, 1
+    jmp .store_type
+.acpi_reclaimable:
+    mov eax, 2
+    jmp .store_type
+.acpi_nvs:
+    mov eax, 3
+    jmp .store_type
+.runtime_code:
+    mov eax, 4
+    jmp .store_type
+.bad_memory:
+    mov eax, 6
+    jmp .store_type
+.persistent:
+    mov eax, 7
+.store_type:
     stosd
     xor eax, eax
     stosd
     inc ebx
-.skip:
+
+.next_entry:
     pop rsi
     add rsi, 24
     pop rcx
     dec ecx
     jmp .map
-.done:
+
+.finish_map:
+    mov rax, 0x5000
+    stosq
+    mov rax, 0x8C000
+    stosq
+    mov eax, 0x1000
+    stosd
+    xor eax, eax
+    stosd
+    inc ebx
+
+    mov rax, 0x200000
+    stosq
+    mov rax, 0x200000
+    stosq
+    mov eax, 0x1001
+    stosd
+    xor eax, eax
+    stosd
+    inc ebx
+
     mov dword [loader_data], 0x444C5354
     mov dword [loader_data + 4], 1
-    mov qword [loader_data + 24], handoff_map
+    mov qword [loader_data + 24], HANDOFF_MAP
     mov [loader_data + 32], ebx
     mov qword [loader_data + 40], kernel_mapping
     mov dword [loader_data + 48], 1
@@ -422,18 +480,40 @@ build_handoff:
     mov [loader_data + 132], ax
     movzx ax, byte [VBE_MODE_INFO + 25]
     mov [loader_data + 134], ax
-    mov ax, [VBE_MODE_INFO + 31]
-    mov [loader_data + 136], ax
-    mov ax, [VBE_MODE_INFO + 33]
-    mov [loader_data + 138], ax
-    mov ax, [VBE_MODE_INFO + 35]
-    mov [loader_data + 140], ax
+    mov al, [VBE_MODE_INFO + 31]
+    mov [loader_data + 136], al
+    mov al, [VBE_MODE_INFO + 32]
+    mov [loader_data + 137], al
+    mov al, [VBE_MODE_INFO + 33]
+    mov [loader_data + 138], al
+    mov al, [VBE_MODE_INFO + 34]
+    mov [loader_data + 139], al
+    mov al, [VBE_MODE_INFO + 35]
+    mov [loader_data + 140], al
+    mov al, [VBE_MODE_INFO + 36]
+    mov [loader_data + 141], al
+    ret
+
+append_usable:
+    cmp rax, rdx
+    jae .done
+    push rax
+    stosq
+    mov rax, rdx
+    pop rdx
+    sub rax, rdx
+    stosq
+    xor eax, eax
+    stosd
+    xor eax, eax
+    stosd
+    inc ebx
+.done:
     ret
 
 align 8
 loader_data: times 144 db 0
 kernel_mapping: times 32 db 0
-handoff_map: times 1536 db 0
 
 BITS 16
 align 8
