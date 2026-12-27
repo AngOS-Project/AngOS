@@ -148,8 +148,12 @@ long_entry:
     out dx, al
     jmp .log
 .validate:
+    mov rsi, validate_start_message
+    call log64
     call validate_elf64
     jc .invalid_elf
+    mov rsi, validate_done_message
+    call log64
     call load_elf64_segments
     jc .no_memory
     mov rsi, elf_headers_message
@@ -185,9 +189,14 @@ log64:
 
 
 validate_elf64:
+    mov rsi, validate_enter_message
+    call log64
     mov rsi, 0x20000
     cmp dword [kernel_file_size], 64
     jb .bad
+    mov rsi, validate_size_message
+    call log64
+    mov rsi, 0x20000
     cmp word [rsi + 16], 2
     jne .bad
     cmp dword [rsi + 20], 1
@@ -428,6 +437,10 @@ long_gdt_ptr:
     dw long_gdt_end - long_gdt - 1
     dd long_gdt
 long_message db 'BIOS entered x86-64 long mode.', 13, 10, 0
+validate_start_message db 'Starting ELF64 validation.', 13, 10, 0
+validate_enter_message db 'Entered ELF64 validator.', 13, 10, 0
+validate_size_message db 'ELF64 file size accepted.', 13, 10, 0
+validate_done_message db 'ELF64 validation returned.', 13, 10, 0
 elf_headers_message db 'ELF64 program headers validated.', 13, 10, 0
 elf_segments_message db 'ELF64 loadable segments copied and zero-filled.', 13, 10, 0
 elf_invalid_message db 'BIOS error: invalid ELF64 kernel.', 13, 10, 0
