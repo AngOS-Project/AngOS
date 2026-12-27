@@ -52,6 +52,7 @@ def main():
         "CPU supports PAE, MSR and long mode.",
         "VBE linear framebuffer enabled.",
         "FAT32 kernel ELF loaded.",
+        "BIOS entered x86-64 long mode.",
     ]
 
     missing = [message for message in required if message not in output]
