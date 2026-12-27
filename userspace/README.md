@@ -54,9 +54,10 @@ The userspace support library exposes `ang_exec`, `ang_process_info_get`, `ang_p
 
 Process states are `ANG_PROCESS_RUNNING`, `ANG_PROCESS_EXITED` and `ANG_PROCESS_TERMINATED`. A terminated process reports exit code `-1`.
 
-Build and validate the application with `make userspace-clean`, `make userspace` and `make test-userspace`. Stage or install `PROCESS.ELF` and `EXITCODE.ELF`, then run:
+Build and validate the application with `make userspace-clean`, `make userspace` and `make test-userspace`. Stage `PROCESS.ELF` and `EXITCODE.ELF`, install the test runner, then run:
 
 ```text
+install PROCESS.ELF
 r PROCESS.ELF /vol/A/APPS/EXITCODE.ELF
 ```
 
