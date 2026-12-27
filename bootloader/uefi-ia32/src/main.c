@@ -266,7 +266,15 @@ static EFI_STATUS load_elf32_segments(
             segment->memory_size - segment->file_size);
     }
 
-    return allocated_count ? EFI_SUCCESS : 1;
+    if (!allocated_count || !ia32_build_paging(handoff)) {
+        while (allocated_count) {
+            --allocated_count;
+            bs->free_pages(allocated_bases[allocated_count], allocated_pages[allocated_count]);
+        }
+        return 1;
+    }
+
+    return EFI_SUCCESS;
 }
 
 EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table)
