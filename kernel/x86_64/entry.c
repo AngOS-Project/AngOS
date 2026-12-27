@@ -1978,8 +1978,8 @@ static const char *shell_normalize_command(const char *command) {
             input[end] += 'a' - 'A';
         ++end;
     }
-    static const char *full_names[] = {"help", "clear", "version", "list", "view", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown", "run", "install", "package"};
-    static const char *aliases[] = {"h", "cls", "ver", "ls", "v", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd", "r", "i", "pk"};
+    static const char *full_names[] = {"help", "clear", "version", "list", "view", "status", "new", "newdirectory", "echo", "edit", "copy", "remove", "removedirectory", "rename", "watchtower", "powerdown", "run", "install", "package", "runcheck"};
+    static const char *aliases[] = {"h", "cls", "ver", "ls", "v", "stat", "nw", "nwd", "ec", "ed", "cp", "rm", "rmd", "rn", "wt", "pd", "r", "i", "pk", "rcheck"};
     for (u32 k = 0; k < sizeof(full_names) / sizeof(full_names[0]); ++k) {
         u32 length = 0;
         while (full_names[k][length])
@@ -2050,6 +2050,7 @@ static void shell_help(const char *topic) {
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
+        terminal_write("runcheck / rcheck               runcheck <executable> [arguments]\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
         terminal_write("cd                              cd [directory]\n");
         terminal_write("install / i                     install <staged-file> [name]\n");
@@ -2090,6 +2091,16 @@ static void shell_help(const char *topic) {
     }
     if (strcmp_local(topic, "r") == 0) {
         terminal_write("Command: run | r\nPurpose: Launch a native AngOS executable and display its exit code.\nUsage  : run <executable-or-path> [arguments]\nAlias  : r (same arguments)\nDetails: Relative executable paths start in the current directory.\nExample: run HELLO.ELF\n         r ARGS.ELF one two\n");
+    } else if (strcmp_local(topic, "rcheck") == 0) {
+        terminal_write("Command: runcheck | rcheck\n");
+        terminal_write("Purpose: Repeatedly launch a native executable and check physical free-page stability after each exit.\n");
+        terminal_write("Usage  : runcheck <executable-or-path> [arguments]\n");
+        terminal_write("Alias  : rcheck (same arguments)\n");
+        terminal_write("Details: Runs one warm-up launch followed by five measured launches.\n");
+        terminal_write("         Reports PASS when the free-page count returns to the same baseline after every launch.\n");
+        terminal_write("         This checks physical-page stability, not every resource or every possible leak.\n");
+        terminal_write("Example: runcheck HELLO.ELF\n");
+        terminal_write("         rcheck ARGS.ELF one two\n");
     } else if (strcmp_local(topic, "i") == 0) {
         terminal_write("Command: install | i\nPurpose: Validate and install a staged native executable.\nUsage  : install <staged-8.3-name> [installed-8.3-name]\nAlias  : i (same arguments)\nSource: /vol/A/APPS/; existing files are not replaced.\nExample: install HELLO.ELF\n         i HELLO.ELF TEST.ELF\n");
     } else if (strcmp_local(topic, "cd") == 0) {
@@ -2374,7 +2385,7 @@ static bool shell_app_path(const char *name, char path[VFS_PATH_MAX], bool stage
     return i && !name[i];
 }
 
-static void shell_run_app(const char *argument) {
+static void shell_run_app_checked(const char *argument, bool check_memory) {
     char input[128], path[VFS_PATH_MAX];
     const char *argv[16];
     u32 length = 0, argc = 0;
@@ -2395,19 +2406,43 @@ static void shell_run_app(const char *argument) {
     if (!argc || !shell_app_path(argv[0], path, false)) {
         shell_help("run"); return;
     }
-    u64 id = process_create_vfs_args(path, argc, argv);
-    if (!id) { terminal_write("run: executable not found or invalid\n"); return; }
-    int status;
-    syscall_console_set_input_owner(id);
-    bool waited = process_wait(id, &status);
-    syscall_console_set_input_owner(0);
-    if (!waited) {
-        terminal_write("run: process wait failed\n"); return;
+    u64 baseline = 0;
+    u32 rounds = check_memory ? 6U : 1U;
+    for (u32 round = 0; round < rounds; ++round) {
+        u64 id = process_create_vfs_args(path, argc, argv);
+        if (!id) { terminal_write("run: executable not found or invalid\n"); return; }
+        int status;
+        syscall_console_set_input_owner(id);
+        bool waited = process_wait(id, &status);
+        syscall_console_set_input_owner(0);
+        if (!waited) {
+            terminal_write("run: process wait failed\n"); return;
+        }
+        terminal_write("run: exit code ");
+        if (status < 0) { terminal_write("-"); print_u64_decimal((u64)(-(long long)status)); }
+        else print_u64_decimal((u64)status);
+        terminal_write("\n");
+        if (check_memory) {
+            u64 free_pages = phys_memory_free_pages();
+            if (round == 0) {
+                baseline = free_pages;
+                terminal_write("runcheck: baseline free pages ");
+                print_u64_decimal(baseline);
+                terminal_write("\n");
+            } else if (free_pages != baseline) {
+                terminal_write("runcheck: free-page count changed: ");
+                print_u64_decimal(free_pages);
+                terminal_write("\n");
+                return;
+            }
+        }
     }
-    terminal_write("run: exit code ");
-    if (status < 0) { terminal_write("-"); print_u64_decimal((u64)(-(long long)status)); }
-    else print_u64_decimal((u64)status);
-    terminal_write("\n");
+    if (check_memory)
+        terminal_write("runcheck: PASS (5 stable launches after warmup)\n");
+}
+
+static void shell_run_app(const char *argument) {
+    shell_run_app_checked(argument, false);
 }
 
 static void shell_install_app(const char *argument) {
@@ -2527,7 +2562,19 @@ void execute_command(const char *cmd) {
             return;
         }
     }
-    if (strcmp_local(cmd, "r") == 0) {
+    if (strcmp_local(cmd, "runcheck") == 0) {
+        terminal_write("Usage: runcheck <executable> [arguments]\n");
+    } else if (starts_with_local(cmd, "runcheck ")) {
+        shell_run_app_checked(cmd + 9, true);
+    } else if (strcmp_local(cmd, "rcheck") == 0) {
+        shell_help("runcheck");
+    } else if (starts_with_local(cmd, "rcheck ")) {
+        shell_run_app_checked(cmd + 7, true);
+    } else if (strcmp_local(cmd, "runcheck") == 0) {
+        shell_help("runcheck");
+    } else if (starts_with_local(cmd, "runcheck ")) {
+        shell_run_app_checked(cmd + 9, true);
+    } else if (strcmp_local(cmd, "r") == 0) {
         shell_help("run");
     } else if (starts_with_local(cmd, "r ")) {
         shell_run_app(cmd + 2);
