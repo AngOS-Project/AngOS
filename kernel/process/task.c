@@ -44,8 +44,10 @@ static void task_reap_finished(void) {
         if (i == current_task || task->state != TASK_FINISHED)
             continue;
 
-        if (task->address_space && task->address_space != paging_kernel_address_space())
-            paging_destroy_address_space(task->address_space);
+        if (task->address_space &&
+            task->address_space != paging_kernel_address_space() &&
+            !paging_destroy_address_space(task->address_space))
+            continue;
         if (task->stack_allocation)
             free(task->stack_allocation);
 
