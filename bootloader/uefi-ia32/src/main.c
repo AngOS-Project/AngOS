@@ -153,7 +153,6 @@ _Static_assert(sizeof(TOSAITHE_ENTRY_HEADER) == 20, "Invalid Tosaithe entry head
 _Static_assert(sizeof(TSBP_MMAP_ENTRY) == 16, "Invalid Tosaithe memory map entry layout");
 _Static_assert(sizeof(TSBP_KERNEL_MAPPING) == 16, "Invalid Tosaithe kernel mapping layout");
 _Static_assert(sizeof(TOSAITHE_LOADER_DATA) == 92, "Invalid IA-32 Tosaithe loader data layout");
-_Static_assert(__builtin_offsetof(EFI_BOOT_SERVICES, exit_boot_services) == 128, "Invalid IA-32 EFI boot services layout");
 
 typedef EFI_STATUS (EFIAPI *EFI_ALLOCATE_PAGES)(uint32_t, uint32_t, EFI_UINTN, uint64_t *);
 typedef EFI_STATUS (EFIAPI *EFI_FREE_PAGES)(uint64_t, EFI_UINTN);
@@ -193,6 +192,8 @@ typedef struct {
     void *unload_image;
     EFI_EXIT_BOOT_SERVICES exit_boot_services;
 } EFI_BOOT_SERVICES;
+
+_Static_assert(__builtin_offsetof(EFI_BOOT_SERVICES, exit_boot_services) == 128, "Invalid IA-32 EFI boot services layout");
 
 typedef struct {
     EFI_TABLE_HEADER header;
