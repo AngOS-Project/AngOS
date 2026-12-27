@@ -249,7 +249,10 @@ validate_elf64:
     mov byte [kernel_entry_valid], 1
 .skip:
     add rsi, 56
-    loop .next
+    dec ecx
+    jz .finished
+    jmp near .next
+.finished:
     cmp word [kernel_load_count], 0
     je .bad
     cmp byte [kernel_entry_valid], 1
