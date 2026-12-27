@@ -421,7 +421,9 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
 
     write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','e','x','i','t','i','n','g',' ','b','o','o','t',' ','s','e','r','v','i','c','e','s','.','\r','\n',0});
     status = ia32_exit_boot_services(image_handle, bs, handoff);
-    if (EFI_ERROR(status)) {
+    if (status != EFI_SUCCESS) {
+        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','E','x','i','t','B','o','o','t','S','e','r','v','i','c','e','s',' ','f','a','i','l','e','d',':',' ',0});
+        write_hex32(system_table, status);
         serial_write("IA32: ExitBootServices failed ");
         serial_hex32(status);
         return status;
