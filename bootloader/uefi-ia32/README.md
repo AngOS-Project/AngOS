@@ -15,3 +15,13 @@ Build it with:
 ```sh
 make ia32-uefi-loader
 ```
+
+To run the firmware smoke test with matching IA-32 OVMF code and variable-store images:
+
+```sh
+IA32_OVMF_CODE=/path/to/OVMF32_CODE.fd \
+IA32_OVMF_VARS=/path/to/OVMF32_VARS.fd \
+make ia32-uefi-smoke
+```
+
+The smoke test requires QEMU and checks the kernel foundation and timer serial milestones.
