@@ -19,6 +19,12 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    if (ang_process_wait((uint64_t)child, &status) == 0 ||
+        ang_process_terminate((uint64_t)child) == 0) {
+        ang_puts("process: completed child accepted a duplicate operation");
+        return 1;
+    }
+
     ang_process_info info;
     if (ang_process_info_get((uint64_t)child, &info) != 0 ||
         info.id != (uint64_t)child ||
@@ -26,6 +32,11 @@ int main(int argc, char **argv) {
         info.state != ANG_PROCESS_EXITED ||
         info.exit_code != 7) {
         ang_puts("process: child information check failed");
+        return 1;
+    }
+
+    if (ang_exec("/vol/A/APPS/MISSING.ELF", child_arguments) >= 0) {
+        ang_puts("process: invalid executable was accepted");
         return 1;
     }
 
