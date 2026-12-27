@@ -60,10 +60,109 @@ start:
     mov si, kernel_message
     call print_string
 
+    call enter_long_mode
+
 halt:
     cli
     hlt
     jmp halt
+
+enter_long_mode:
+    cli
+    cld
+    xor ax, ax
+    mov es, ax
+    mov di, 0x1000
+    mov ax, 0x1000
+    mov es, ax
+    xor di, di
+    xor eax, eax
+    mov ecx, (7 * 4096) / 4
+    rep stosd
+
+    mov dword [es:0], 0x11003
+    mov dword [es:511 * 8], 0x16003
+    mov ax, 0x1100
+    mov es, ax
+    xor di, di
+    mov eax, 0x12003
+    mov ecx, 4
+.pdpt:
+    stosd
+    xor edx, edx
+    xchg eax, edx
+    stosd
+    xchg eax, edx
+    add eax, 0x1000
+    loop .pdpt
+
+    mov ax, 0x1200
+    mov es, ax
+    xor di, di
+    mov eax, 0x83
+    mov ecx, 2048
+.pages:
+    stosd
+    xor edx, edx
+    xchg eax, edx
+    stosd
+    xchg eax, edx
+    add eax, 0x200000
+    loop .pages
+
+    mov ax, 0x1600
+    mov es, ax
+    mov dword [es:510 * 8], 0x12003
+
+    lgdt [long_gdt_ptr]
+    mov eax, cr4
+    or eax, 1 << 5
+    mov cr4, eax
+    mov eax, 0x10000
+    mov cr3, eax
+    mov ecx, 0xC0000080
+    rdmsr
+    or eax, 1 << 8
+    wrmsr
+    mov eax, cr0
+    or eax, 0x80000001
+    mov cr0, eax
+    jmp 0x08:long_entry
+
+BITS 64
+long_entry:
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+    mov ss, ax
+    xor eax, eax
+    mov fs, ax
+    mov gs, ax
+    mov rsp, 0x7C00
+    mov rsi, long_message
+    mov dx, 0xE9
+.log:
+    lodsb
+    test al, al
+    jz .stop
+    out dx, al
+    jmp .log
+.stop:
+    cli
+    hlt
+    jmp .stop
+
+BITS 16
+align 8
+long_gdt:
+    dq 0
+    dq 0x00AF9A000000FFFF
+    dq 0x00CF92000000FFFF
+long_gdt_end:
+long_gdt_ptr:
+    dw long_gdt_end - long_gdt - 1
+    dd long_gdt
+long_message db 'BIOS entered x86-64 long mode.', 13, 10, 0
 
 init_disk:
     mov byte [edd_supported], 0
