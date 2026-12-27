@@ -208,6 +208,7 @@ static EFI_STATUS load_elf32_segments(
     uint64_t allocated_bases[IA32_MAX_LOAD_SEGMENTS];
     EFI_UINTN allocated_pages[IA32_MAX_LOAD_SEGMENTS];
     uint32_t allocated_count = 0;
+    uint32_t mapping_index = 0;
     const ELF32_PROGRAM_HEADER *segments =
         (const ELF32_PROGRAM_HEADER *)((const uint8_t *)file_data +
             header->program_header_offset);
@@ -216,49 +217,39 @@ static EFI_STATUS load_elf32_segments(
         const ELF32_PROGRAM_HEADER *segment = &segments[i];
         if (segment->type != 1)
             continue;
+        if (mapping_index >= handoff->loader.kern_map_entries)
+            goto fail;
 
         uint64_t offset = (uint64_t)segment->physical_address &
-            (EFI_PAGE_SIZE - 1U);
+            ((uint64_t)EFI_PAGE_SIZE - 1U);
         uint64_t span = offset + segment->memory_size;
-        uint64_t base = 0;
         EFI_UINTN pages = (EFI_UINTN)((span + EFI_PAGE_SIZE - 1U) / EFI_PAGE_SIZE);
         uint64_t address = 0;
-        EFI_STATUS status = bs->allocate_pages(
-            EFI_ALLOCATE_ANY_PAGES, EFI_LOADER_DATA, pages, &address
-        );
 
-        if (EFI_ERROR(status) || address >= 0xC0000000ULL ||
-            span > 0xC0000000ULL - address) {
-            write_text(system_table, (const CHAR16[]){'I','A','3','2',' ','s','e','g',' ','s','t','a','t','u','s',' ',0});
+        EFI_STATUS status = bs->allocate_pages(
+            0U, EFI_LOADER_DATA, pages, &address
+        );
+        if (EFI_ERROR(status)) {
+            write_text(system_table, (const CHAR16[]){'I','A','3','2',' ','s','e','g',' ','a','l','l','o','c',' ','s','t','a','t','u','s',' ',0});
             write_hex32(system_table, status);
-            if (!EFI_ERROR(status))
-                bs->free_pages(address, pages);
-            while (allocated_count) {
-                --allocated_count;
-                bs->free_pages(allocated_bases[allocated_count],
-                    allocated_pages[allocated_count]);
-            }
-            return status ? status : 1;
+            goto fail;
         }
 
-        base = address;
-        allocated_bases[allocated_count] = base;
+        uint64_t physical_address = address + offset;
+        if (physical_address >= 0xC0000000ULL ||
+            segment->memory_size > 0xC0000000ULL - physical_address) {
+            bs->free_pages(address, pages);
+            goto fail;
+        }
+
+        allocated_bases[allocated_count] = address;
         allocated_pages[allocated_count] = pages;
         ++allocated_count;
 
-        uint8_t *destination = (uint8_t *)(uintptr_t)(address + offset);
-        uint32_t mapping_index = 0;
-        while (mapping_index < handoff->loader.kern_map_entries &&
-            handoff->mappings[mapping_index].base_virt != segment->virtual_address)
-            ++mapping_index;
-        if (mapping_index == handoff->loader.kern_map_entries) {
-            while (allocated_count) {
-                --allocated_count;
-                bs->free_pages(allocated_bases[allocated_count], allocated_pages[allocated_count]);
-            }
-            return 1;
-        }
-        handoff->mappings[mapping_index].base_phys = (uintptr_t)(address + offset);
+        tsbp_kernel_mapping *mapping = &handoff->mappings[mapping_index++];
+        mapping->base_phys = (uintptr_t)physical_address;
+
+        uint8_t *destination = (uint8_t *)(uintptr_t)physical_address;
         memcpy(destination,
             (const uint8_t *)file_data + segment->offset,
             segment->file_size);
@@ -266,15 +257,18 @@ static EFI_STATUS load_elf32_segments(
             segment->memory_size - segment->file_size);
     }
 
-    if (!allocated_count || !ia32_build_paging(handoff)) {
-        while (allocated_count) {
-            --allocated_count;
-            bs->free_pages(allocated_bases[allocated_count], allocated_pages[allocated_count]);
-        }
-        return 1;
-    }
+    if (!allocated_count || !ia32_build_paging(handoff))
+        goto fail;
 
     return EFI_SUCCESS;
+
+fail:
+    while (allocated_count) {
+        --allocated_count;
+        bs->free_pages(allocated_bases[allocated_count],
+            allocated_pages[allocated_count]);
+    }
+    return 1;
 }
 
 EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_table)
