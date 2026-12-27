@@ -507,4 +507,15 @@ void init(tosaithe_loader_data *loader_data) {
         }
 
         __asm__ volatile("sti");
+        u64 timer_start = arch_timer_ticks();
+        u32 timer_timeout = 100000000U;
+        while (arch_timer_ticks() - timer_start < 10 && timer_timeout--)
+                __asm__ volatile("pause");
+        if (arch_timer_ticks() - timer_start >= 10) {
+                terminal_write("TIMER INTERRUPT PASS\\n");
+                diagnostics_log("Runtime test: PIT timer interrupts passed.");
+        } else {
+                terminal_write("TIMER INTERRUPT FAIL\\n");
+                diagnostics_log("Runtime test: PIT timer interrupts failed.");
+        }
 }
