@@ -189,11 +189,12 @@ static int ia32_prepare_handoff(
     IA32_HANDOFF **result
 )
 {
-    uint32_t cr4;
+    uint32_t cr0, cr4;
+    __asm__ volatile("mov %%cr0, %0" : "=r"(cr0));
     __asm__ volatile("mov %%cr4, %0" : "=r"(cr4));
     uint32_t eax = 1, ebx, ecx, edx;
     __asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "=c"(ecx), "=d"(edx));
-    if ((cr4 & 0x20U) || !(edx & 8U))
+    if ((cr0 & 0x80000000U) || (cr4 & 0x20U) || !(edx & 8U))
         return 0;
 
     uint64_t address = IA32_HANDOFF_LIMIT;
