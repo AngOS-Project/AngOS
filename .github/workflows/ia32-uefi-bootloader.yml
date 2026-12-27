@@ -1,0 +1,53 @@
+name: IA-32 UEFI bootloader
+
+on:
+  push:
+    paths:
+      - "bootloader/uefi-ia32/**"
+      - "kernel/arch/x86/**"
+      - "kernel/include/**"
+      - "kernel/memory/**"
+      - "kernel/time/**"
+      - "kernel/libc/mem.c"
+      - "tools/make_fat32_test_disk.py"
+      - "tools/test_ia32_uefi_boot.py"
+      - "Makefile"
+      - ".github/workflows/ia32-uefi-bootloader.yml"
+  pull_request:
+    paths:
+      - "bootloader/uefi-ia32/**"
+      - "kernel/arch/x86/**"
+      - "kernel/include/**"
+      - "kernel/memory/**"
+      - "kernel/time/**"
+      - "kernel/libc/mem.c"
+      - "tools/make_fat32_test_disk.py"
+      - "tools/test_ia32_uefi_boot.py"
+      - "Makefile"
+      - ".github/workflows/ia32-uefi-bootloader.yml"
+
+jobs:
+  ia32-uefi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install IA-32 build and emulation tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld make nasm qemu-system-x86 ovmf-ia32 python3
+      - name: Build IA-32 kernel and UEFI application
+        run: |
+          make ia32-kernel
+          make ia32-uefi-loader CLANG=clang
+      - name: Create IA-32 UEFI FAT32 disk
+        run: |
+          mkdir -p build/ia32-uefi-root/EFI/BOOT
+          cp build/BOOTIA32.EFI build/ia32-uefi-root/EFI/BOOT/BOOTIA32.EFI
+          cp build/AngOS-IA32.elf build/ia32-uefi-root/ANGOS32.ELF
+          python3 tools/make_fat32_test_disk.py build/AngOS-IA32-UEFI.img build/ia32-uefi-root/EFI/BOOT/BOOTIA32.EFI build/ia32-uefi-root/ANGOS32.ELF BOOTIA32.EFI ANGOS32.ELF
+      - name: Boot IA-32 AngOS through UEFI in QEMU
+        run: |
+          CODE=/usr/share/OVMF/OVMF32_CODE_4M.fd
+          VARS=/usr/share/OVMF/OVMF32_VARS_4M.fd
+          test -f "$CODE"
+          test -f "$VARS"
+          python3 tools/test_ia32_uefi_boot.py build/AngOS-IA32-UEFI.img qemu-system-i386 "$CODE" "$VARS"
