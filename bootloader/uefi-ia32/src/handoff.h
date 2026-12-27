@@ -176,6 +176,8 @@ static void ia32_trampoline_template(void)
         "mov %cr0, %ebx\n"
         "or $0x80000000, %ebx\n"
         "mov %ebx, %cr0\n"
+        "mov $0x54, %bl\n"
+        "outb %bl, $0x3F8\n"
         "jmp *%edx\n"
         ".globl _ia32_trampoline_end\n"
         "_ia32_trampoline_end:\n"
