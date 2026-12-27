@@ -148,6 +148,13 @@ typedef struct {
 #define TSBP_MMAP_CACHE_WC 5U
 #define TSBP_MMAP_UEFI_RUNTIME 0x10U
 
+_Static_assert(sizeof(EFI_MEMORY_DESCRIPTOR) == 40, "Invalid IA-32 EFI memory descriptor layout");
+_Static_assert(sizeof(TOSAITHE_ENTRY_HEADER) == 20, "Invalid Tosaithe entry header layout");
+_Static_assert(sizeof(TSBP_MMAP_ENTRY) == 16, "Invalid Tosaithe memory map entry layout");
+_Static_assert(sizeof(TSBP_KERNEL_MAPPING) == 16, "Invalid Tosaithe kernel mapping layout");
+_Static_assert(sizeof(TOSAITHE_LOADER_DATA) == 92, "Invalid IA-32 Tosaithe loader data layout");
+_Static_assert(__builtin_offsetof(EFI_BOOT_SERVICES, exit_boot_services) == 128, "Invalid IA-32 EFI boot services layout");
+
 typedef EFI_STATUS (EFIAPI *EFI_ALLOCATE_PAGES)(uint32_t, uint32_t, EFI_UINTN, uint64_t *);
 typedef EFI_STATUS (EFIAPI *EFI_FREE_PAGES)(uint64_t, EFI_UINTN);
 typedef EFI_STATUS (EFIAPI *EFI_GET_MEMORY_MAP)(EFI_UINTN *, EFI_MEMORY_DESCRIPTOR *, EFI_UINTN *, EFI_UINTN *, uint32_t *);
@@ -213,10 +220,6 @@ typedef struct {
     uint32_t load_options_size;
     void *load_options;
     void *image_base;
-    uint64_t image_size;
-    uint32_t image_code_type;
-    uint32_t image_data_type;
-    void *unload;
 } EFI_LOADED_IMAGE_PROTOCOL;
 
 typedef struct EFI_FILE_PROTOCOL EFI_FILE_PROTOCOL;
@@ -592,11 +595,12 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         return status ? status : 1;
 
     uint32_t image_start = (uint32_t)(uintptr_t)loaded_image->image_base;
-    uint64_t image_end = (uint64_t)image_start + loaded_image->image_size;
     uint32_t stack_pointer;
     __asm__ volatile("movl %%esp, %0" : "=r"(stack_pointer));
-    if (image_end >= IA32_IDENTITY_LIMIT ||
-        stack_pointer >= IA32_IDENTITY_LIMIT)
+    if (image_start >= IA32_IDENTITY_LIMIT ||
+        stack_pointer >= IA32_IDENTITY_LIMIT ||
+        (uint32_t)(uintptr_t)system_table >= IA32_IDENTITY_LIMIT ||
+        (uint32_t)(uintptr_t)bs >= IA32_IDENTITY_LIMIT)
         return 1;
 
     EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *fs = 0;
@@ -612,7 +616,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
         return status ? status : 1;
 
     static const CHAR16 kernel_path[] = {
-        '\\','A','n','g','O','S','-','I','A','3','2','.','e','l','f',0
+        '\\','A','N','G','O','S','3','2','.','E','L','F',0
     };
     EFI_FILE_PROTOCOL *kernel = 0;
     status = root->open(root, &kernel, kernel_path, EFI_FILE_MODE_READ, 0);
