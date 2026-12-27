@@ -30,4 +30,19 @@ int ang_mkdir(const char *path);
 int ang_rmdir(const char *path);
 int ang_rename(const char *path, const char *name);
 int ang_yield(void);
+#define ANG_PROCESS_RUNNING 1U
+#define ANG_PROCESS_EXITED 2U
+#define ANG_PROCESS_TERMINATED 3U
+typedef struct {
+    uint64_t id;
+    uint64_t parent_id;
+    uint64_t switches;
+    size_t stack_size;
+    uint32_t state;
+    int32_t exit_code;
+} ang_process_info;
+long ang_exec(const char *path, const char *const arguments[]);
+int ang_process_info_get(uint64_t id, ang_process_info *info);
+int ang_process_terminate(uint64_t id);
+int ang_process_wait(uint64_t id, int *exit_code);
 #endif
