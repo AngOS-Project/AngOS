@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - angos-stability-overhaul
+      - feature/bios-fat32-elf-load-final
   pull_request:
     paths:
       - 'kernel/fs/**'
