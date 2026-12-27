@@ -71,7 +71,9 @@ jobs:
         env:
           IA32_OVMF_CODE: /usr/share/OVMF/OVMF32_CODE_4M.fd
           IA32_OVMF_VARS: /usr/share/OVMF/OVMF32_VARS_4M.fd
-        run: make ia32-uefi-smoke
+        run: |
+          dpkg -L ovmf | grep -Ei 'ia32|ovmf32|i386' || true
+          make ia32-uefi-smoke
       - name: Verify IA-32 ELF image
         run: |
           readelf -h build/AngOS-IA32.elf | grep -q 'Class:.*ELF32'
