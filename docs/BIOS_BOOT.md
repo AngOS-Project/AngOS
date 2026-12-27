@@ -6,20 +6,21 @@ The source directory is `bootloader/bios/`. Code and build identifiers use `bios
 
 ## Current implementation
 
-The current implementation establishes a two-stage disk boot path:
+The boot path loads the x86-64 ELF kernel and transfers control to its entry point:
 
-1. The BIOS loads the FAT32 volume boot record (including its BPB) at physical address `0x7C00`.
+1. The BIOS loads the FAT32 volume boot record, including its BPB, at physical address `0x7C00`.
 2. Stage one tries INT 13h Extensions with retries, then falls back to one-sector CHS reads when extended disk access is unavailable or fails. It reads the next 16 sectors from disk LBA 1 to physical address `0x8000`.
 3. Stage one transfers control to stage two. The disk-image builder requires the complete 16-sector stage-two image expected by the boot sector.
-4. Stage two requests A20 enablement through the fast A20 gate and verifies that the address line is active without leaving memory modified.
-5. Stage two collects the BIOS E820 memory map into a fixed low-memory buffer at physical address `0x5000`, with a maximum of 64 entries. The entry count is stored at `0x4FF0`.
-6. Stage two checks for CPUID, PAE, MSR and x86-64 long-mode support.
-7. Stage two searches the VBE mode list for a supported 32-bit direct-color linear framebuffer mode, enables it, and records its physical base, dimensions, pitch and RGB masks.
-8. Stage two reads `ANGOS.ELF` from the FAT32 root directory by following its FAT cluster chain, loads it at physical address `0x20000`, and validates the ELF64 little-endian x86-64 header.
+4. Stage two enables and verifies A20, collects up to 64 E820 memory-map entries, checks the required CPU features, and selects a supported VBE framebuffer mode.
+5. Stage two loads `ANGOS.ELF` from the FAT32 root directory and validates the ELF64 header and loadable program headers.
+6. The loader selects usable physical memory for the kernel image, copies each loadable segment, and clears the zero-initialized portions.
+7. It builds bootstrap page tables with a 4 GiB identity map and a high-half kernel mapping, then enters x86-64 long mode.
+8. It constructs the Tosaithe loader data, including the usable memory map, kernel mappings, and framebuffer information.
+9. It switches to the kernel-declared stack and transfers control to the ELF entry point with the Tosaithe loader-data pointer.
 
-The test image is a 64 MiB FAT32 superfloppy image. Its first sector is the stage-one volume boot record, sectors 1–16 contain stage two, the remaining reserved sectors contain FAT32 metadata, and the root directory contains `ANGOS.ELF`.
+The test image is a 64 MiB FAT32 superfloppy image. Its first sector is the stage-one volume boot record, sectors 1–16 contain stage two, and the root directory contains `ANGOS.ELF`.
 
-## Build
+## Build and test
 
 Run from the repository root:
 
@@ -30,12 +31,8 @@ make run-bios
 make test-bios
 ```
 
-The resulting image is `build/AngOS-bios.img`. The smoke test boots it in QEMU, captures stage-two diagnostics through the debug console, and checks A20, E820 and CPU-feature results.
+The automated BIOS QEMU smoke test checks that the kernel enters initialization, initializes physical memory, GDT, IDT, paging and heap, receives timer interrupts, and completes kernel initialization.
 
-## Current limitations
+## Current scope
 
-This remains an early bootloader milestone, not a bootable AngOS installation. Stage two builds bootstrap page tables with a 4 GiB identity map and a high-half alias, then enters x86-64 long mode. The transition emits a QEMU debug-console marker before halting.
-
-It does not yet load ELF program segments, allocate kernel memory from the E820 map, construct the TSBP handoff structure, or transfer control to the kernel. The current real-mode kernel-file buffer is limited to `0x70000` bytes.
-
-The next milestones are ELF64 segment loading, kernel-specific page-table construction, framebuffer mapping and the TSBP handoff. BIOS-provided memory and disk information must be captured while real-mode BIOS services are still available.
+The Legacy BIOS x86-64 path is a bootable kernel foundation and is verified in QEMU. That does not imply that every device, peripheral, or higher-level operating-system feature is complete. The BIOS loader also remains limited to its documented FAT32 image layout and kernel image-size constraints.
