@@ -262,13 +262,20 @@ static EFI_STATUS ia32_exit_boot_services(
         EFI_UINTN key = 0;
         EFI_UINTN descriptor_size = 0;
         uint32_t version = 0;
+        serial_write("IA32: fetching final memory map\r\n");
         EFI_STATUS status = bs->get_memory_map(
             &size, handoff->raw_map, &key, &descriptor_size, &version
         );
-        if (EFI_ERROR(status))
+        if (EFI_ERROR(status)) {
+            serial_write("IA32: GetMemoryMap failed\r\n");
             return status;
-        if (version != 1 || !ia32_build_memory_map(handoff, size, descriptor_size))
+        }
+        serial_write("IA32: final memory map received\r\n");
+        if (version != 1 || !ia32_build_memory_map(handoff, size, descriptor_size)) {
+            serial_write("IA32: memory map conversion failed\r\n");
             return 1;
+        }
+        serial_write("IA32: final memory map converted\r\n");
         status = bs->exit_boot_services(image_handle, key);
         if (!EFI_ERROR(status))
             return EFI_SUCCESS;
