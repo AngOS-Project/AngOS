@@ -54,6 +54,7 @@ def main():
         "FAT32 kernel ELF loaded.",
         "BIOS entered x86-64 long mode.",
         "ELF64 program headers validated.",
+        "ELF64 loadable segments copied and zero-filled.",
     ]
 
     missing = [message for message in required if message not in output]
