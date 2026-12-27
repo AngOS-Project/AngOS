@@ -138,7 +138,7 @@ long_entry:
     xor eax, eax
     mov fs, ax
     mov gs, ax
-    mov rsp, 0x7C00
+    mov rsp, 0x90000
     mov rsi, long_message
     mov dx, 0xE9
 .log:
