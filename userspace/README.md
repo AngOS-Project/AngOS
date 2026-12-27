@@ -61,4 +61,4 @@ install PROCESS.ELF
 r PROCESS.ELF /vol/A/APPS/EXITCODE.ELF
 ```
 
-The test starts a child that exits with status 7, checks its process information, then starts and terminates another child before it runs. It reports `Userspace process API: PASS` when both paths behave as expected.
+The test starts a child that exits with status 7, checks its process information, rejects duplicate operations and an invalid executable, then starts and terminates another child before it runs. It reports `Userspace process API: PASS` when both paths behave as expected. To stress the full nested-process cleanup path across repeated launches, run `runcheck PROCESS.ELF /vol/A/APPS/EXITCODE.ELF`.
