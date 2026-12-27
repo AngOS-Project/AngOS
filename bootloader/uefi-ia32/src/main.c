@@ -194,6 +194,7 @@ static void zero_memory(void *destination, uint32_t size)
 #include "handoff.h"
 
 static EFI_STATUS load_elf32_segments(
+    EFI_SYSTEM_TABLE *system_table,
     EFI_BOOT_SERVICES *bs,
     const void *file_data,
     const ELF32_HEADER *header
@@ -222,12 +223,15 @@ static EFI_STATUS load_elf32_segments(
         EFI_UINTN pages = (EFI_UINTN)((span + EFI_PAGE_SIZE - 1U) / EFI_PAGE_SIZE);
         uint64_t address = base;
 
-        write_text(0, (const CHAR16[]){0});
+        write_text(system_table, (const CHAR16[]){'I','A','3','2',' ','s','e','g',' ','b','a','s','e',' ',0});
+        write_hex32(system_table, (uint32_t)base);
         EFI_STATUS status = bs->allocate_pages(
             EFI_ALLOCATE_ADDRESS, EFI_LOADER_DATA, pages, &address
         );
 
         if (EFI_ERROR(status) || address != base) {
+            write_text(system_table, (const CHAR16[]){'I','A','3','2',' ','s','e','g',' ','s','t','a','t','u','s',' ',0});
+            write_hex32(system_table, status);
             if (!EFI_ERROR(status))
                 bs->free_pages(address, pages);
             while (allocated_count) {
@@ -349,7 +353,7 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
     }
 
     uint32_t entry = header->entry;
-    EFI_STATUS load_status = load_elf32_segments(bs, file_data, header);
+    EFI_STATUS load_status = load_elf32_segments(system_table, bs, file_data, header);
     bs->free_pool(file_data);
 
     if (EFI_ERROR(load_status)) {
