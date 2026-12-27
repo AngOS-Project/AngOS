@@ -222,6 +222,7 @@ static EFI_STATUS load_elf32_segments(
         EFI_UINTN pages = (EFI_UINTN)((span + EFI_PAGE_SIZE - 1U) / EFI_PAGE_SIZE);
         uint64_t address = base;
 
+        write_text(0, (const CHAR16[]){0});
         EFI_STATUS status = bs->allocate_pages(
             EFI_ALLOCATE_ADDRESS, EFI_LOADER_DATA, pages, &address
         );
