@@ -52,7 +52,10 @@ IA32_KERNEL_ASM := \
 IA32_KERNEL_OBJS := $(patsubst kernel/%.c,$(BUILD)/ia32/%.o,$(IA32_KERNEL_C)) \
     $(patsubst kernel/%.asm,$(BUILD)/ia32/%_asm.o,$(IA32_KERNEL_ASM))
 
-.PHONY: ia32-kernel ia32-uefi-loader test-ia32-elf
+.PHONY: ia32-kernel ia32-uefi-loader test-ia32-elf ia32-uefi-smoke
+
+ia32-uefi-smoke: ia32-kernel ia32-uefi-loader
+	sh tools/ia32-uefi-smoke.sh
 
 test-ia32-elf:
 	@mkdir -p $(BUILD)
