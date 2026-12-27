@@ -351,10 +351,8 @@ EFI_STATUS EFIAPI EfiMain(EFI_HANDLE image_handle, EFI_SYSTEM_TABLE *system_tabl
 
     write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','e','x','i','t','i','n','g',' ','b','o','o','t',' ','s','e','r','v','i','c','e','s','.','\r','\n',0});
     status = ia32_exit_boot_services(image_handle, bs, handoff);
-    if (EFI_ERROR(status)) {
-        write_text(system_table, (const CHAR16[]){'I','A','-','3','2',':',' ','E','x','i','t','B','o','o','t','S','e','r','v','i','c','e','s',' ','f','a','i','l','e','d','.','\r','\n',0});
+    if (EFI_ERROR(status))
         return status;
-    }
 
     ia32_enter_kernel(handoff, entry);
 }
