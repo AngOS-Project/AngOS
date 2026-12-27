@@ -156,7 +156,10 @@ long_entry:
     call log64
     mov rsi, elf_segments_message
     call log64
-    jmp .stop
+    call build_handoff
+    mov rdi, loader_data
+    mov rax, [kernel_entry]
+    jmp rax
 .invalid_elf:
     mov rsi, elf_invalid_message
     call log64
@@ -316,6 +319,100 @@ load_elf64_segments:
 .bad:
     stc
     ret
+
+build_handoff:
+    mov rsi, E820_BUFFER
+    movzx ecx, word [E820_COUNT]
+    mov rdi, handoff_map
+    xor ebx, ebx
+.map:
+    test ecx, ecx
+    jz .done
+    push rcx
+    push rsi
+    cmp dword [rsi + 16], 1
+    jne .reserved
+    mov rax, [rsi]
+    mov rdx, [rsi + 8]
+    add rdx, rax
+    jc .reserved
+    cmp rax, 0x200000
+    jae .upper
+    cmp rdx, 0x200000
+    jbe .reserved
+    mov rax, 0x200000
+.upper:
+    cmp rax, 0x400000
+    jae .usable
+    cmp rdx, 0x400000
+    jbe .skip
+    mov rax, 0x400000
+.usable:
+    cmp rax, rdx
+    jae .skip
+    stosq
+    sub rdx, rax
+    mov rax, rdx
+    stosq
+    xor eax, eax
+    stosd
+    stosd
+    inc ebx
+    jmp .skip
+.reserved:
+    mov rax, [rsi]
+    stosq
+    mov rax, [rsi + 8]
+    stosq
+    mov eax, [rsi + 16]
+    stosd
+    xor eax, eax
+    stosd
+    inc ebx
+.skip:
+    pop rsi
+    add rsi, 24
+    pop rcx
+    dec ecx
+    jmp .map
+.done:
+    mov dword [loader_data], 0x444C5354
+    mov dword [loader_data + 4], 1
+    mov qword [loader_data + 24], handoff_map
+    mov [loader_data + 32], ebx
+    mov qword [loader_data + 40], kernel_mapping
+    mov dword [loader_data + 48], 1
+    mov qword [kernel_mapping], 0x200000
+    mov rax, 0xFFFFFFFF80000000
+    mov [kernel_mapping + 8], rax
+    mov qword [kernel_mapping + 16], 0x200000
+    mov dword [kernel_mapping + 24], 7
+    mov eax, [VBE_MODE_INFO + 40]
+    mov [loader_data + 112], rax
+    movzx eax, word [VBE_MODE_INFO + 16]
+    movzx edx, word [VBE_MODE_INFO + 20]
+    imul rax, rdx
+    mov [loader_data + 120], rax
+    mov ax, [VBE_MODE_INFO + 18]
+    mov [loader_data + 128], ax
+    mov ax, [VBE_MODE_INFO + 20]
+    mov [loader_data + 130], ax
+    mov ax, [VBE_MODE_INFO + 16]
+    mov [loader_data + 132], ax
+    movzx ax, byte [VBE_MODE_INFO + 25]
+    mov [loader_data + 134], ax
+    mov ax, [VBE_MODE_INFO + 31]
+    mov [loader_data + 136], ax
+    mov ax, [VBE_MODE_INFO + 33]
+    mov [loader_data + 138], ax
+    mov ax, [VBE_MODE_INFO + 35]
+    mov [loader_data + 140], ax
+    ret
+
+align 8
+loader_data: times 144 db 0
+kernel_mapping: times 32 db 0
+handoff_map: times 1536 db 0
 
 BITS 16
 align 8
