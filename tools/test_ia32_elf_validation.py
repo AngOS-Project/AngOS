@@ -72,7 +72,7 @@ int main(void)
     REJECT(bad.header.entry = 0xC0201000U);
 
     PairImage pair = {0};
-    memcpy(pair.header.ident, "\\177ELF\\1\\1\\1", 7);
+    memcpy(pair.header.ident, "\177ELF\1\1\1", 7);
     pair.header.type = 2;
     pair.header.machine = 3;
     pair.header.version = 1;
