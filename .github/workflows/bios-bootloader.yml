@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "bootloader/bios/**"
+      - "kernel/**"
       - "tools/make_bios_test_disk.py"
       - "tools/test_bios_boot.py"
       - "Makefile"
@@ -11,6 +12,7 @@ on:
   pull_request:
     paths:
       - "bootloader/bios/**"
+      - "kernel/**"
       - "tools/make_bios_test_disk.py"
       - "tools/test_bios_boot.py"
       - "Makefile"
