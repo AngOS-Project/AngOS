@@ -75,11 +75,11 @@ int main(void) {
     loader.memmap_entries = sizeof(handoff) / sizeof(handoff[0]);
     phys_memory_init(&loader);
 
-    if (!phys_memory_get_stats(&stats) || stats.total_pages != 5 ||
+    if (!phys_memory_get_stats(&stats) || stats.total_pages != 6 ||
         stats.free_regions != 3)
         return 8;
 
-    const u64 expected[] = {0x1000U, 0x2000U, 0x6000U, 0x8000U, 0x9000U};
+    const u64 expected[] = {0x1000U, 0x2000U, 0x5000U, 0x6000U, 0x8000U, 0x9000U};
     for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
         if ((u64)phys_page_alloc() != expected[i])
             return 9;
