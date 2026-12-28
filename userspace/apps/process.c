@@ -38,6 +38,30 @@ int main(int argc, char **argv) {
         return 5;
     }
     ang_puts("PROCESS TEST: child wait and exit status PASS");
+
+    if (ang_process_wait((uint64_t)child, &status) == 0) {
+        ang_puts("PROCESS TEST: FAIL (duplicate wait)");
+        return 6;
+    }
+    ang_puts("PROCESS TEST: duplicate wait rejected PASS");
+
+    for (unsigned i = 0; i < 8; ++i) {
+        child = ang_exec("/vol/A/APPS/HELLO.ELF", 0);
+        if (child <= 0 || ang_process_wait((uint64_t)child, &status) != 0 ||
+            status != 0) {
+            ang_puts("PROCESS TEST: FAIL (repeated child launch)");
+            return 7;
+        }
+    }
+    ang_puts("PROCESS TEST: repeated child launches PASS");
+
+    child = ang_exec("/vol/A/APPS/EXITCODE.ELF", 0);
+    if (child <= 0 || ang_process_wait((uint64_t)child, &status) != 0 ||
+        status != 7) {
+        ang_puts("PROCESS TEST: FAIL (nonzero child exit status)");
+        return 8;
+    }
+    ang_puts("PROCESS TEST: nonzero child exit status PASS");
     ang_puts("PROCESS TEST: ALL CHECKS PASSED");
     return 0;
 }
