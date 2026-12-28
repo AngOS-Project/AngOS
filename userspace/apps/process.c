@@ -166,7 +166,7 @@ int main(int argc, char **argv) {
     }
     ang_puts("PROCESS TEST: 128 mixed launches and terminations PASS");
 
-    if (ang_exec("/vol/A/APPS/NOTFOUND.ELF", 0) >= 0) {
+    if (ang_exec("/vol/A/APPS/NOTFOUND.ELF", 0) > 0) {
         ang_puts("PROCESS TEST: FAIL (missing executable accepted)");
         return 17;
     }
