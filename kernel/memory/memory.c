@@ -429,13 +429,55 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
 
         phys_sort_and_merge(managed_regions, &managed_region_count);
 
-        for (size_t i = 0; i < managed_region_count; ++i) {
-                free_regions[free_region_count++] = managed_regions[i];
-                phys_total_pages += managed_regions[i].pages;
+        for (u32 i = 0; i < loader_data->memmap_entries; ++i) {
+                const tsbp_mmap_entry *entry = &loader_data->memmap[i];
+                if (entry->type == TSBP_MMAP_USABLE || entry->length == 0)
+                        continue;
+
+                u64 base = entry->base;
+                u64 limit = ~(u64)0;
+                u64 end = entry->length > limit - base ? limit : base + entry->length;
+                u64 start = base & ~(u64)(PAGE_SIZE - 1);
+                if (end & (PAGE_SIZE - 1))
+                        end = end > limit - (PAGE_SIZE - 1) ? limit & ~(u64)(PAGE_SIZE - 1) :
+                                (end + PAGE_SIZE - 1) & ~(u64)(PAGE_SIZE - 1);
+
+                size_t out = 0;
+                for (size_t j = 0; j < managed_region_count; ++j) {
+                        u64 left = managed_regions[j].base;
+                        u64 right = left + managed_regions[j].pages * PAGE_SIZE;
+                        if (right <= start || left >= end) {
+                                if (out >= MAX_PHYS_REGIONS) goto map_overflow;
+                                free_regions[out++] = managed_regions[j];
+                                continue;
+                        }
+                        if (left < start) {
+                                if (out >= MAX_PHYS_REGIONS) goto map_overflow;
+                                free_regions[out++] = (phys_region_t){left, (start - left) / PAGE_SIZE};
+                        }
+                        if (right > end) {
+                                if (out >= MAX_PHYS_REGIONS) goto map_overflow;
+                                free_regions[out++] = (phys_region_t){end, (right - end) / PAGE_SIZE};
+                        }
+                }
+                memcpy(managed_regions, free_regions, out * sizeof(phys_region_t));
+                managed_region_count = out;
         }
 
+        for (size_t i = 0; i < managed_region_count; ++i) {
+                free_regions[i] = managed_regions[i];
+                phys_total_pages += managed_regions[i].pages;
+        }
         free_region_count = managed_region_count;
         phys_free_pages_count = phys_total_pages;
+        return;
+
+map_overflow:
+        managed_region_count = 0;
+        free_region_count = 0;
+        phys_total_pages = 0;
+        phys_free_pages_count = 0;
+        diagnostics_log("Memory: reserved memory map exceeds the region limit.");
 }
 
 void *phys_page_alloc_below(u64 address_limit) {
