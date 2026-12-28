@@ -277,10 +277,14 @@ static EFI_STATUS ia32_exit_boot_services(
         }
         serial_write("IA32: final memory map converted\r\n");
         status = bs->exit_boot_services(image_handle, key);
-        if (!EFI_ERROR(status))
+        if (status == EFI_SUCCESS)
             return EFI_SUCCESS;
-        if (status != 0x80000002U)
+        if (status != 0x80000002U) {
+            serial_write("IA32: ExitBootServices returned ");
+            serial_hex32(status);
             return status;
+        }
+        serial_write("IA32: memory map key changed; retrying\\r\\n");
     }
     return 0x80000002U;
 }
