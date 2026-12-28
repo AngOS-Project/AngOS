@@ -2010,9 +2010,9 @@ static void shell_tasks(void) {
     terminal_write("PID  PPID  STATE    NAME\n");
     terminal_write("0    -     RUNNING  Shell\n");
     u32 count = 0;
-    for (u64 id = 1; id <= 64; ++id) {
+    for (u32 index = 0; index < 64; ++index) {
         process_info info;
-        if (!process_get_info(id, &info) || info.state != PROCESS_RUNNING)
+        if (!process_get_record(index, &info) || info.state != PROCESS_RUNNING)
             continue;
         print_u64_decimal(info.id);
         terminal_write("    ");
