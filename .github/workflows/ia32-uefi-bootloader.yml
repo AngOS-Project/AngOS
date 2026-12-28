@@ -11,6 +11,7 @@ on:
       - "kernel/libc/mem.c"
       - "tools/make_fat32_test_disk.py"
       - "tools/test_ia32_uefi_boot.py"
+      - "tools/test_ia32_elf_validation.py"
       - "Makefile"
       - ".github/workflows/ia32-uefi-bootloader.yml"
   pull_request:
@@ -23,6 +24,7 @@ on:
       - "kernel/libc/mem.c"
       - "tools/make_fat32_test_disk.py"
       - "tools/test_ia32_uefi_boot.py"
+      - "tools/test_ia32_elf_validation.py"
       - "Makefile"
       - ".github/workflows/ia32-uefi-bootloader.yml"
 
@@ -37,6 +39,8 @@ jobs:
       - name: Build IA-32 kernel and UEFI application
         run: |
           make ARCH=x86 all CLANG=clang
+      - name: Validate IA-32 ELF rejection paths
+        run: python3 tools/test_ia32_elf_validation.py
       - name: Create IA-32 UEFI FAT32 disk
         run: |
           mkdir -p build/ia32-uefi-root/EFI/BOOT
