@@ -13,6 +13,7 @@ static u32 address_space_destroys;
 static u64 last_cleaned_task;
 static u64 last_terminated_task;
 static struct table *destroyed_root;
+static bool allow_address_space_destroy = true;
 
 static void empty_task(void *argument) {
     (void)argument;
@@ -29,7 +30,7 @@ bool paging_activate_address_space(struct table *root) {
 bool paging_destroy_address_space(struct table *root) {
     ++address_space_destroys;
     destroyed_root = root;
-    return true;
+    return allow_address_space_destroy;
 }
 
 void *find_physaddr(void *address) {
@@ -109,6 +110,21 @@ int main(void) {
     assert(task_count() == 1);
 
 
+    u64 failed_cleanup = task_create(empty_task, 0, TASK_MIN_STACK_SIZE);
+    assert(failed_cleanup != 0);
+    assert(task_set_address_space(failed_cleanup, &child_root));
+    allow_address_space_destroy = false;
+    u32 failed_destroy_before = address_space_destroys;
+    assert(!task_cancel(failed_cleanup));
+    assert(task_get_info(failed_cleanup, &info));
+    assert(info.state == TASK_FINISHED);
+    assert(address_space_destroys == failed_destroy_before + 1);
+    allow_address_space_destroy = true;
+    u64 recovered = task_create(empty_task, 0, TASK_MIN_STACK_SIZE);
+    assert(recovered != 0);
+    assert(!task_get_info(failed_cleanup, &info));
+    assert(task_cancel(recovered));
+    
     u32 cleanup_before = cleanup_calls;
     u32 termination_before = termination_calls;
     u32 destroys_before = address_space_destroys;
