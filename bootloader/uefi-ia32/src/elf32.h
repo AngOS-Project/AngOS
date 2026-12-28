@@ -53,7 +53,8 @@ static int elf32_validate_kernel(const void *data, size_t size)
 
     uint64_t table_end = (uint64_t)header->program_header_offset +
         (uint64_t)header->program_header_size * header->program_header_count;
-    if (header->program_header_offset < sizeof(ELF32_HEADER) || table_end > size)
+    if (header->program_header_offset < sizeof(ELF32_HEADER) ||
+        (header->program_header_offset & 3U) || table_end > size)
         return 0;
 
     const ELF32_PROGRAM_HEADER *segments =
