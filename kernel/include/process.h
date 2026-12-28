@@ -23,6 +23,7 @@ typedef struct {
 
 u64 process_current_id(void);
 bool process_get_info(u64 id, process_info *info);
+bool process_get_record(u32 index, process_info *info);
 bool process_terminate(u64 id);
 bool process_wait(u64 id, int *exit_code);
 void process_task_finished(u64 id, int exit_code);
