@@ -138,6 +138,46 @@ int main(int argc, char **argv) {
     }
 
     ang_puts("PROCESS TEST: termination and cleanup PASS");
+
+    for (unsigned i = 0; i < 128; ++i) {
+        const char *path = i & 1 ? "/vol/A/APPS/WAITCHILD.ELF" : "/vol/A/APPS/EXITCODE.ELF";
+        child = ang_exec(path, 0);
+        if (child <= 0) {
+            ang_puts("PROCESS TEST: FAIL (stress child creation)");
+            return 13;
+        }
+        if (i & 1) {
+            if (ang_yield() != 0 ||
+                ang_process_terminate((uint64_t)child) != 0) {
+                ang_puts("PROCESS TEST: FAIL (stress child termination)");
+                return 14;
+            }
+        }
+        status = 0;
+        if (ang_process_wait((uint64_t)child, &status) != 0 ||
+            status != (i & 1 ? -1 : 7)) {
+            ang_puts("PROCESS TEST: FAIL (stress child wait or exit status)");
+            return 15;
+        }
+        if (ang_process_wait((uint64_t)child, &status) == 0) {
+            ang_puts("PROCESS TEST: FAIL (stress duplicate wait accepted)");
+            return 16;
+        }
+    }
+    ang_puts("PROCESS TEST: 128 mixed launches and terminations PASS");
+
+    if (ang_exec("/vol/A/APPS/NOTFOUND.ELF", 0) >= 0) {
+        ang_puts("PROCESS TEST: FAIL (missing executable accepted)");
+        return 17;
+    }
+    if (ang_process_wait(0, &status) == 0 ||
+        ang_process_terminate(0) == 0 ||
+        ang_process_info_get(0, &info) == 0) {
+        ang_puts("PROCESS TEST: FAIL (invalid process ID accepted)");
+        return 18;
+    }
+    ang_puts("PROCESS TEST: invalid requests rejected PASS");
+
     ang_puts("PROCESS TEST: ALL CHECKS PASSED");
     return 0;
 }
