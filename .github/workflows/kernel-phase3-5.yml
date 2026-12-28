@@ -47,6 +47,8 @@ jobs:
         run: make test-pic
       - name: Test task lifecycle
         run: make test-task
+      - name: Test IA-32 user ELF validation
+        run: python3 tools/test_elf32_user.py
       - name: Test ELF64 validation
         run: make test-elf64
       - name: Test syscall interface
