@@ -40,9 +40,15 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    long terminated = ang_exec(argv[1], child_arguments);
-    if (terminated < 0 ||
-        ang_process_terminate((uint64_t)terminated) != 0 ||
+    long terminated = ang_exec("/vol/A/APPS/WAITCHILD.ELF", 0);
+    if (terminated < 0 || ang_yield() != 0 ||
+        ang_process_info_get((uint64_t)terminated, &info) != 0 ||
+        info.state != ANG_PROCESS_RUNNING || info.switches == 0) {
+        ang_puts("process: long-running child did not start");
+        return 1;
+    }
+
+    if (ang_process_terminate((uint64_t)terminated) != 0 ||
         ang_process_terminate((uint64_t)terminated) == 0) {
         ang_puts("process: child termination check failed");
         return 1;
@@ -55,8 +61,14 @@ int main(int argc, char **argv) {
     }
 
     if (ang_process_info_get((uint64_t)terminated, &info) != 0 ||
-        info.state != ANG_PROCESS_TERMINATED) {
+        info.state != ANG_PROCESS_TERMINATED || info.exit_code != -1) {
         ang_puts("process: terminated process information check failed");
+        return 1;
+    }
+
+    if (ang_process_wait((uint64_t)terminated, &status) == 0 ||
+        ang_process_terminate((uint64_t)terminated) == 0) {
+        ang_puts("process: reaped child accepted a duplicate operation");
         return 1;
     }
 
