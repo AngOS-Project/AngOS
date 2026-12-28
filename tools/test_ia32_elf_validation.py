@@ -15,6 +15,12 @@ typedef struct {
     unsigned char payload[16];
 } Image;
 
+typedef struct {
+    ELF32_HEADER header;
+    ELF32_PROGRAM_HEADER segments[2];
+    unsigned char payload[32];
+} PairImage;
+
 static Image valid_image(void)
 {
     Image image = {0};
@@ -64,6 +70,29 @@ int main(void)
     REJECT(bad.segment.alignment = 3);
     REJECT(bad.segment.flags = 4);
     REJECT(bad.header.entry = 0xC0201000U);
+
+    PairImage pair = {0};
+    memcpy(pair.header.ident, "\\177ELF\\1\\1\\1", 7);
+    pair.header.type = 2;
+    pair.header.machine = 3;
+    pair.header.version = 1;
+    pair.header.entry = 0xC0200000U;
+    pair.header.program_header_offset = sizeof(pair.header);
+    pair.header.header_size = sizeof(pair.header);
+    pair.header.program_header_size = sizeof(pair.segments[0]);
+    pair.header.program_header_count = 2;
+    pair.segments[0] = good.segment;
+    pair.segments[0].offset = offsetof(PairImage, payload);
+    pair.segments[1] = pair.segments[0];
+    pair.segments[1].offset += 16;
+    pair.segments[1].virtual_address += 0x2000U;
+    pair.segments[1].physical_address += 0x2000U;
+    CHECK(elf32_validate_kernel(&pair, sizeof(pair)));
+    pair.segments[1].physical_address = pair.segments[0].physical_address + 0x800U;
+    CHECK(!elf32_validate_kernel(&pair, sizeof(pair)));
+    pair.segments[1].physical_address = pair.segments[0].physical_address + 0x2000U;
+    pair.segments[1].virtual_address = pair.segments[0].virtual_address + 0x800U;
+    CHECK(!elf32_validate_kernel(&pair, sizeof(pair)));
     return 0;
 }
 """
