@@ -3067,7 +3067,7 @@ void execute_command(const char *cmd) {
         if (strcmp_local(cmd, "cd") == 0 || starts_with_local(cmd, "cd "))
             shell_help("cd");
         else
-            shell_help("");
+            terminal_write("Type 'h' to see available commands.\n");
     }
 }
 
