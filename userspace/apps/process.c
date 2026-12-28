@@ -62,6 +62,49 @@ int main(int argc, char **argv) {
         return 8;
     }
     ang_puts("PROCESS TEST: nonzero child exit status PASS");
+
+    const char *paths[3] = {
+        "/vol/A/APPS/HELLO.ELF",
+        "/vol/A/APPS/EXITCODE.ELF",
+        "/vol/A/APPS/HELLO.ELF"
+    };
+    const int expected[3] = {0, 7, 0};
+    uint64_t children[3];
+
+    for (unsigned i = 0; i < 3; ++i) {
+        long id = ang_exec(paths[i], 0);
+        if (id <= 0 || (uint64_t)id == parent) {
+            ang_puts("PROCESS TEST: FAIL (concurrent child creation)");
+            return 9;
+        }
+        children[i] = (uint64_t)id;
+        for (unsigned j = 0; j < i; ++j) {
+            if (children[j] == children[i]) {
+                ang_puts("PROCESS TEST: FAIL (duplicate concurrent child ID)");
+                return 10;
+            }
+        }
+    }
+
+    for (unsigned i = 0; i < 3; ++i) {
+        if (ang_get_process_info(children[i], &info) != 0 ||
+            info.id != children[i] || info.parent_id != parent) {
+            ang_puts("PROCESS TEST: FAIL (concurrent child information)");
+            return 11;
+        }
+    }
+    ang_puts("PROCESS TEST: concurrent child creation PASS");
+
+    for (unsigned i = 3; i > 0; --i) {
+        unsigned index = i - 1;
+        status = -1;
+        if (ang_process_wait(children[index], &status) != 0 ||
+            status != expected[index]) {
+            ang_puts("PROCESS TEST: FAIL (reverse-order child wait)");
+            return 12;
+        }
+    }
+    ang_puts("PROCESS TEST: reverse-order child waits PASS");
     ang_puts("PROCESS TEST: ALL CHECKS PASSED");
     return 0;
 }
