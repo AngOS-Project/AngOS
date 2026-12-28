@@ -116,6 +116,7 @@ run: deploy
 	cp $(USER_DIR)/files.elf build/qemu-fat-root/APPS/FILES.ELF
 	cp $(USER_DIR)/pkg.elf build/qemu-fat-root/APPS/PKG.ELF
 	cp $(USER_DIR)/process.elf build/qemu-fat-root/APPS/PROCESS.ELF
+	cp $(USER_DIR)/waitchild.elf build/qemu-fat-root/APPS/WAITCHILD.ELF
 	cp userspace/packages/hello.pkg build/qemu-fat-root/APPS/HELLO.PKG
 	/mingw64/bin/qemu-system-x86_64.exe \
 		-serial file:angos-serial.log \
@@ -137,6 +138,7 @@ stage-apps: userspace
 	cp $(USER_DIR)/files.elf build/staged-apps/FILES.ELF
 	cp $(USER_DIR)/pkg.elf build/staged-apps/PKG.ELF
 	cp $(USER_DIR)/process.elf build/staged-apps/PROCESS.ELF
+	cp $(USER_DIR)/waitchild.elf build/staged-apps/WAITCHILD.ELF
 	cp userspace/packages/hello.pkg build/staged-apps/HELLO.PKG
 
 run-fat32: deploy stage-apps
@@ -257,7 +259,7 @@ USER_CC := $(CC)
 USER_LD := $(LD)
 USER_DIR := $(BUILD)/userspace
 USER_FLAGS := --target=$(TARGET) -m64 -mcmodel=large -mno-red-zone -ffreestanding -fno-stack-protector -fno-pie -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Werror -Iuserspace/include
-USER_APPS := hello args exitcode input files pkg process
+USER_APPS := hello args exitcode input files pkg process waitchild
 .PHONY: userspace userspace-clean
 userspace: $(addprefix $(USER_DIR)/,$(addsuffix .elf,$(USER_APPS)))
 userspace-clean:

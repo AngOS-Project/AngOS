@@ -13,6 +13,7 @@ Boot the explicit FAT32 test image with `make run-fat32`.
 | `INPUT.ELF` | Reads a line from the foreground keyboard |
 | `FILES.ELF` | Lists, reads, copies, removes and creates filesystem entries |
 | `PKG.ELF` | Implements the native package-management commands |
+| `PROCESS.ELF` | Exercises child execution, waiting, process information and termination |
 
 ## Installing and running applications
 
@@ -46,3 +47,18 @@ depends=
 Dependencies are comma-separated package names and must already be installed. Package names are limited to eight FAT-compatible characters. Metadata is stored in `/vol/A/PKG/`; installed executables are stored in `/vol/A/`.
 
 The current package manager is local. It does not fetch packages, resolve version constraints, authenticate manifests or automatically install dependencies.
+
+## Process API
+
+The userspace support library exposes `ang_exec`, `ang_process_info_get`, `ang_process_wait` and `ang_process_terminate`. The kernel restricts these operations to the calling process's children.
+
+Process states are `ANG_PROCESS_RUNNING`, `ANG_PROCESS_EXITED` and `ANG_PROCESS_TERMINATED`. A terminated process reports exit code `-1`.
+
+Build and validate the application with `make userspace-clean`, `make userspace` and `make test-userspace`. Stage `PROCESS.ELF` and `EXITCODE.ELF`, install the test runner, then run:
+
+```text
+install PROCESS.ELF
+r PROCESS.ELF /vol/A/APPS/EXITCODE.ELF
+```
+
+The test starts a child that exits with status 7, checks its process information, rejects duplicate operations and an invalid executable, then starts and terminates another child before it runs. It reports `Userspace process API: PASS` when both paths behave as expected. To stress the full nested-process cleanup path across repeated launches, run `runcheck PROCESS.ELF /vol/A/APPS/EXITCODE.ELF`.

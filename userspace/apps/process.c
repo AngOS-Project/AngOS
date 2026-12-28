@@ -105,6 +105,39 @@ int main(int argc, char **argv) {
         }
     }
     ang_puts("PROCESS TEST: reverse-order child waits PASS");
+    long terminated = ang_exec("/vol/A/APPS/WAITCHILD.ELF", 0);
+    if (terminated < 0 || ang_yield() != 0 ||
+        ang_process_info_get((uint64_t)terminated, &info) != 0 ||
+        info.state != ANG_PROCESS_RUNNING || info.switches == 0) {
+        ang_puts("process: long-running child did not start");
+        return 1;
+    }
+
+    if (ang_process_terminate((uint64_t)terminated) != 0 ||
+        ang_process_terminate((uint64_t)terminated) == 0) {
+        ang_puts("process: child termination check failed");
+        return 1;
+    }
+
+    status = 0;
+    if (ang_process_wait((uint64_t)terminated, &status) != 0 || status != -1) {
+        ang_puts("process: termination status check failed");
+        return 1;
+    }
+
+    if (ang_process_info_get((uint64_t)terminated, &info) != 0 ||
+        info.state != ANG_PROCESS_TERMINATED || info.exit_code != -1) {
+        ang_puts("process: terminated process information check failed");
+        return 1;
+    }
+
+    if (ang_process_wait((uint64_t)terminated, &status) == 0 ||
+        ang_process_terminate((uint64_t)terminated) == 0) {
+        ang_puts("process: reaped child accepted a duplicate operation");
+        return 1;
+    }
+
+    ang_puts("PROCESS TEST: termination and cleanup PASS");
     ang_puts("PROCESS TEST: ALL CHECKS PASSED");
     return 0;
 }
