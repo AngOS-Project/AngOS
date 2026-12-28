@@ -31,8 +31,23 @@ Loading AngOS kernel...
 [WATCHTOWER] Boot: disk initialization returned.
 [WATCHTOWER] Boot: kernel initialization complete.
 [WATCHTOWER] Boot checkpoint: kernel initialization complete.
-[WATCHTOWER] Page fault (#PF)
+[WATCHTOWER] Userspace exception: Page fault (#PF)
+Exception vector: 0x000000000000000E
+Userspace RIP: 0x000001000000100A
+Userspace CS: 0x000000000000002B
+Userspace RFLAGS: 0x0000000000010202
+Error code: 0x0000000000000007
+Fault address (CR2): 0xFFFFFFFF8003E110
+Page fault: protection violation, write access, user mode
 [WATCHTOWER] Userspace test: kernel memory write was blocked.
 [WATCHTOWER] Userspace test: non-executable entry was rejected.
 [WATCHTOWER] Userspace test: writable executable segment was rejected.
 [WATCHTOWER] Userspace tests passed: syscall exit, process wait, kernel-memory isolation and W^X checks.
+[WATCHTOWER] Userspace exception: Page fault (#PF)
+Exception vector: 0x000000000000000E
+Userspace RIP: 0x0000010000001010
+Userspace CS: 0x000000000000002B
+Userspace RFLAGS: 0x0000000000010202
+Error code: 0x0000000000000015
+Fault address (CR2): 0x0000010000001010
+Page fault: protection violation, read access, user mode, instruction fetch

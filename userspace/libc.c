@@ -22,6 +22,11 @@ long ang_write(const void *data, size_t length) {
     return (long)total;
 }
 uint64_t ang_task_id(void) { return (uint64_t)call3(0, 0, 0, 0); }
+long ang_exec(const char *path, const char *const *arguments) { return call3(15, (uintptr_t)path, (uintptr_t)arguments, 0); }
+int ang_get_process_info(uint64_t id, ang_process_info *info) { return (int)call3(17, (uintptr_t)id, (uintptr_t)info, 0); }
+int ang_process_info_get(uint64_t id, ang_process_info *info) { return ang_get_process_info(id, info); }
+int ang_process_terminate(uint64_t id) { return id ? (int)call3(18, (uintptr_t)id, 0, 0) : -1; }
+int ang_process_wait(uint64_t id, int *exit_code) { return (int)call3(19, (uintptr_t)id, (uintptr_t)exit_code, 0); }
 size_t ang_strlen(const char *s) { size_t n = 0; while (s[n]) ++n; return n; }
 int ang_puts(const char *s) {
     size_t n = ang_strlen(s);
@@ -67,20 +72,3 @@ int ang_mkdir(const char *p) { return (int)call3(12,(uintptr_t)p,0,0); }
 int ang_rmdir(const char *p) { return (int)call3(13,(uintptr_t)p,0,0); }
 int ang_rename(const char *p,const char *n) { return (int)call3(14,(uintptr_t)p,(uintptr_t)n,0); }
 int ang_yield(void) { return (int)call3(16,0,0,0); }
-
-long ang_exec(const char *path, const char *const arguments[]) {
-    if (!path) return -1;
-    return call3(15, (uintptr_t)path, (uintptr_t)arguments, 0);
-}
-int ang_process_info_get(uint64_t id, ang_process_info *info) {
-    if (!id || !info) return -1;
-    return (int)call3(17, (uintptr_t)id, (uintptr_t)info, 0);
-}
-int ang_process_terminate(uint64_t id) {
-    if (!id) return -1;
-    return (int)call3(18, (uintptr_t)id, 0, 0);
-}
-int ang_process_wait(uint64_t id, int *exit_code) {
-    if (!id || !exit_code) return -1;
-    return (int)call3(19, (uintptr_t)id, (uintptr_t)exit_code, 0);
-}
