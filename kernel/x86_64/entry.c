@@ -2006,6 +2006,24 @@ static const char *shell_normalize_command(const char *command) {
     return normalized;
 }
 
+static void shell_tasks(void) {
+    terminal_write("PID  PPID  STATE    NAME\n");
+    terminal_write("0    -     RUNNING  Shell\n");
+    u32 count = 0;
+    for (u64 id = 1; id <= 64; ++id) {
+        process_info info;
+        if (!process_get_info(id, &info) || info.state != PROCESS_RUNNING)
+            continue;
+        print_u64_decimal(info.id);
+        terminal_write("    ");
+        print_u64_decimal(info.parent_id);
+        terminal_write("     RUNNING  User process\n");
+        ++count;
+    }
+    if (!count)
+        terminal_write("No active user processes found.\n");
+}
+
 static void shell_help(const char *topic) {
     char expanded_topic[64];
     topic = shell_expand_first_word(topic, expanded_topic, sizeof(expanded_topic), false);
@@ -2049,6 +2067,7 @@ static void shell_help(const char *topic) {
         terminal_write("COMMAND / ALIAS                 USAGE\n");
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
+        terminal_write("tasks                           tasks\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
         terminal_write("runcheck / rcheck               runcheck <executable> [arguments]\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
@@ -2600,6 +2619,8 @@ void execute_command(const char *cmd) {
         shell_help(cmd + 2);
     } else if (starts_with_local(cmd, "help ")) {
         shell_help(cmd + 5);
+    } else if (strcmp_local(cmd, "tasks") == 0) {
+        shell_tasks();
     } else if (strcmp_local(cmd, "cls") == 0) {
 
         terminal_clear();
