@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stddef.h>
 #include "elf32.h"
 
 typedef uint32_t EFI_STATUS;
@@ -86,6 +87,9 @@ typedef struct {
     EFI_EXIT_BOOT_SERVICES exit_boot_services;
 } EFI_BOOT_SERVICES;
 
+_Static_assert(offsetof(EFI_BOOT_SERVICES, get_memory_map) == 40, "Invalid GetMemoryMap offset");
+_Static_assert(offsetof(EFI_BOOT_SERVICES, exit_boot_services) == 120, "Invalid ExitBootServices offset");
+
 typedef struct {
     EFI_TABLE_HEADER header;
     CHAR16 *firmware_vendor;
@@ -101,6 +105,8 @@ typedef struct {
     EFI_UINTN number_of_table_entries;
     void *configuration_table;
 } EFI_SYSTEM_TABLE;
+
+_Static_assert(offsetof(EFI_SYSTEM_TABLE, boot_services) == 60, "Invalid boot services table offset");
 
 typedef struct {
     uint32_t revision;
