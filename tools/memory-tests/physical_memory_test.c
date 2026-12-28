@@ -66,6 +66,27 @@ int main(void) {
         !equal(stats.allocated_pages, 4))
         return 6;
 
+    tsbp_mmap_entry handoff[] = {
+        {0x1000U, 0x9000U, TSBP_MMAP_USABLE, 0},
+        {0x3001U, 0x1FFEU, TSBP_MMAP_RESERVED, 0},
+        {0x7000U, 0x1000U, TSBP_MMAP_RESERVED, 0}
+    };
+    loader.memmap = handoff;
+    loader.memmap_entries = sizeof(handoff) / sizeof(handoff[0]);
+    phys_memory_init(&loader);
+
+    if (!phys_memory_get_stats(&stats) || stats.total_pages != 5 ||
+        stats.free_regions != 3)
+        return 8;
+
+    const u64 expected[] = {0x1000U, 0x2000U, 0x6000U, 0x8000U, 0x9000U};
+    for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
+        if ((u64)phys_page_alloc() != expected[i])
+            return 9;
+    }
+    if (phys_page_alloc() != 0)
+        return 10;
+
     phys_memory_init(0);
     if (!phys_memory_get_stats(&stats) ||
         !equal(stats.total_pages, 0) ||
