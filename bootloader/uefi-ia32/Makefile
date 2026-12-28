@@ -2,7 +2,7 @@ CLANG ?= clang
 LD := lld-link
 BUILD ?= ../../build/uefi-ia32
 OUT ?= ../../build/BOOTIA32.EFI
-CFLAGS := --target=i686-pc-windows-msvc -m32 -ffreestanding -fshort-wchar -fno-stack-protector -fno-stack-check -fno-builtin -Wall -Wextra -Werror -I../../kernel/include
+CFLAGS := --target=i686-pc-windows-msvc -m32 -mstackrealign -mno-sse -mno-mmx -ffreestanding -fshort-wchar -fno-stack-protector -fno-stack-check -fno-builtin -Wall -Wextra -Werror -I../../kernel/include
 
 .PHONY: all clean
 
