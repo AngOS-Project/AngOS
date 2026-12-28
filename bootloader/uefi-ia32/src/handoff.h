@@ -284,7 +284,7 @@ static EFI_STATUS ia32_exit_boot_services(
             serial_hex32(status);
             return status;
         }
-        serial_write("IA32: memory map key changed; retrying\\r\\n");
+        serial_write("IA32: memory map key changed; retrying\r\n");
     }
     return 0x80000002U;
 }
