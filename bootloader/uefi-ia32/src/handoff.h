@@ -275,7 +275,6 @@ static EFI_STATUS ia32_exit_boot_services(
             serial_write("IA32: memory map conversion failed\r\n");
             return 1;
         }
-        serial_write("IA32: final memory map converted\r\n");
         status = bs->exit_boot_services(image_handle, key);
         if (status == EFI_SUCCESS)
             return EFI_SUCCESS;
