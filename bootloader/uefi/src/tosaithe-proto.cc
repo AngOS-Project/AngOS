@@ -724,19 +724,24 @@ EFI_STATUS load_tsbp(EFI_HANDLE ImageHandle, const EFI_DEVICE_PATH_PROTOCOL *exe
     }
 
     if (elf_hdr->e_phnum == PH_XNUM) {
-        con_write(L"Too many ELF program headers\r\n");
+        con_write(L"Too many ELF program headers\\r\\n");
         return EFI_LOAD_ERROR;
     }
 
-    // check program headers, make sure we have allocated correctly
+    if (elf_hdr->e_type != ET_EXEC || elf_hdr->e_version != EV_CURRENT ||
+            elf_hdr->e_ehsize != sizeof(Elf64_Ehdr) ||
+            elf_hdr->e_phentsize != sizeof(Elf64_Phdr) || elf_hdr->e_phnum == 0) {
+        con_write(L"Error: unsupported ELF header structure\\r\\n");
+        return EFI_LOAD_ERROR;
+    }
+
     uintptr_t elf_ph_off = elf_hdr->e_phoff;
     uint16_t elf_ph_ent_size = elf_hdr->e_phentsize;
     uint16_t elf_ph_ent_num = elf_hdr->e_phnum;
 
-    // sanity check program headers
-    if (elf_ph_off >= kernel_file_size
-            || ((kernel_file_size - elf_ph_off) / elf_ph_ent_size) < elf_ph_ent_num) {
-        con_write(L"Error: bad ELF structure\r\n");
+    if (elf_ph_off < sizeof(Elf64_Ehdr) || elf_ph_off >= kernel_file_size ||
+            ((kernel_file_size - elf_ph_off) / elf_ph_ent_size) < elf_ph_ent_num) {
+        con_write(L"Error: bad ELF structure\\r\\n");
         return EFI_LOAD_ERROR;
     }
 
@@ -789,6 +794,15 @@ EFI_STATUS load_tsbp(EFI_HANDLE ImageHandle, const EFI_DEVICE_PATH_PROTOCOL *exe
         if (phdr.p_type == PT_LOAD) {
             // Do some consistency checks while we are at it:
             auto max_addr = static_cast<decltype(phdr.p_vaddr)>(-1);
+            if (phdr.p_memsz == 0 || phdr.p_filesz > phdr.p_memsz ||
+                    phdr.p_offset > kernel_file_size ||
+                    phdr.p_filesz > kernel_file_size - phdr.p_offset ||
+                    (phdr.p_align != 0x1000u && phdr.p_align != 0x200000 &&
+                     phdr.p_align != 0x40000000u)) {
+                con_write(L"Error: unsupported ELF segment structure\\r\\n");
+                return EFI_LOAD_ERROR;
+            }
+
             if (phdr.p_vaddr > max_addr - phdr.p_memsz) {
                 // size is too large, given the starting address
                 con_write(L"Error: bad ELF structure\r\n");
