@@ -87,6 +87,23 @@ static int elf32_validate_kernel(const void *data, size_t size)
                 (segment->virtual_address & (alignment - 1U))))
             return 0;
 
+        for (uint32_t j = 0; j < i; ++j) {
+            const ELF32_PROGRAM_HEADER *previous = &segments[j];
+            if (previous->type != 1)
+                continue;
+
+            uint64_t previous_physical_end =
+                (uint64_t)previous->physical_address + previous->memory_size;
+            uint64_t previous_virtual_end =
+                (uint64_t)previous->virtual_address + previous->memory_size;
+
+            if ((segment->physical_address < previous_physical_end &&
+                 previous->physical_address < physical_end) ||
+                (segment->virtual_address < previous_virtual_end &&
+                 previous->virtual_address < virtual_end))
+                return 0;
+        }
+
         if ((segment->flags & 1U) &&
             header->entry >= segment->virtual_address &&
             (uint64_t)header->entry < virtual_end)
