@@ -270,7 +270,6 @@ static EFI_STATUS ia32_exit_boot_services(
             serial_write("IA32: GetMemoryMap failed\r\n");
             return status;
         }
-        serial_write("IA32: final memory map received\r\n");
         if (version != 1 || !ia32_build_memory_map(handoff, size, descriptor_size)) {
             serial_write("IA32: memory map conversion failed\r\n");
             return 1;
