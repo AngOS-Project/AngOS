@@ -52,6 +52,11 @@ void process_task_finished(u64 id, int exit_code) {
     (void)exit_code;
 }
 
+void syscall_task_context_switch(u32 previous, u32 next) {
+    (void)previous;
+    (void)next;
+}
+
 void task_context_switch(u64 *old_stack_pointer, u64 new_stack_pointer) {
     (void)old_stack_pointer;
     (void)new_stack_pointer;
