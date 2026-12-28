@@ -50,20 +50,25 @@ u64 process_current_id(void) {
     return task_current_id();
 }
 
+bool process_get_record(u32 index, process_info *info) {
+    if (index >= PROCESS_RECORD_COUNT || !info ||
+        !process_records[index].used)
+        return false;
+    *info = process_records[index].info;
+    task_info task;
+    if (info->state == PROCESS_RUNNING && task_get_info(info->id, &task)) {
+        info->switches = task.switches;
+        info->stack_size = task.stack_size;
+    }
+    return true;
+}
+
 bool process_get_info(u64 id, process_info *info) {
     if (!id || !info)
         return false;
-
     for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
-        if (process_records[i].used && process_records[i].info.id == id) {
-            *info = process_records[i].info;
-            task_info task;
-            if (info->state == PROCESS_RUNNING && task_get_info(id, &task)) {
-                info->switches = task.switches;
-                info->stack_size = task.stack_size;
-            }
-            return true;
-        }
+        if (process_records[i].used && process_records[i].info.id == id)
+            return process_get_record(i, info);
     }
     return false;
 }
