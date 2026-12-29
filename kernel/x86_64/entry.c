@@ -2130,7 +2130,7 @@ static void shell_help(const char *topic) {
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
         terminal_write("tasks                           tasks\n");
-        terminal_write("stop                       stop <PID>\n");
+        terminal_write("stop                            stop <PID>\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
         terminal_write("runcheck / rcheck               runcheck <executable> [arguments]\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
@@ -2224,7 +2224,7 @@ static void shell_help(const char *topic) {
         terminal_write("Usage  : tasks\nDetails: Shows process IDs, parent IDs, scheduler states and names.\n");
     } else if (strcmp_local(topic, "stop") == 0) {
         terminal_write("Command: stop\nPurpose: Stop an active user process owned by the shell.\n");
-        terminal_write("Usage  : stop <PID>\nDetails: The shell cannot be terminated. Use tasks to find process IDs.\n");
+        terminal_write("Usage  : stop <PID>\nDetails: The shell cannot be stopped. Use tasks to find process IDs.\n");
     } else if (strcmp_local(topic, "cls") == 0) {
         terminal_write("Command: clear | cls\n");
         terminal_write("Purpose: Clear the current terminal display without restarting AngOS.\n");
