@@ -2132,7 +2132,7 @@ static void shell_help(const char *topic) {
         terminal_write("tasks                           tasks\n");
         terminal_write("stop                            stop <PID>\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
-        terminal_write("runbg                           runbg <executable> [arguments]\\n");
+        terminal_write("runbg                           runbg <executable> [arguments]\n");
         terminal_write("runcheck / rcheck               runcheck <executable> [arguments]\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
         terminal_write("cd                              cd [directory]\n");
