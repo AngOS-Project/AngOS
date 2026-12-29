@@ -78,7 +78,7 @@ bool elf32_validate(const void *data, size_t length, elf32_image *image) {
         s->flags = flags;
         if (va < result.image_start) result.image_start = va;
         if (end > result.image_end) result.image_end = end;
-        if ((flags & ELF32_SEGMENT_EXECUTE) && entry >= va && entry < end)
+        if ((flags & ELF32_SEGMENT_EXECUTE) && entry >= va && entry - va < fs)
             executable = true;
     }
 
