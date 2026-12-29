@@ -4,6 +4,7 @@ on:
     branches:
       - angos-stability-overhaul
       - architecture/x86-family-foundation
+      - feature/bios-bootloader-consolidated
   pull_request:
     paths:
       - 'kernel/include/memory.h'
@@ -29,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils
+        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils qemu-system-x86 python3
       - name: Test physical memory management
         run: make test-memory
       - name: Test kernel heap
@@ -56,6 +57,8 @@ jobs:
         run: make arch-check
       - name: Verify x86-16 BIOS bootloader
         run: make x86-16-check
+      - name: Run BIOS QEMU boot smoke test
+        run: make test-bios QEMU=qemu-system-x86_64
       - name: Link IA-32 kernel foundation
         run: make ia32-kernel
       - name: Verify IA-32 ELF image
