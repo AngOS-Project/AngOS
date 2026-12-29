@@ -30,6 +30,10 @@ int main(void) {
     if (elf32_validate(b,sizeof b,&image)) return 6;
     put32(b+76,5); put32(b+56,126);
     if (elf32_validate(b,sizeof b,&image)) return 7;
+    put32(b+56,84); put32(b+24,0x10004);
+    if (elf32_validate(b,sizeof b,&image)) return 8;
+    put32(b+24,0x10003);
+    if (!elf32_validate(b,sizeof b,&image)) return 9;
     return 0;
 }
 """
