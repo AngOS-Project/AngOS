@@ -262,6 +262,10 @@ static EFI_STATUS ia32_exit_boot_services(
         EFI_UINTN key = 0;
         EFI_UINTN descriptor_size = 0;
         uint32_t version = 0;
+        serial_write("IA32: image handle ");
+        serial_hex32((uint32_t)(uintptr_t)image_handle);
+        serial_write("IA32: ExitBootServices address ");
+        serial_hex32((uint32_t)(uintptr_t)bs->exit_boot_services);
         serial_write("IA32: fetching final memory map\r\n");
         EFI_STATUS status = bs->get_memory_map(
             &size, handoff->raw_map, &key, &descriptor_size, &version
