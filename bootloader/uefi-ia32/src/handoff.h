@@ -270,11 +270,14 @@ static EFI_STATUS ia32_exit_boot_services(
             serial_write("IA32: GetMemoryMap failed\r\n");
             return status;
         }
+        serial_write("IA32: GetMemoryMap returned\r\n");
         if (version != 1 || !ia32_build_memory_map(handoff, size, descriptor_size)) {
             serial_write("IA32: memory map conversion failed\r\n");
             return 1;
         }
+        serial_write("IA32: map conversion complete\r\n");
         status = bs->exit_boot_services(image_handle, key);
+        serial_write("IA32: ExitBootServices returned to loader\r\n");
         if (status == EFI_SUCCESS)
             return EFI_SUCCESS;
         if (status != 0x80000002U) {
