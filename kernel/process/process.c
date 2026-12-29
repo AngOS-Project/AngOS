@@ -430,6 +430,26 @@ u64 process_create_vfs_args(
         process_id = process_create_elf_internal(
             image, loaded, argument_count, arguments);
 
+    if (process_id) {
+        const char *name = path;
+        for (const char *p = path; *p; ++p) {
+            if (*p == '/' || *p == '\\')
+                name = p + 1;
+        }
+        for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
+            if (process_records[i].used &&
+                process_records[i].info.id == process_id) {
+                u32 n = 0;
+                while (name[n] && n + 1 < PROCESS_NAME_LENGTH) {
+                    process_records[i].info.name[n] = name[n];
+                    ++n;
+                }
+                process_records[i].info.name[n] = '\0';
+                break;
+            }
+        }
+    }
+
     free(image);
     return process_id;
 }
