@@ -28,6 +28,7 @@ timeout 30s qemu-system-i386 \
     -display none \
     -monitor none \
     -serial "file:$root/serial.log" \
+    -debugcon "file:$root/handoff.log" \
     -no-reboot \
     -d int,guest_errors,cpu_reset \
     -D "$root/qemu-debug.log" \
@@ -44,6 +45,9 @@ if ! grep -q 'ANGOS X86 FOUNDATION PASS' "$root/serial.log" ||
    ! grep -q 'ANGOS X86 TIMER PASS' "$root/serial.log" ||
    grep -q 'ANGOS X86 .* FAIL' "$root/serial.log"; then
     cat "$root/serial.log" 2>/dev/null || true
+    echo "IA-32 handoff boundary markers:" >&2
+    cat "$root/handoff.log" 2>/dev/null || true
+    echo >&2
     if [ -s "$root/qemu-debug.log" ]; then
         echo "First QEMU fault diagnostics:" >&2
         fault_line=$(grep -n -m 1 -E "check_exception|Triple fault|v=0[6-9a-f]|v=1[0-4]" "$root/qemu-debug.log" | cut -d: -f1 || true)
