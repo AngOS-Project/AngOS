@@ -2048,6 +2048,44 @@ static void shell_tasks(void) {
         terminal_write("No active user processes found.\n");
 }
 
+static void shell_terminate(const char *argument) {
+    u64 id = 0;
+    if (!*argument) {
+        shell_help("terminate");
+        return;
+    }
+    while (*argument >= '0' && *argument <= '9') {
+        u64 digit = (u64)(*argument++ - '0');
+        if (id > (~(u64)0 - digit) / 10) {
+            terminal_write("terminate: invalid process ID\n");
+            return;
+        }
+        id = id * 10 + digit;
+    }
+    while (*argument == ' ' || *argument == '\t')
+        ++argument;
+    if (*argument) {
+        terminal_write("terminate: invalid process ID\n");
+        return;
+    }
+    if (!id) {
+        terminal_write("terminate: cannot terminate the shell\n");
+        return;
+    }
+    process_info info;
+    if (!process_get_info(id, &info) || info.state != PROCESS_RUNNING) {
+        terminal_write("terminate: no active process with that ID\n");
+        return;
+    }
+    if (!process_terminate(id)) {
+        terminal_write("terminate: process is not owned by the shell or cannot be stopped\n");
+        return;
+    }
+    terminal_write("terminate: stopped process ");
+    print_u64_decimal(id);
+    terminal_write("\n");
+}
+
 static void shell_help(const char *topic) {
     char expanded_topic[64];
     topic = shell_expand_first_word(topic, expanded_topic, sizeof(expanded_topic), false);
@@ -2092,6 +2130,7 @@ static void shell_help(const char *topic) {
         terminal_write("------------------------------  ----------------------------------------\n");
         terminal_write("help / h                        help [command]\n");
         terminal_write("tasks                           tasks\n");
+        terminal_write("terminate                       terminate <PID>\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
         terminal_write("runcheck / rcheck               runcheck <executable> [arguments]\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
@@ -2183,6 +2222,9 @@ static void shell_help(const char *topic) {
     } else if (strcmp_local(topic, "tasks") == 0) {
         terminal_write("Command: tasks\nPurpose: List the shell and active user processes.\n");
         terminal_write("Usage  : tasks\nDetails: Shows process IDs, parent IDs, scheduler states and names.\n");
+    } else if (strcmp_local(topic, "terminate") == 0) {
+        terminal_write("Command: terminate\nPurpose: Stop an active user process owned by the shell.\n");
+        terminal_write("Usage  : terminate <PID>\nDetails: The shell cannot be terminated. Use tasks to find process IDs.\n");
     } else if (strcmp_local(topic, "cls") == 0) {
         terminal_write("Command: clear | cls\n");
         terminal_write("Purpose: Clear the current terminal display without restarting AngOS.\n");
@@ -2648,6 +2690,10 @@ void execute_command(const char *cmd) {
         shell_help(cmd + 5);
     } else if (strcmp_local(cmd, "tasks") == 0) {
         shell_tasks();
+    } else if (strcmp_local(cmd, "terminate") == 0) {
+        shell_help("terminate");
+    } else if (starts_with_local(cmd, "terminate ")) {
+        shell_terminate(cmd + 10);
     } else if (strcmp_local(cmd, "cls") == 0) {
 
         terminal_clear();
