@@ -21,7 +21,8 @@ bool elf32_validate(const void *data, size_t length, elf32_image *image) {
     if (p[0] != 0x7f || p[1] != 'E' || p[2] != 'L' || p[3] != 'F' ||
         p[4] != 1 || p[5] != 1 || p[6] != 1 ||
         read16(p + 16) != 2 || read16(p + 18) != 3 ||
-        read32(p + 20) != 1 || read16(p + 40) != 52 ||
+        read32(p + 20) != 1 || read32(p + 36) != 0 ||
+        read16(p + 40) != 52 ||
         read16(p + 42) != 32)
         return false;
 
