@@ -274,10 +274,12 @@ static EFI_STATUS ia32_exit_boot_services(
             serial_write("IA32: GetMemoryMap failed\r\n");
             return status;
         }
+        __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'G'), "Nd"((uint16_t)0xE9));
         if (version != 1 || !ia32_build_memory_map(handoff, size, descriptor_size)) {
             serial_write("IA32: memory map conversion failed\r\n");
             return 1;
         }
+        __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'C'), "Nd"((uint16_t)0xE9));
         __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'E'), "Nd"((uint16_t)0xE9));
         status = bs->exit_boot_services(image_handle, key);
         __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'R'), "Nd"((uint16_t)0xE9));
