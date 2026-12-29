@@ -13,6 +13,7 @@ static void shell_help(const char *topic);
 #include <diagnostics.h>
 #include <power.h>
 #include <process.h>
+#include <task.h>
 #include <syscall.h>
 #include <vfs.h>
 #include <elf64.h>
@@ -2006,18 +2007,41 @@ static const char *shell_normalize_command(const char *command) {
     return normalized;
 }
 
+static void shell_task_number(u64 value) {
+    u64 digits = value;
+    u32 width = 1;
+    while (digits >= 10) {
+        digits /= 10;
+        ++width;
+    }
+    print_u64_decimal(value);
+    while (width++ < 7)
+        terminal_write(" ");
+}
+
 static void shell_tasks(void) {
-    terminal_write("PID  PPID  STATE    NAME\n");
-    terminal_write("0    -     RUNNING  Shell\n");
+    terminal_write("PID    PPID   STATE    NAME\n");
+    terminal_write("0      -      RUNNING  Shell\n");
     u32 count = 0;
     for (u32 index = 0; index < 64; ++index) {
         process_info info;
         if (!process_get_record(index, &info) || info.state != PROCESS_RUNNING)
             continue;
-        print_u64_decimal(info.id);
-        terminal_write("    ");
-        print_u64_decimal(info.parent_id);
-        terminal_write("     RUNNING  User process\n");
+        task_info task;
+        const char *state = "UNKNOWN  ";
+        if (task_get_info(info.id, &task)) {
+            if (task.state == TASK_READY)
+                state = "READY    ";
+            else if (task.state == TASK_RUNNING)
+                state = "RUNNING  ";
+            else if (task.state == TASK_BLOCKED)
+                state = "BLOCKED  ";
+        }
+        shell_task_number(info.id);
+        shell_task_number(info.parent_id);
+        terminal_write(state);
+        terminal_write(info.name[0] ? info.name : "User process");
+        terminal_write("\n");
         ++count;
     }
     if (!count)
@@ -2156,6 +2180,9 @@ static void shell_help(const char *topic) {
         terminal_write("          the full command name or its listed alias for detailed help.\n");
         terminal_write("Example: help edit\n");
         terminal_write("          h ed\n");
+    } else if (strcmp_local(topic, "tasks") == 0) {
+        terminal_write("Command: tasks\nPurpose: List the shell and active user processes.\n");
+        terminal_write("Usage  : tasks\nDetails: Shows process IDs, parent IDs, scheduler states and names.\n");
     } else if (strcmp_local(topic, "cls") == 0) {
         terminal_write("Command: clear | cls\n");
         terminal_write("Purpose: Clear the current terminal display without restarting AngOS.\n");
@@ -2551,7 +2578,7 @@ void execute_command(const char *cmd) {
     while (*argument && *argument != ' ' && *argument != '\t') ++argument;
     size_t command_length = (size_t)(argument - cmd);
     while (*argument == ' ' || *argument == '\t') ++argument;
-    const char *no_args[] = {"cls", "ver", "disk", "diskread", "diskinit", "fstest", "fat", "fatls", "pd"};
+    const char *no_args[] = {"tasks", "cls", "ver", "disk", "diskread", "diskinit", "fstest", "fat", "fatls", "pd"};
     if (*argument) {
         for (u64 n = 0; n < sizeof(no_args) / sizeof(no_args[0]); ++n) {
             size_t length = 0;
