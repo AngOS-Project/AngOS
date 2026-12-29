@@ -281,6 +281,7 @@ static EFI_STATUS ia32_exit_boot_services(
         }
         __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'C'), "Nd"((uint16_t)0xE9));
         __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'E'), "Nd"((uint16_t)0xE9));
+        __asm__ volatile("cld" ::: "cc", "memory");
         status = bs->exit_boot_services(image_handle, key);
         __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'R'), "Nd"((uint16_t)0xE9));
         if (status == EFI_SUCCESS)
