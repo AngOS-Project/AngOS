@@ -101,6 +101,56 @@ static x86_page_table *split_large_page(u32 directory_index) {
     return table;
 }
 
+
+x86_address_space *x86_address_space_create(void) {
+    if (!paging_ready)
+        return 0;
+
+    x86_page_table *directory = allocate_table();
+    if (!directory)
+        return 0;
+
+    for (u32 i = 0; i < 1024; ++i) {
+        u32 entry = page_directory[i];
+        if (!(entry & X86_PAGE_PRESENT))
+            continue;
+
+        if (entry & X86_PAGE_LARGE) {
+            directory->entries[i] = entry & ~0x004U;
+            continue;
+        }
+
+        x86_page_table *source =
+            (x86_page_table *)(uintptr_t)(entry & X86_PAGE_MASK);
+        x86_page_table *copy = allocate_table();
+        if (!copy) {
+            x86_address_space_destroy((x86_address_space *)directory);
+            return 0;
+        }
+
+        for (u32 j = 0; j < 1024; ++j)
+            copy->entries[j] = source->entries[j] & ~0x004U;
+
+        directory->entries[i] =
+            (u32)(uintptr_t)copy | ((entry & 0xFFFU) & ~0x004U);
+    }
+
+    return (x86_address_space *)directory;
+}
+
+void x86_address_space_destroy(x86_address_space *space) {
+    if (!space || (void *)space == (void *)page_directory)
+        return;
+
+    x86_page_table *directory = (x86_page_table *)space;
+    for (u32 i = 0; i < 1024; ++i) {
+        u32 entry = directory->entries[i];
+        if ((entry & X86_PAGE_PRESENT) && !(entry & X86_PAGE_LARGE))
+            phys_page_free((void *)(uintptr_t)(entry & X86_PAGE_MASK));
+    }
+    phys_page_free(directory);
+}
+
 static void discard_page_directory(void) {
     if (!page_directory || paging_active)
         return;
