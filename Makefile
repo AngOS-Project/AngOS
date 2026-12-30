@@ -8,24 +8,29 @@ ifeq ($(ARCH),x86-64)
 TARGET := x86_64-unknown-elf
 ARCH_C := kernel/arch/x86/common/io.c kernel/arch/x86/common/pic.c kernel/arch/x86/common/irq.c kernel/arch/x86-64/interrupts.c kernel/arch/x86-64/context.c kernel/arch/x86-64/paging.c kernel/arch/x86-64/pit.c
 ARCH_ASM := kernel/arch/x86-64/context.asm kernel/arch/x86-64/paging.asm
+else ifeq ($(ARCH),ia32)
 else ifeq ($(ARCH),x86)
-$(error The 32-bit x86 kernel target is not complete yet)
+$(error Use ARCH=ia32 for the 32-bit kernel target)
 else
-$(error Unsupported ARCH '$(ARCH)'; available architecture target: x86-64)
+$(error Unsupported ARCH '$(ARCH)'; available architecture targets: x86-64, ia32)
 endif
 
+BUILD := build
+
+ifeq ($(ARCH),x86-64)
 CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
           -ffreestanding -fno-stack-protector -mgeneral-regs-only \
           -fno-asynchronous-unwind-tables -fno-unwind-tables \
           -Wall -Wextra \
           -Ikernel/include \
           -Ikernel/x86-64
-
 ASFLAGS := --target=$(TARGET) -m64
-
-BUILD := build
 KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
+else ifeq ($(ARCH),ia32)
+KERNEL := $(BUILD)/AngOS-IA32.elf
+UEFI := $(BUILD)/BOOTIA32.EFI
+endif
 
 IA32_CFLAGS := --target=i386-unknown-elf -m32 -DANGOS_PHYS_MEMORY_ONLY -ffreestanding -fno-stack-protector -mgeneral-regs-only -fno-asynchronous-unwind-tables -fno-unwind-tables -Wall -Wextra -Ikernel/include -Ikernel/memory
 IA32_KERNEL_C := \
@@ -176,10 +181,13 @@ kernel: $(KERNEL)
 
 uefi: $(UEFI)
 
+ifeq ($(ARCH),x86-64)
 $(KERNEL): $(KERNEL_OBJS) kernel/linker.ld
 	@mkdir -p $(dir $@)
 	$(LD) -m elf_x86_64 -nostdlib -T kernel/linker.ld $(KERNEL_OBJS) -o $@
 	@echo "Kernel linked: $@"
+
+endif
 
 $(BUILD)/%.o: kernel/%.c
 	@mkdir -p $(dir $@)
@@ -193,12 +201,21 @@ $(BUILD)/%_asm.o: kernel/%.asm
 	@mkdir -p $(dir $@)
 	nasm -f elf64 $< -o $@
 
+ifeq ($(ARCH),x86-64)
 $(UEFI):
 	$(MAKE) -C bootloader/uefi
 
+else ifeq ($(ARCH),ia32)
+$(UEFI): ia32-uefi-loader
+endif
+
 clean:
 	rm -rf $(BUILD)
+ifeq ($(ARCH),ia32)
+	$(MAKE) -C bootloader/uefi-ia32 clean
+else
 	$(MAKE) -C bootloader/uefi clean
+endif
 
 deploy: all
 	cp build/AngOS.efi qemu/EFI/BOOT/BOOTX64.EFI
