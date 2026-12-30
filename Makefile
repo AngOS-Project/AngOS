@@ -369,7 +369,7 @@ test-syscall:
 	$(BUILD)/syscall_test.exe
 
 
-.PHONY: bios-bootloader bios-image bios-smoke run-bios x86-16-bootloader x86-16-check
+.PHONY: bios-bootloader bios-image bios-smoke bios-kernel-smoke run-bios x86-16-bootloader x86-16-check
 
 x86-16-bootloader: bios-bootloader
 
@@ -382,9 +382,12 @@ x86-16-check: x86-16-bootloader
 bios-bootloader:
 	$(MAKE) -C bootloader/bios BUILD=../../$(BUILD)/bios
 
-bios-image: bios-bootloader
-	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2.bin $(BUILD)/AngOS-bios.img
-	@echo "BIOS test disk created: $(BUILD)/AngOS-bios.img"
+bios-image: bios-bootloader kernel
+	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2.bin $(BUILD)/AngOS-bios.img $(KERNEL)
+	@echo "BIOS kernel test disk created: $(BUILD)/AngOS-bios.img"
+
+bios-kernel-smoke: bios-image
+	sh tools/bios-kernel-smoke.sh $(BUILD)/AngOS-bios.img
 
 bios-smoke: x86-16-check
 	$(MAKE) -C bootloader/bios BUILD=../../$(BUILD)/bios stage2-smoke
