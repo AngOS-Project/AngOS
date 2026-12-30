@@ -2,6 +2,7 @@
 #define ANGOS_ELF32_H
 
 #include <types.h>
+#include <arch/x86/paging.h>
 
 #define ELF32_MAX_LOAD_SEGMENTS 16
 #define ELF32_USER_BASE 0x10000U
@@ -21,6 +22,9 @@ typedef struct {
 } elf32_image;
 
 bool elf32_validate(const void *data, size_t length, elf32_image *image);
+/* Loads into a fresh address space. On failure, destroy that address space. */
+bool elf32_load_image(const void *data, size_t length,
+                      x86_address_space *space, elf32_image *image);
 bool elf32_load_segment(const void *data, size_t length,
                         const elf32_segment *segment, void *destination,
                         size_t destination_size);
