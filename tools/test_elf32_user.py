@@ -5,6 +5,30 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 source = r"""
 #include <elf32.h>
+#include <memory.h>
+struct x86_address_space { int unused; };
+static u8 physical_pages[4][4096];
+static u32 next_page = 1;
+static u32 map_count, mapped_virtual;
+static bool mapped_writable;
+void *phys_page_alloc_below(u64 limit) {
+    if (next_page >= 4 || (u64)next_page * 4096U >= limit) return 0;
+    return (void *)(uintptr_t)(next_page++ * 4096U);
+}
+void *phys_to_virt(void *physical) {
+    u32 index = (u32)((uintptr_t)physical / 4096U);
+    return index && index < 4 ? physical_pages[index] : 0;
+}
+void phys_page_free(void *physical) { (void)physical; }
+bool x86_address_space_map_user_page_flags(x86_address_space *space,
+                                           void *physical, void *virtual_address,
+                                           bool writable) {
+    if (!space || !physical || !virtual_address) return false;
+    ++map_count;
+    mapped_virtual = (u32)(uintptr_t)virtual_address;
+    mapped_writable = writable;
+    return true;
+}
 static void put16(u8 *p, u16 n) { p[0]=n; p[1]=n>>8; }
 static void put32(u8 *p, u32 n) {
     p[0]=n; p[1]=n>>8; p[2]=n>>16; p[3]=n>>24;
@@ -20,6 +44,13 @@ int main(void) {
     put32(b+68,4); put32(b+72,8); put32(b+76,5); put32(b+80,4);
     b[84]=1; b[85]=2; b[86]=3; b[87]=4;
     if (!elf32_validate(b,sizeof b,&image)) return 1;
+    struct x86_address_space space = {0};
+    elf32_image loaded;
+    if (!elf32_load_image(b, sizeof b, &space, &loaded)) return 12;
+    if (loaded.entry != 0x10000 || map_count != 1 ||
+        mapped_virtual != 0x10000 || mapped_writable) return 13;
+    if (physical_pages[1][0] != 1 || physical_pages[1][3] != 4 ||
+        physical_pages[1][4] != 0 || physical_pages[1][4095] != 0) return 14;
     if (!elf32_load_segment(b,sizeof b,&image.segments[0],out,sizeof out)) return 2;
     if (out[0]!=1 || out[3]!=4 || out[4]!=0 || out[7]!=0) return 3;
     put32(b+24,0x10008);
