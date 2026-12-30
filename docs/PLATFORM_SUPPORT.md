@@ -22,7 +22,7 @@ Support status:
 |---|---|---|
 | UEFI x86-64 | Supported | AngOS's own Tosaithe UEFI bootloader is the current boot path. |
 | UEFI IA-32 | Supported | The separate PE32 loader reads and validates the ELF32 kernel, creates non-PAE mappings, hands over the final memory map, exits boot services, and transfers to the kernel. The complete boot path is exercised in CI using IA-32 OVMF and QEMU, including kernel page-translation and PIT timer checks; physical hardware testing has not yet been performed. |
-| Legacy BIOS | Partial | An AngOS-owned two-stage BIOS disk loader is verified to load and execute its second-stage stub in QEMU. Kernel loading and TSBP handoff are not implemented. |
+| Legacy BIOS | Supported | The AngOS-owned two-stage BIOS loader collects E820, loads the x86-64 ELF64 kernel from its fixed disk image layout, builds TSBP memory and kernel maps, enables long mode and transfers control to the kernel. CI boots it in QEMU through physical-memory, paging/heap and PIT initialization. The current loader has a 384 KiB kernel-file limit and has not yet been tested on physical hardware. |
 | Legacy BIOS / x86-16 | Partial | The real-mode stage-one and stage-two loader executes in QEMU. There is not yet a 16-bit kernel, kernel loader, or protected-mode transition. |
 
 ## Filesystems
@@ -43,5 +43,5 @@ AngOS source directories, build targets, and user-facing architecture names use 
 - CPU architecture support, firmware boot support, and filesystem support are separate capabilities. Supporting one does not imply support for the others.
 - FAT support describes the filesystem implementation; it does not mean every firmware can boot from every FAT variant.
 - A verified IA-32 UEFI boot path does not imply complete IA-32 kernel feature parity.
-- A verified x86-16 BIOS stage-two boot does not imply that an x86-16 kernel exists.
+- Legacy BIOS support currently boots the x86-64 kernel; it does not imply that a native x86-16 kernel exists.
 - Status should be upgraded only when the corresponding build and runtime checks pass.
