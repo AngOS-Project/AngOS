@@ -8,7 +8,7 @@
 #include <uefi-media-file.h>
 #include <uefi-loadedimage.h>
 
-#include "cpu-x86_64.h"
+#include "cpu-x86-64.h"
 #include "tosaithe-util.h"
 
 extern "C" void abort();

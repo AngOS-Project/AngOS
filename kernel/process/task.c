@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <task.h>
+#include <arch/interrupts.h>
+#include <arch/context.h>
 #include <syscall.h>
 #include <process.h>
 #include <memory/paging.h>
@@ -12,7 +14,7 @@ typedef struct {
     task_state state;
     u64 switches;
     u64 rflags;
-    u64 stack_pointer;
+    arch_stack_pointer stack_pointer;
     void *stack_allocation;
     size_t stack_size;
     task_entry entry;
@@ -25,17 +27,7 @@ static u32 current_task;
 static u64 next_task_id = 1;
 static bool task_system_ready;
 
-extern void task_context_switch(u64 *old_stack_pointer, u64 new_stack_pointer);
 
-static u64 task_read_flags(void) {
-    u64 flags;
-    __asm__ volatile("pushfq; pop %0" : "=r"(flags));
-    return flags;
-}
-
-static void task_restore_flags(u64 flags) {
-    __asm__ volatile("push %0; popfq" :: "r"(flags) : "memory", "cc");
-}
 
 static void task_reap_finished(void) {
     for (u32 i = 0; i < TASK_MAX_COUNT; ++i) {
@@ -72,7 +64,7 @@ static u32 task_pick_next(void) {
 static bool task_switch(bool requeue_current) {
     u32 previous = current_task;
     task_record *old_task = &task_table[previous];
-    old_task->rflags = task_read_flags();
+    old_task->rflags = arch_flags_read();
 
     if (requeue_current && old_task->state == TASK_RUNNING)
         old_task->state = TASK_READY;
@@ -98,9 +90,9 @@ static bool task_switch(bool requeue_current) {
     current_task = next;
     syscall_task_context_switch(previous, next);
 
-    task_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
+    arch_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
     task_reap_finished();
-    task_restore_flags(task_table[current_task].rflags);
+    arch_flags_restore(task_table[current_task].rflags);
     return true;
 }
 
@@ -110,7 +102,7 @@ static void task_bootstrap(void) {
     task_entry entry = task->entry;
     void *argument = task->argument;
     u64 flags = task->rflags;
-    task_restore_flags(flags);
+    arch_flags_restore(flags);
 
     if (entry)
         entry(argument);
@@ -159,24 +151,14 @@ u64 task_create(task_entry entry, void *argument, size_t stack_size) {
     if (!stack)
         return 0;
 
-    u64 top = ((u64)stack + stack_size) & ~(u64)15U;
-    top -= sizeof(u64);
-    u64 *saved = (u64 *)top;
-
-    *--saved = (u64)task_bootstrap;
-    *--saved = 0;
-    *--saved = 0;
-    *--saved = 0;
-    *--saved = 0;
-    *--saved = 0;
-    *--saved = 0;
+    arch_stack_pointer saved = arch_context_init(stack, stack_size, task_bootstrap);
 
     task_record *task = &task_table[slot];
     memset(task, 0, sizeof(*task));
     task->id = next_task_id++;
     task->state = TASK_READY;
-    task->rflags = task_read_flags();
-    task->stack_pointer = (u64)saved;
+    task->rflags = arch_flags_read();
+    task->stack_pointer = saved;
     task->stack_allocation = stack;
     task->stack_size = stack_size;
     task->entry = entry;
@@ -239,7 +221,7 @@ bool task_unblock(u64 id) {
 void task_exit_with_code(int exit_code) {
     if (!task_system_ready || current_task == 0) {
         for (;;)
-            __asm__ volatile("cli; hlt");
+            arch_halt();
     }
 
     syscall_task_cleanup(task_table[current_task].id);
@@ -248,11 +230,11 @@ void task_exit_with_code(int exit_code) {
 
     if (!task_switch(false)) {
         for (;;)
-            __asm__ volatile("cli; hlt");
+            arch_halt();
     }
 
     for (;;)
-        __asm__ volatile("cli; hlt");
+        arch_halt();
 }
 
 void task_exit(void) {

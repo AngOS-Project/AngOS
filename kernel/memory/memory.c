@@ -13,7 +13,7 @@
 #endif
 
 
-#ifndef ANGOS_MEMORY_TEST
+#ifndef ANGOS_PHYS_MEMORY_ONLY
 static void memory_merge_free_spaces(int heap) {
         bool merged;
         do {
@@ -469,7 +469,11 @@ void *phys_page_alloc_below(u64 address_limit) {
 }
 
 void *phys_page_alloc(void) {
+#if defined(__i386__)
+        return phys_page_alloc_below(0x100000000ULL);
+#else
         return phys_page_alloc_below(~(u64)0);
+#endif
 }
 
 void phys_page_free(void *addr) {
@@ -511,7 +515,7 @@ bool phys_memory_get_stats(physical_memory_stats *stats) {
 }
 
 
-#ifndef ANGOS_MEMORY_TEST
+#ifndef ANGOS_PHYS_MEMORY_ONLY
 /*
  * Combines contiguous free spaces into one entry
 */

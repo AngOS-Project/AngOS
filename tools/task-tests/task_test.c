@@ -4,6 +4,7 @@
 #include <process.h>
 #include <syscall.h>
 #include <task.h>
+#include <arch/context.h>
 
 static struct table kernel_root;
 static struct table child_root;
@@ -14,6 +15,17 @@ static u64 last_cleaned_task;
 static u64 last_terminated_task;
 static struct table *destroyed_root;
 static bool allow_address_space_destroy = true;
+
+u64 arch_flags_read(void) {
+    return 0x202;
+}
+
+void arch_flags_restore(u64 flags) {
+    (void)flags;
+}
+
+void arch_halt(void) {
+}
 
 static void empty_task(void *argument) {
     (void)argument;
@@ -57,9 +69,15 @@ void syscall_task_context_switch(u32 previous, u32 next) {
     (void)next;
 }
 
-void task_context_switch(u64 *old_stack_pointer, u64 new_stack_pointer) {
-    (void)old_stack_pointer;
-    (void)new_stack_pointer;
+arch_stack_pointer arch_context_init(void *stack, size_t stack_size, void (*entry)(void)) {
+    (void)stack_size;
+    (void)entry;
+    return (arch_stack_pointer)stack;
+}
+
+void arch_context_switch(arch_stack_pointer *old_stack, arch_stack_pointer new_stack) {
+    (void)old_stack;
+    (void)new_stack;
 }
 
 int main(void) {

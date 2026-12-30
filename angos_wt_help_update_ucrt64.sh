@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-if [[ -f "$PWD/kernel/x86_64/entry.c" ]]; then
+if [[ -f "$PWD/kernel/x86-64/entry.c" ]]; then
     PROJECT_ROOT="$PWD"
-elif [[ -f "$SCRIPT_DIR/kernel/x86_64/entry.c" ]]; then
+elif [[ -f "$SCRIPT_DIR/kernel/x86-64/entry.c" ]]; then
     PROJECT_ROOT="$SCRIPT_DIR"
 else
     printf '%s\n' "ERROR: Could not find the AngOS project root." "Open UCRT64 in the AngOS project folder, or place this script in the project root." >&2
@@ -18,9 +18,9 @@ import subprocess
 import sys
 
 root = Path.cwd()
-entry = root / "kernel/x86_64/entry.c"
+entry = root / "kernel/x86-64/entry.c"
 if not entry.is_file():
-    sys.exit("ERROR: kernel/x86_64/entry.c was not found. No files were changed.")
+    sys.exit("ERROR: kernel/x86-64/entry.c was not found. No files were changed.")
 original_bytes = entry.read_bytes()
 original = original_bytes.decode("utf-8")
 nl = "\r\n" if "\r\n" in original else "\n"

@@ -1,6 +1,7 @@
 #include <types.h>
 #include <string.h>
 #include <block.h>
+#include <arch/interrupts.h>
 
 typedef struct {
     bool used;
@@ -23,22 +24,19 @@ static u32 cache_next;
 static bool block_ready;
 static block_error last_error;
 
-static u64 block_irq_save(void) {
+static arch_interrupt_state block_irq_save(void) {
 #ifdef ANGOS_BLOCK_TEST
     return 0;
 #else
-    u64 flags;
-    __asm__ volatile("pushfq; popq %0; cli" : "=r"(flags) :: "memory");
-    return flags;
+    return arch_interrupt_save();
 #endif
 }
 
-static void block_irq_restore(u64 flags) {
+static void block_irq_restore(arch_interrupt_state state) {
 #ifdef ANGOS_BLOCK_TEST
-    (void)flags;
+    (void)state;
 #else
-    if (flags & (1ULL << 9))
-        __asm__ volatile("sti" ::: "memory");
+    arch_interrupt_restore(state);
 #endif
 }
 

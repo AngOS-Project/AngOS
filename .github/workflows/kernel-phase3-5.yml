@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - angos-stability-overhaul
+      - architecture/x86-family-foundation
   pull_request:
     paths:
       - 'kernel/include/memory.h'
@@ -10,11 +11,19 @@ on:
       - 'kernel/include/elf64.h'
       - 'kernel/memory/**'
       - 'kernel/process/**'
-      - 'kernel/x86_64/memory/**'
-      - 'kernel/x86_64/init.c'
+      - 'kernel/x86-64/memory/**'
+      - 'kernel/arch/**'
+      - 'kernel/include/arch/**'
+      - 'kernel/include/cpu/IO.h'
+      - 'kernel/x86-64/init.c'
       - 'tools/memory-tests/**'
       - 'tools/scheduler-tests/**'
       - 'tools/elf64-tests/**'
+      - 'tools/ia32-elf-tests/**'
+      - 'bootloader/uefi-ia32/**'
+      - 'tools/ia32-uefi-smoke.sh'
+      - 'tools/x86-64-uefi-smoke.sh'
+      - 'kernel/x86-64/init.c'
       - 'Makefile'
       - '.github/workflows/kernel-phase3-5.yml'
 jobs:
@@ -25,13 +34,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
-        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make
+        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils qemu-system-x86 ovmf iasl uuid-dev python3
       - name: Test physical memory management
         run: make test-memory
       - name: Test kernel heap
         run: make test-heap
       - name: Test scheduler core
         run: make test-scheduler
+      - name: Test timer sleep behavior
+        run: make test-timer
+      - name: Test shared IRQ dispatch
+        run: make test-irq
+      - name: Test block, volume and VFS subsystems
+        run: make test-block test-volume test-vfs
+      - name: Test PIC spurious IRQ detection
+        run: make test-pic
       - name: Test task lifecycle
         run: make test-task
       - name: Test ELF64 validation
@@ -42,5 +59,79 @@ jobs:
         run: make test-process
       - name: Run existing filesystem tests
         run: make test-fat-core test-fat-node test-fs-api test-fat-write test-ata-flush test-fat-phase2
+      - name: Check x86 architecture implementations
+        run: make arch-check
+      - name: Verify x86-16 BIOS bootloader
+        run: make x86-16-check
+      - name: Boot x86-16 BIOS loader in QEMU
+        run: make bios-smoke
+      - name: Boot x86-64 kernel through Legacy BIOS
+        run: make bios-kernel-smoke
+      - name: Build IA-32 kernel through architecture selector
+        run: make ARCH=ia32 kernel
+      - name: Test IA-32 ELF validation
+        run: make test-ia32-elf
+      - name: Build IA-32 UEFI loader through architecture selector
+        run: |
+          make ARCH=ia32 uefi
+          objdump -f build/BOOTIA32.EFI | grep -q 'pei-i386'
+      - name: Build IA-32 OVMF firmware
+        shell: bash
+        run: |
+          git clone --depth 1 --branch edk2-stable202505 --recurse-submodules --shallow-submodules https://github.com/tianocore/edk2.git /tmp/angos-edk2
+          cd /tmp/angos-edk2
+          sed -i 's/CHAR8     \*Ptr0;/CONST CHAR8 *Ptr0;/' BaseTools/Source/C/EfiRom/EfiRom.c
+          make -C BaseTools
+          source edksetup.sh
+          build -a IA32 -t GCC5 -p OvmfPkg/OvmfPkgIa32.dsc -b RELEASE -n 2
+          test -s Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_CODE.fd
+          test -s Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_VARS.fd
+      - name: Inspect IA-32 ELF load segments
+        run: readelf -h -lW build/AngOS-IA32.elf
+      - name: Boot IA-32 kernel in QEMU
+        env:
+          IA32_OVMF_CODE: /tmp/angos-edk2/Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_CODE.fd
+          IA32_OVMF_VARS: /tmp/angos-edk2/Build/OvmfIa32/RELEASE_GCC5/FV/OVMF_VARS.fd
+        run: make ia32-uefi-smoke
+      - name: Verify IA-32 ELF image
+        run: |
+          readelf -h build/AngOS-IA32.elf | grep -q 'Class:.*ELF32'
+          readelf -h build/AngOS-IA32.elf | grep -q 'Machine:.*Intel 80386'
+          readelf -lW build/AngOS-IA32.elf
       - name: Build kernel
         run: make kernel
+      - name: Build x86-64 UEFI loader
+        run: |
+          make uefi CXX=clang++ EFICFLAGS="--target=x86_64-pc-windows-msvc -ffreestanding -fbuiltin -fshort-wchar -mno-red-zone -fno-stack-protector -fno-stack-check"
+          objdump -f build/AngOS.efi | grep -q 'pei-x86-64'
+      - name: Boot x86-64 kernel in QEMU
+        shell: bash
+        run: |
+          code="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' ! -name '*secboot*' | sort | head -n 1)"
+          vars="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_VARS*.fd' ! -name '*secboot*' | sort | head -n 1)"
+          test -n "$code"
+          test -n "$vars"
+          X64_OVMF_CODE="$code" X64_OVMF_VARS="$vars" make x86-64-uefi-smoke
+
+  x86-64-boot:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install x86-64 boot test tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld nasm make binutils qemu-system-x86 ovmf
+      - name: Build x86-64 kernel
+        run: make kernel
+      - name: Build x86-64 UEFI loader
+        run: |
+          make uefi CXX=clang++ EFICFLAGS="--target=x86_64-pc-windows-msvc -ffreestanding -fbuiltin -fshort-wchar -mno-red-zone -fno-stack-protector -fno-stack-check"
+          objdump -f build/AngOS.efi | grep -q 'pei-x86-64'
+      - name: Boot x86-64 kernel in QEMU
+        shell: bash
+        run: |
+          code="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_CODE*.fd' ! -name '*secboot*' | sort | head -n 1)"
+          vars="$(find /usr/share/OVMF -maxdepth 1 -type f -name 'OVMF_VARS*.fd' ! -name '*secboot*' | sort | head -n 1)"
+          test -n "$code"
+          test -n "$vars"
+          X64_OVMF_CODE="$code" X64_OVMF_VARS="$vars" make x86-64-uefi-smoke

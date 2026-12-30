@@ -6,6 +6,10 @@ AngOS is an independent operating system project with the goal to develop usable
 
 > 🚧 **Early development,** AngOS is currently being built from the ground up. Its architecture, APIs, project structure, and features are expected to change frequently during development.
 
+## Platform Support
+
+See [Platform Support](docs/PLATFORM_SUPPORT.md) for the current architecture, boot firmware, and filesystem support status.
+
 ## Contributing
 
 Please check out CONTRIBUTING.md to learn how to contribute!
