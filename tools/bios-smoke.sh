@@ -33,10 +33,11 @@ if [ "$status" -ne 0 ] && [ "$status" -ne 124 ]; then
     exit "$status"
 fi
 
-if ! grep -q 'ANGOS_BIOS_STAGE2_PASS' "$root/debugcon.log"; then
+if ! grep -q 'ANGOS_BIOS_E820_PASS' "$root/debugcon.log" ||
+   ! grep -q 'ANGOS_BIOS_STAGE2_PASS' "$root/debugcon.log"; then
     cat "$root/debugcon.log" 2>/dev/null || true
-    echo "BIOS smoke test did not reach stage two." >&2
+    echo "BIOS smoke test did not collect a usable E820 map in stage two." >&2
     exit 1
 fi
 
-echo "x86-16 BIOS stage-two smoke test passed."
+echo "x86-16 BIOS stage-two and E820 smoke test passed."
