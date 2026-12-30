@@ -1,4 +1,7 @@
 #include <elf32.h>
+#include <memory.h>
+#include <string.h>
+#include "../arch/x86/paging.h"
 
 static u16 read16(const u8 *p) {
     return (u16)p[0] | ((u16)p[1] << 8);
@@ -86,6 +89,59 @@ bool elf32_validate(const void *data, size_t length, elf32_image *image) {
     if (!executable || result.image_end - result.image_start > 64U * 1024 * 1024)
         return false;
     *image = result;
+    return true;
+}
+
+bool elf32_load_image(const void *data, size_t length,
+                      x86_address_space *space, elf32_image *image) {
+    if (!data || !space || !image)
+        return false;
+
+    elf32_image validated;
+    if (!elf32_validate(data, length, &validated))
+        return false;
+
+    const u8 *source = (const u8 *)data;
+    for (u32 i = 0; i < validated.segment_count; ++i) {
+        const elf32_segment *segment = &validated.segments[i];
+        u32 segment_end = segment->virtual_address + segment->memory_size;
+        u32 page_start = segment->virtual_address & ~(ELF32_PAGE_SIZE - 1U);
+        u32 page_end = (segment_end + ELF32_PAGE_SIZE - 1U) &
+                       ~(ELF32_PAGE_SIZE - 1U);
+
+        for (u32 page = page_start; page < page_end;
+             page += ELF32_PAGE_SIZE) {
+            void *physical = phys_page_alloc_below(PHYS_DIRECT_MAP_LIMIT);
+            if (!physical)
+                return false;
+
+            u8 *mapped = (u8 *)phys_to_virt(physical);
+            memset(mapped, 0, ELF32_PAGE_SIZE);
+
+            u32 copy_start = page > segment->virtual_address
+                ? page : segment->virtual_address;
+            u32 file_end = segment->virtual_address + segment->file_size;
+            u32 copy_end = page + ELF32_PAGE_SIZE < file_end
+                ? page + ELF32_PAGE_SIZE : file_end;
+
+            if (copy_start < copy_end) {
+                u32 source_offset = segment->file_offset +
+                    (copy_start - segment->virtual_address);
+                u32 target_offset = copy_start - page;
+                memcpy(mapped + target_offset, source + source_offset,
+                       copy_end - copy_start);
+            }
+
+            bool writable = (segment->flags & ELF32_SEGMENT_WRITE) != 0;
+            if (!x86_address_space_map_user_page_flags(
+                    space, physical, (void *)(uintptr_t)page, writable)) {
+                phys_page_free(physical);
+                return false;
+            }
+        }
+    }
+
+    *image = validated;
     return true;
 }
 
