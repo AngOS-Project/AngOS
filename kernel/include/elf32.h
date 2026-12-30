@@ -2,7 +2,7 @@
 #define ANGOS_ELF32_H
 
 #include <types.h>
-#include <arch/x86/paging.h>
+typedef struct x86_address_space x86_address_space;
 
 #define ELF32_MAX_LOAD_SEGMENTS 16
 #define ELF32_USER_BASE 0x10000U
