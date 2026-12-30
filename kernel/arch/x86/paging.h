@@ -8,6 +8,8 @@ typedef struct x86_address_space x86_address_space;
 
 x86_address_space *x86_address_space_create(void);
 void x86_address_space_destroy(x86_address_space *space);
+bool x86_address_space_activate(x86_address_space *space);
+bool x86_address_space_map_user_page(x86_address_space *space, void *physical, void *virtual_address);
 
 bool x86_paging_init(const tosaithe_loader_data *loader_data);
 bool x86_paging_map_page(void *physical, void *virtual_address);
