@@ -262,11 +262,6 @@ static EFI_STATUS ia32_exit_boot_services(
         EFI_UINTN key = 0;
         EFI_UINTN descriptor_size = 0;
         uint32_t version = 0;
-        serial_write("IA32: image handle ");
-        serial_hex32((uint32_t)(uintptr_t)image_handle);
-        serial_write("IA32: ExitBootServices address ");
-        serial_hex32((uint32_t)(uintptr_t)bs->exit_boot_services);
-        serial_write("IA32: fetching final memory map\r\n");
         EFI_STATUS status = bs->get_memory_map(
             &size, handoff->raw_map, &key, &descriptor_size, &version
         );
@@ -274,16 +269,12 @@ static EFI_STATUS ia32_exit_boot_services(
             serial_write("IA32: GetMemoryMap failed\r\n");
             return status;
         }
-        __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'G'), "Nd"((uint16_t)0xE9));
         if (version != 1 || !ia32_build_memory_map(handoff, size, descriptor_size)) {
             serial_write("IA32: memory map conversion failed\r\n");
             return 1;
         }
-        __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'C'), "Nd"((uint16_t)0xE9));
-        __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'E'), "Nd"((uint16_t)0xE9));
         __asm__ volatile("cld" ::: "cc", "memory");
         status = bs->exit_boot_services(image_handle, key);
-        __asm__ volatile("outb %0, %1" :: "a"((uint8_t)'R'), "Nd"((uint16_t)0xE9));
         if (status == EFI_SUCCESS)
             return EFI_SUCCESS;
         if (status != 0x80000002U) {
