@@ -5,6 +5,10 @@
 
 #define PAGE_SIZE 4096
 
+/* IA-32 kernel direct-map window: physical 0..960 MiB at virtual 0xC4000000. */
+#define PHYS_DIRECT_MAP_BASE 0xC4000000U
+#define PHYS_DIRECT_MAP_LIMIT 0x3C000000ULL
+
 typedef struct {
 	void *addr;
 	size_t blocks;
@@ -41,6 +45,9 @@ void *find_physaddr(void *virt);
 void *phys_page_alloc(void);
 void *phys_page_alloc_below(u64 address_limit);
 void phys_page_free(void *addr);
+void phys_memory_set_direct_map(bool enabled);
+void *phys_to_virt(void *physical);
+void *virt_to_phys(void *virtual_address);
 
 void phys_memory_init(const tosaithe_loader_data *loader_data);
 void init_malloc(void);
