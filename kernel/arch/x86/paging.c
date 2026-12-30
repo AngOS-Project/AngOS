@@ -20,6 +20,10 @@
 #define X86_LARGE_PAGE_SIZE 0x400000U
 #define X86_LARGE_PAGE_MASK 0xFFC00000U
 #define X86_PHYSICAL_LIMIT 0x100000000ULL
+#define X86_DIRECT_MAP_BASE PHYS_DIRECT_MAP_BASE
+#define X86_DIRECT_MAP_LIMIT PHYS_DIRECT_MAP_LIMIT
+#define X86_DIRECT_MAP_PAGES (X86_DIRECT_MAP_LIMIT / X86_LARGE_PAGE_SIZE)
+#define X86_KERNEL_PDE_BASE 768U
 
 typedef struct {
     u32 entries[1024];
@@ -64,15 +68,16 @@ static bool address_valid(u64 address) {
 }
 
 static x86_page_table *allocate_table(void) {
-    void *page = phys_page_alloc_below(X86_PHYSICAL_LIMIT);
-    if (!page)
+    void *physical = phys_page_alloc_below(X86_DIRECT_MAP_LIMIT);
+    if (!physical)
         return 0;
-    if ((u64)page & (X86_PAGE_SIZE - 1U)) {
-        phys_page_free(page);
+    if ((u64)physical & (X86_PAGE_SIZE - 1U)) {
+        phys_page_free(physical);
         return 0;
     }
-    memset(page, 0, X86_PAGE_SIZE);
-    return (x86_page_table *)page;
+    x86_page_table *table = (x86_page_table *)phys_to_virt(physical);
+    memset(table, 0, X86_PAGE_SIZE);
+    return table;
 }
 
 static x86_page_table *split_directory_large_page(u32 *directory, u32 directory_index) {
@@ -80,7 +85,7 @@ static x86_page_table *split_directory_large_page(u32 *directory, u32 directory_
     if (!(entry & X86_PAGE_PRESENT))
         return 0;
     if (!(entry & X86_PAGE_LARGE))
-        return (x86_page_table *)(uintptr_t)(entry & X86_PAGE_MASK);
+        return (x86_page_table *)phys_to_virt((void *)(uintptr_t)(entry & X86_PAGE_MASK));
 
     x86_page_table *table = allocate_table();
     if (!table)
@@ -94,7 +99,7 @@ static x86_page_table *split_directory_large_page(u32 *directory, u32 directory_
         table->entries[i] = (base + i * X86_PAGE_SIZE) | flags;
 
     directory[directory_index] =
-        (u32)(uintptr_t)table | (entry & 0x007U);
+        (u32)(uintptr_t)virt_to_phys((void *)table) | (entry & 0x007U);
     if (paging_active && directory == active_directory) {
         void *address = (void *)(uintptr_t)(directory_index << 22);
         __asm__ volatile("invlpg (%0)" :: "r"(address) : "memory");
@@ -114,7 +119,7 @@ x86_address_space *x86_address_space_create(void) {
     if (!directory)
         return 0;
 
-    for (u32 i = 0; i < 1024; ++i) {
+    for (u32 i = X86_KERNEL_PDE_BASE; i < 1024; ++i) {
         u32 entry = page_directory[i];
         if (!(entry & X86_PAGE_PRESENT))
             continue;
@@ -125,7 +130,7 @@ x86_address_space *x86_address_space_create(void) {
         }
 
         x86_page_table *source =
-            (x86_page_table *)(uintptr_t)(entry & X86_PAGE_MASK);
+            (x86_page_table *)phys_to_virt((void *)(uintptr_t)(entry & X86_PAGE_MASK));
         x86_page_table *copy = allocate_table();
         if (!copy) {
             x86_address_space_destroy((x86_address_space *)directory);
@@ -136,7 +141,7 @@ x86_address_space *x86_address_space_create(void) {
             copy->entries[j] = source->entries[j] & ~0x004U;
 
         directory->entries[i] =
-            (u32)(uintptr_t)copy | ((entry & 0xFFFU) & ~0x004U);
+            (u32)(uintptr_t)virt_to_phys((void *)copy) | ((entry & 0xFFFU) & ~0x004U);
     }
 
     return (x86_address_space *)directory;
@@ -150,18 +155,29 @@ void x86_address_space_destroy(x86_address_space *space) {
     x86_page_table *directory = (x86_page_table *)space;
     for (u32 i = 0; i < 1024; ++i) {
         u32 entry = directory->entries[i];
-        if ((entry & X86_PAGE_PRESENT) && !(entry & X86_PAGE_LARGE))
-            phys_page_free((void *)(uintptr_t)(entry & X86_PAGE_MASK));
+        if (!(entry & X86_PAGE_PRESENT) || (entry & X86_PAGE_LARGE))
+            continue;
+
+        void *table_physical = (void *)(uintptr_t)(entry & X86_PAGE_MASK);
+        x86_page_table *table = (x86_page_table *)phys_to_virt(table_physical);
+        if (i < X86_KERNEL_PDE_BASE) {
+            for (u32 j = 0; j < 1024; ++j) {
+                u32 page = table->entries[j];
+                if (page & X86_PAGE_PRESENT)
+                    phys_page_free((void *)(uintptr_t)(page & X86_PAGE_MASK));
+            }
+        }
+        phys_page_free(table_physical);
     }
-    phys_page_free(directory);
+    phys_page_free(virt_to_phys(directory));
 }
 
 
 bool x86_address_space_activate(x86_address_space *space) {
-    if (!paging_ready || !space)
+    if (!paging_ready)
         return false;
-    u32 *directory = (u32 *)space;
-    if (!x86_load_page_directory(directory))
+    u32 *directory = space ? (u32 *)space : page_directory;
+    if (!directory || !x86_load_page_directory((u32 *)virt_to_phys(directory)))
         return false;
     active_directory = directory;
     return true;
@@ -190,7 +206,7 @@ bool x86_address_space_map_user_page(x86_address_space *space,
         table = allocate_table();
         if (!table)
             return false;
-        directory[directory_index] = (u32)(uintptr_t)table |
+        directory[directory_index] = (u32)(uintptr_t)virt_to_phys((void *)table) |
                                      X86_PAGE_PRESENT | X86_PAGE_WRITE;
     }
     if (!table || (table->entries[table_index] & X86_PAGE_PRESENT))
@@ -208,15 +224,17 @@ static void discard_page_directory(void) {
     if (!page_directory || paging_active)
         return;
 
-    for (u32 i = 0; i < 1024; ++i) {
+    for (u32 i = X86_KERNEL_PDE_BASE; i < 1024; ++i) {
         u32 entry = page_directory[i];
         if ((entry & X86_PAGE_PRESENT) && !(entry & X86_PAGE_LARGE))
             phys_page_free((void *)(uintptr_t)(entry & X86_PAGE_MASK));
     }
 
-    phys_page_free(page_directory);
+    phys_page_free(virt_to_phys(page_directory));
     page_directory = 0;
+    active_directory = 0;
     paging_ready = false;
+    phys_memory_set_direct_map(false);
 }
 
 static bool map_page_internal(u64 physical, u64 virtual_address, bool user) {
@@ -234,7 +252,7 @@ static bool map_page_internal(u64 physical, u64 virtual_address, bool user) {
         if (!table)
             return false;
         page_directory[directory_index] =
-            (u32)(uintptr_t)table | X86_PAGE_PRESENT | X86_PAGE_WRITE |
+            (u32)(uintptr_t)virt_to_phys((void *)table) | X86_PAGE_PRESENT | X86_PAGE_WRITE |
             (user ? 0x004U : 0);
     }
     if (!table)
@@ -276,7 +294,7 @@ void *x86_paging_find_physaddr(const void *virtual_address) {
                                    (address & (X86_LARGE_PAGE_SIZE - 1U)));
 
     x86_page_table *table =
-        (x86_page_table *)(uintptr_t)(entry & X86_PAGE_MASK);
+        (x86_page_table *)phys_to_virt((void *)(uintptr_t)(entry & X86_PAGE_MASK));
     u32 page_entry = table->entries[(address >> 12) & 0x3FFU];
     if (!(page_entry & X86_PAGE_PRESENT))
         return 0;
@@ -299,7 +317,7 @@ bool x86_paging_unmap_page(void *virtual_address) {
     u32 table_index = (u32)((address >> 12) & 0x3FFU);
     if (!(entry & X86_PAGE_LARGE)) {
         x86_page_table *existing =
-            (x86_page_table *)(uintptr_t)(entry & X86_PAGE_MASK);
+            (x86_page_table *)phys_to_virt((void *)(uintptr_t)(entry & X86_PAGE_MASK));
         if (!(existing->entries[table_index] & X86_PAGE_PRESENT))
             return false;
     }
@@ -320,7 +338,7 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
         !loader_data->kern_map || !loader_data->kern_map_entries)
         return false;
 
-    void *directory = phys_page_alloc_below(X86_PHYSICAL_LIMIT);
+    void *directory = phys_page_alloc_below(X86_DIRECT_MAP_LIMIT);
     if (!directory)
         return false;
     if ((u64)directory & (X86_PAGE_SIZE - 1U)) {
@@ -376,11 +394,27 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
         }
     }
 
-    if (!x86_load_page_directory((u32 *)page_directory)) {
+    for (u32 i = 0; i < X86_DIRECT_MAP_PAGES; ++i) {
+        u32 index = (u32)(X86_DIRECT_MAP_BASE / X86_LARGE_PAGE_SIZE) + i;
+        u32 identity_entry = (index << 22) | X86_PAGE_PRESENT |
+                             X86_PAGE_WRITE | X86_PAGE_LARGE;
+        if (page_directory[index] != identity_entry) {
+            discard_page_directory();
+            return false;
+        }
+        page_directory[index] = (i * X86_LARGE_PAGE_SIZE) |
+                                X86_PAGE_PRESENT | X86_PAGE_WRITE |
+                                X86_PAGE_LARGE;
+    }
+
+    /* Switch while the directory remains reachable through its bootstrap identity mapping. */
+    if (!x86_load_page_directory((u32 *)directory)) {
         discard_page_directory();
         return false;
     }
 
+    phys_memory_set_direct_map(true);
+    page_directory = (u32 *)phys_to_virt(directory);
     paging_active = true;
     active_directory = page_directory;
     return true;
