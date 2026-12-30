@@ -63,6 +63,8 @@ jobs:
         run: make arch-check
       - name: Verify x86-16 BIOS bootloader
         run: make x86-16-check
+      - name: Boot x86-16 BIOS loader in QEMU
+        run: make bios-smoke
       - name: Link IA-32 kernel foundation
         run: make ia32-kernel
       - name: Test IA-32 ELF validation
