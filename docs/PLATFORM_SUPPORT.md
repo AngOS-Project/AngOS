@@ -13,7 +13,7 @@ Support status:
 | Architecture | AngOS name | Status | Notes |
 |---|---|---|---|
 | x86-64 | `x86-64` | Supported | Current primary target. The canonical AngOS build selection is `ARCH=x86-64`. |
-| IA-32 | `ia32` | Partial | A 32-bit kernel foundation boots through the separate IA-32 UEFI loader. QEMU smoke testing covers foundation initialization, higher-half kernel page translations, and the PIT timer; broader kernel feature coverage and physical hardware validation remain outstanding. |
+| IA-32 | `ia32` | Partial | Build with `make ARCH=ia32 all`. A 32-bit kernel foundation boots through the separate IA-32 UEFI loader. QEMU smoke testing covers foundation initialization, higher-half kernel page translations, and the PIT timer; broader kernel feature coverage and physical hardware validation remain outstanding. |
 | x86-16 | `x86-16` | Partial | The two-stage real-mode BIOS loader is runtime-tested in QEMU, but there is no 16-bit kernel or kernel handoff yet. |
 
 ## Boot methods and firmware

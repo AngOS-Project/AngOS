@@ -2,6 +2,8 @@ CC := clang
 AS := clang
 LD := ld.lld
 
+.DEFAULT_GOAL := all
+
 ARCH ?= x86-64
 
 ifeq ($(ARCH),x86-64)

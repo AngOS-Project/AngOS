@@ -10,11 +10,20 @@ The loader constructs a non-PAE page directory with identity mappings and higher
 
 CI builds the loader and kernel, creates matching IA-32 OVMF firmware, and boots the kernel in QEMU. The smoke test checks the IA-32 kernel foundation, verifies every kernel mapping resolves to its expected physical pages, and confirms PIT timer interrupts. This verifies the firmware-to-kernel handoff and initial paging setup in QEMU; physical hardware testing and broader IA-32 kernel feature coverage remain outstanding.
 
-Build it with:
+Build the IA-32 kernel and UEFI loader through the root architecture selector:
 
 ```sh
-make ia32-uefi-loader
+make ARCH=ia32 all
 ```
+
+To build either artifact separately:
+
+```sh
+make ARCH=ia32 kernel
+make ARCH=ia32 uefi
+```
+
+The dedicated `make ia32-kernel` and `make ia32-uefi-loader` targets remain available for focused builds.
 
 To run the firmware smoke test with matching IA-32 OVMF code and variable-store images:
 
