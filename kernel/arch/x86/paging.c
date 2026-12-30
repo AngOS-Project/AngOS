@@ -232,6 +232,7 @@ static void discard_page_directory(void) {
 static bool map_page_internal(u64 physical, u64 virtual_address, bool user) {
     if (!paging_ready || !address_valid(physical) ||
         !address_valid(virtual_address) ||
+        virtual_address >= X86_DIRECT_MAP_BASE ||
         (physical & (X86_PAGE_SIZE - 1U)) ||
         (virtual_address & (X86_PAGE_SIZE - 1U)))
         return false;
@@ -276,8 +277,9 @@ void *x86_paging_find_physaddr(const void *virtual_address) {
     if (!paging_ready || !address_valid(address))
         return 0;
 
+    u32 *directory = active_directory ? active_directory : page_directory;
     u32 directory_index = (u32)(address >> 22);
-    u32 entry = page_directory[directory_index];
+    u32 entry = directory[directory_index];
     if (!(entry & X86_PAGE_PRESENT))
         return 0;
 
@@ -388,6 +390,18 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
                 discard_page_directory();
                 return false;
             }
+        }
+    }
+
+    /*
+     * Split every upper-half kernel PDE before address spaces are created.
+     * Their page tables are then shared, so later kernel mappings propagate.
+     */
+    for (u32 i = X86_KERNEL_PDE_BASE;
+         i < (X86_DIRECT_MAP_BASE / X86_LARGE_PAGE_SIZE); ++i) {
+        if (!split_large_page(i)) {
+            discard_page_directory();
+            return false;
         }
     }
 
