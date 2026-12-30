@@ -2132,7 +2132,7 @@ static void shell_help(const char *topic) {
         terminal_write("tasks                           tasks\n");
         terminal_write("stop                            stop <PID>\n");
         terminal_write("run / r                         run <executable> [arguments]\n");
-        terminal_write("runbg                           runbg <executable> [arguments]\n");
+        terminal_write("start                           start <executable> [arguments]\n");
         terminal_write("runcheck / rcheck               runcheck <executable> [arguments]\n");
         terminal_write("package / pk                    package <install|remove|list|info> [argument]\n");
         terminal_write("cd                              cd [directory]\n");
@@ -2226,9 +2226,9 @@ static void shell_help(const char *topic) {
     } else if (strcmp_local(topic, "stop") == 0) {
         terminal_write("Command: stop\nPurpose: Stop an active user process owned by the shell.\n");
         terminal_write("Usage  : stop <PID>\nDetails: The shell cannot be stopped. Use tasks to find process IDs.\n");
-    } else if (strcmp_local(topic, "runbg") == 0) {
-        terminal_write("Command: runbg\nPurpose: Start an application without waiting for it to finish.\n");
-        terminal_write("Usage  : runbg <executable> [arguments]\n");
+    } else if (strcmp_local(topic, "start") == 0) {
+        terminal_write("Command: start\nPurpose: Start an application without waiting for it to finish.\n");
+        terminal_write("Usage  : start <executable> [arguments]\n");
         terminal_write("Details: Use tasks to view it and stop <PID> to stop it.\n");
         terminal_write("          Background applications cannot read shell input.\n");
     } else if (strcmp_local(topic, "cls") == 0) {
@@ -2548,7 +2548,7 @@ static void shell_run_app_background(const char *argument) {
         ++length;
     }
     if (argument[length]) {
-        terminal_write("runbg: command too long\n");
+        terminal_write("start: command too long\n");
         return;
     }
     input[length] = 0;
@@ -2559,7 +2559,7 @@ static void shell_run_app_background(const char *argument) {
         if (!*p)
             break;
         if (argc == 16) {
-            terminal_write("runbg: too many arguments\n");
+            terminal_write("start: too many arguments\n");
             return;
         }
         argv[argc++] = p;
@@ -2569,15 +2569,15 @@ static void shell_run_app_background(const char *argument) {
             *p++ = 0;
     }
     if (!argc || !shell_app_path(argv[0], path, false)) {
-        shell_help("runbg");
+        shell_help("start");
         return;
     }
     u64 id = process_create_vfs_args(path, argc, argv);
     if (!id) {
-        terminal_write("runbg: executable not found or invalid\n");
+        terminal_write("start: executable not found or invalid\n");
         return;
     }
-    terminal_write("runbg: started process ");
+    terminal_write("start: started process ");
     print_u64_decimal(id);
     terminal_write("\n");
 }
@@ -2669,7 +2669,7 @@ void execute_command(const char *cmd) {
     while (*argument && *argument != ' ' && *argument != '\t') ++argument;
     size_t command_length = (size_t)(argument - cmd);
     while (*argument == ' ' || *argument == '\t') ++argument;
-    const char *no_args[] = {"tasks", "runbg", "cls", "ver", "disk", "diskread", "diskinit", "fstest", "fat", "fatls", "pd"};
+    const char *no_args[] = {"tasks", "start", "cls", "ver", "disk", "diskread", "diskinit", "fstest", "fat", "fatls", "pd"};
     if (*argument) {
         for (u64 n = 0; n < sizeof(no_args) / sizeof(no_args[0]); ++n) {
             size_t length = 0;
@@ -2737,9 +2737,9 @@ void execute_command(const char *cmd) {
         shell_help(cmd + 2);
     } else if (starts_with_local(cmd, "help ")) {
         shell_help(cmd + 5);
-    } else if (strcmp_local(cmd, "runbg") == 0) {
-        shell_help("runbg");
-    } else if (starts_with_local(cmd, "runbg ")) {
+    } else if (strcmp_local(cmd, "start") == 0) {
+        shell_help("start");
+    } else if (starts_with_local(cmd, "start ")) {
         shell_run_app_background(cmd + 6);
     } else if (strcmp_local(cmd, "tasks") == 0) {
         shell_tasks();
