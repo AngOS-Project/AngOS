@@ -42,6 +42,7 @@ if [ "$status" -ne 0 ] && [ "$status" -ne 124 ]; then
 fi
 
 if ! grep -q 'ANGOS X86 FOUNDATION PASS' "$root/serial.log" ||
+   ! grep -q 'ANGOS X86 PAGING PASS' "$root/serial.log" ||
    ! grep -q 'ANGOS X86 TIMER PASS' "$root/serial.log" ||
    grep -q 'ANGOS X86 .* FAIL' "$root/serial.log"; then
     cat "$root/serial.log" 2>/dev/null || true
