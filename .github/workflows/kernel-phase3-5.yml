@@ -65,6 +65,8 @@ jobs:
         run: make x86-16-check
       - name: Boot x86-16 BIOS loader in QEMU
         run: make bios-smoke
+      - name: Boot x86-64 kernel through Legacy BIOS
+        run: make bios-kernel-smoke
       - name: Build IA-32 kernel through architecture selector
         run: make ARCH=ia32 kernel
       - name: Test IA-32 ELF validation

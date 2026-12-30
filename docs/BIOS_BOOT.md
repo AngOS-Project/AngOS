@@ -2,40 +2,41 @@
 
 The BIOS bootloader is an AngOS-owned boot path. It does not use GRUB or another third-party boot manager.
 
-The source directory is `bootloader/bios/`. Code and build identifiers use `bios`; platform documentation calls the firmware environment **Legacy BIOS**.
+The source directory is \`bootloader/bios/\`. Code and build identifiers use \`bios\`; platform documentation calls the firmware environment **Legacy BIOS**.
 
-## Current implementation
+## Disk layout
 
-The initial implementation establishes a two-stage disk boot path:
+The raw disk image contains:
 
-1. The BIOS loads the 512-byte stage-one boot sector at physical address `0x7C00`.
-2. Stage one checks for INT 13h Extensions.
-3. Stage one reads the next 16 sectors from disk LBA 1 to physical address `0x8000`.
-4. Stage one transfers control to stage two.
-5. Stage two collects the BIOS E820 memory map and requires at least one non-empty usable-memory descriptor.
-6. Stage two prints a confirmation message and halts.
+| Location | Contents |
+|---|---|
+| LBA 0 | 512-byte stage-one boot sector |
+| LBA 1–16 | Fixed 8 KiB stage-two loader |
+| LBA 17 | AngOS BIOS kernel-image header |
+| LBA 18 onward | Contiguous ELF64 kernel file |
 
-The E820 buffer is reserved at physical address `0x5000` and can hold up to 64 descriptors. Each descriptor occupies 24 bytes; the stage-two collector accepts the standard 20-byte and 24-byte BIOS response formats. It records both the total descriptor count and the number of non-empty type-1 usable-memory descriptors.
+The stage-one loader checks INT 13h Extensions, reads the fixed stage-two range, and transfers control to it. Stage two collects the E820 memory map, reads the kernel image into reserved low memory, and switches to 32-bit protected mode for ELF validation and loading.
 
-The test image is a raw 1.44 MiB disk image. Its first sector is stage one; the following 16 sectors contain stage two.
+## Kernel loading and handoff
+
+Stage two validates the ELF64 header and program-header table, loads each PT_LOAD segment into an E820-verified physical range, clears zero-filled segment tails, and checks the TSBP entry header and stack pointer.
+
+It builds the x86-64 TSBP loader data, E820-derived memory map, and per-segment kernel mappings. It constructs PAE paging structures with a low identity map, a high-half direct map for the first 4 GiB, and a high-half mapping for the kernel. It then enables long mode and enters the kernel using the stack pointer supplied by the kernel's TSBP header.
+
+Current constraints: the BIOS kernel image is limited to 384 KiB in the low-memory staging area; the kernel must use the current x86-64 higher-half base at \`0xFFFFFFFF80000000\`, 4 KiB ELF segment alignment, and a physical image range below 4 GiB. These limits are checked by the loader rather than silently truncating the image.
 
 ## Build and test
 
 Run from the repository root:
 
-```sh
+\`\`\`sh
 make bios-bootloader
 make bios-image
 make x86-16-check
 make bios-smoke
-```
+make bios-kernel-smoke
+\`\`\`
 
-The normal boot image is `build/AngOS-bios.img`. The smoke test creates a separate test image at `build/AngOS-bios-smoke.img`.
+\`make bios-image\` requires the normal x86-64 kernel build and creates \`build/AngOS-bios.img\`. \`make bios-smoke\` checks stage-two execution and E820 collection. \`make bios-kernel-smoke\` boots the real ELF64 kernel image in QEMU and checks both loader handoff markers and kernel initialization milestones over the serial port.
 
-`make x86-16-check` verifies the boot-sector size and signature and the fixed second-stage image size. `make bios-smoke` boots a test-only stage-two build in QEMU and checks both its stage-two and E820 debug-console markers. This verifies that the BIOS disk read reaches stage two and that the BIOS returns a usable E820 map; it does not add test instrumentation to the normal `stage2.bin`.
-
-## Current limitations
-
-This is still an early bootloader milestone. It does not yet load the AngOS kernel, parse a filesystem, reserve the loader and E820 buffer ranges in a final memory map, enter protected mode or long mode, construct the TSBP handoff structure, or transfer control to the kernel.
-
-The next milestone is to define the BIOS disk layout and load the kernel while protecting the loader, stack, E820 map, and kernel image memory ranges. The loader can then perform the x86-64 mode transition and construct the TSBP handoff before transferring control to the kernel.
+The legacy BIOS path remains a separate boot method from UEFI. It currently boots the x86-64 kernel; a native x86-16 kernel is not implemented.
