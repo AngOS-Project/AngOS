@@ -37,6 +37,7 @@ SECTIONS
     }
 
     ASSERT((angos_x86_stack_top & 15) == 0, "x86 stack must be 16-byte aligned")
+    ASSERT(angos_x86_stack_top <= 0xC4000000, "x86 kernel overlaps the physical direct-map window")
     ASSERT(angos_x86_stack_top <= 0xFFFFFFFF, "x86 stack exceeds 32-bit address space")
 
     /DISCARD/ :
