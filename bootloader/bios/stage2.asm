@@ -74,6 +74,12 @@ collect_e820:
     jz .continue
     cmp dword [es:di + 16], 1
     jne .continue
+    cmp ecx, 20
+    je .usable
+    test dword [es:di + 20], 1
+    jz .continue
+
+.usable:
     inc word [e820_usable_count]
 
 .continue:
