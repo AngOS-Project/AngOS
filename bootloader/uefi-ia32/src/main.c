@@ -84,11 +84,13 @@ typedef struct {
     void *install_configuration_table;
     void *load_image;
     void *start_image;
+    void *exit;
+    void *unload_image;
     EFI_EXIT_BOOT_SERVICES exit_boot_services;
 } EFI_BOOT_SERVICES;
 
 _Static_assert(offsetof(EFI_BOOT_SERVICES, get_memory_map) == 40, "Invalid GetMemoryMap offset");
-_Static_assert(offsetof(EFI_BOOT_SERVICES, exit_boot_services) == 120, "Invalid ExitBootServices offset");
+_Static_assert(offsetof(EFI_BOOT_SERVICES, exit_boot_services) == 128, "Invalid ExitBootServices offset");
 
 typedef struct {
     EFI_TABLE_HEADER header;
