@@ -16,16 +16,20 @@ The initial implementation establishes a two-stage disk boot path:
 
 The test image is a raw 1.44 MiB disk image. Its first sector is stage one; the following 16 sectors contain stage two.
 
-## Build
+## Build and test
 
 Run from the repository root:
 
 ```sh
 make bios-bootloader
 make bios-image
+make x86-16-check
+make bios-smoke
 ```
 
-The resulting image is `build/AngOS-bios.img`.
+The normal boot image is `build/AngOS-bios.img`. The smoke test creates a separate test image at `build/AngOS-bios-smoke.img`.
+
+`make x86-16-check` verifies the boot-sector size and signature and the fixed second-stage image size. `make bios-smoke` boots a test-only stage-two build in QEMU and checks its debug-console marker. This verifies that the BIOS read and stage-one transfer reach the second stage; it does not add test instrumentation to the normal `stage2.bin`.
 
 ## Current limitations
 

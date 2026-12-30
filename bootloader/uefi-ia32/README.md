@@ -1,6 +1,6 @@
 # IA-32 UEFI bootloader
 
-**Status: Partial implementation — kernel loading and boot handoff are implemented.**
+**Status: Runtime smoke test verified in QEMU; full IA-32 platform support remains partial.**
 
 This target builds a separate 32-bit UEFI application named `BOOTIA32.EFI`. It uses the IA-32 PE/COFF machine type and the 32-bit UEFI calling convention. It is deliberately separate from the x86-64 Tosaithe loader.
 
@@ -8,7 +8,7 @@ The application obtains its own loaded-image device, opens that device's Simple 
 
 The loader constructs a non-PAE page directory with identity mappings and higher-half kernel mappings, translates the final UEFI memory map into Tosaithe entries, exits boot services with map-key retries, and enters the kernel through an identity-mapped transition trampoline. Memory above 3 GiB is excluded from the IA-32 allocator handoff to avoid conflicts with higher-half mappings.
 
-The loader and kernel build successfully in CI, but the complete firmware-to-kernel path has not yet been verified in QEMU or on physical hardware. IA-32 boot support should remain classified as partial until that runtime test succeeds.
+CI builds the loader and kernel, creates matching IA-32 OVMF firmware, and boots the kernel in QEMU. The smoke test checks the IA-32 kernel foundation and PIT timer milestones. This verifies the firmware-to-kernel handoff in QEMU; physical hardware testing and broader IA-32 kernel feature coverage remain outstanding.
 
 Build it with:
 
