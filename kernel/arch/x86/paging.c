@@ -187,7 +187,8 @@ bool x86_address_space_map_user_page_flags(x86_address_space *space,
                                            void *physical,
                                            void *virtual_address,
                                            bool writable) {
-    if (!paging_ready || !space || !physical || !virtual_address)
+    if (!paging_ready || !space || (u32 *)space == page_directory ||
+        !physical || !virtual_address)
         return false;
     u64 physical_address = (u64)(uintptr_t)physical;
     u64 virtual_page = (u64)(uintptr_t)virtual_address;
