@@ -8,7 +8,7 @@ The application obtains its own loaded-image device, opens that device's Simple 
 
 The loader constructs a non-PAE page directory with identity mappings and higher-half kernel mappings, translates the final UEFI memory map into Tosaithe entries, exits boot services with map-key retries, and enters the kernel through an identity-mapped transition trampoline. Memory above 3 GiB is excluded from the IA-32 allocator handoff to avoid conflicts with higher-half mappings.
 
-CI builds the loader and kernel, creates matching IA-32 OVMF firmware, and boots the kernel in QEMU. The smoke test checks the IA-32 kernel foundation and PIT timer milestones. This verifies the firmware-to-kernel handoff in QEMU; physical hardware testing and broader IA-32 kernel feature coverage remain outstanding.
+CI builds the loader and kernel, creates matching IA-32 OVMF firmware, and boots the kernel in QEMU. The smoke test checks the IA-32 kernel foundation, verifies every kernel mapping resolves to its expected physical pages, and confirms PIT timer interrupts. This verifies the firmware-to-kernel handoff and initial paging setup in QEMU; physical hardware testing and broader IA-32 kernel feature coverage remain outstanding.
 
 Build it with:
 
