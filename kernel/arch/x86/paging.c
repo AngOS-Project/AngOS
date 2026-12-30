@@ -300,6 +300,7 @@ void *x86_paging_find_physaddr(const void *virtual_address) {
 bool x86_paging_unmap_page(void *virtual_address) {
     u64 address = (u64)(uintptr_t)virtual_address;
     if (!paging_ready || !address_valid(address) ||
+        address >= X86_DIRECT_MAP_BASE ||
         (address & (X86_PAGE_SIZE - 1U)))
         return false;
 
