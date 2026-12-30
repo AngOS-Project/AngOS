@@ -183,16 +183,18 @@ bool x86_address_space_activate(x86_address_space *space) {
     return true;
 }
 
-bool x86_address_space_map_user_page(x86_address_space *space,
-                                     void *physical,
-                                     void *virtual_address) {
+bool x86_address_space_map_user_page_flags(x86_address_space *space,
+                                           void *physical,
+                                           void *virtual_address,
+                                           bool writable) {
     if (!paging_ready || !space || !physical || !virtual_address)
         return false;
     u64 physical_address = (u64)(uintptr_t)physical;
     u64 virtual_page = (u64)(uintptr_t)virtual_address;
-    if (!address_valid(physical_address) || !address_valid(virtual_page) ||
-        physical_address == 0 || virtual_page < 0x10000U ||
-        virtual_page >= 0xC0000000U ||
+    if (!address_valid(physical_address) ||
+        physical_address >= X86_DIRECT_MAP_LIMIT ||
+        !address_valid(virtual_page) || physical_address == 0 ||
+        virtual_page < 0x10000U || virtual_page >= 0xC0000000U ||
         (physical_address & (X86_PAGE_SIZE - 1U)) ||
         (virtual_page & (X86_PAGE_SIZE - 1U)))
         return false;
@@ -212,12 +214,20 @@ bool x86_address_space_map_user_page(x86_address_space *space,
     if (!table || (table->entries[table_index] & X86_PAGE_PRESENT))
         return false;
 
-    directory[directory_index] |= 0x004U;
+    directory[directory_index] |= 0x004U | X86_PAGE_WRITE;
     table->entries[table_index] = (u32)physical_address |
-                                  X86_PAGE_PRESENT | X86_PAGE_WRITE | 0x004U;
+                                  X86_PAGE_PRESENT | 0x004U |
+                                  (writable ? X86_PAGE_WRITE : 0);
     if (paging_active && directory == active_directory)
         __asm__ volatile("invlpg (%0)" :: "r"(virtual_address) : "memory");
     return true;
+}
+
+bool x86_address_space_map_user_page(x86_address_space *space,
+                                     void *physical,
+                                     void *virtual_address) {
+    return x86_address_space_map_user_page_flags(
+        space, physical, virtual_address, true);
 }
 
 static void discard_page_directory(void) {
