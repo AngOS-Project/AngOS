@@ -119,30 +119,13 @@ x86_address_space *x86_address_space_create(void) {
     if (!directory)
         return 0;
 
-    for (u32 i = X86_KERNEL_PDE_BASE; i < 1024; ++i) {
-        u32 entry = page_directory[i];
-        if (!(entry & X86_PAGE_PRESENT))
-            continue;
-
-        if (entry & X86_PAGE_LARGE) {
-            directory->entries[i] = entry & ~0x004U;
-            continue;
-        }
-
-        x86_page_table *source =
-            (x86_page_table *)phys_to_virt((void *)(uintptr_t)(entry & X86_PAGE_MASK));
-        x86_page_table *copy = allocate_table();
-        if (!copy) {
-            x86_address_space_destroy((x86_address_space *)directory);
-            return 0;
-        }
-
-        for (u32 j = 0; j < 1024; ++j)
-            copy->entries[j] = source->entries[j] & ~0x004U;
-
-        directory->entries[i] =
-            (u32)(uintptr_t)virt_to_phys((void *)copy) | ((entry & 0xFFFU) & ~0x004U);
-    }
+    /*
+     * The entire upper half is kernel space. Share those supervisor mappings
+     * so kernel mapping changes remain visible in every process directory.
+     * The lower half stays empty until user pages are explicitly installed.
+     */
+    for (u32 i = X86_KERNEL_PDE_BASE; i < 1024; ++i)
+        directory->entries[i] = page_directory[i] & ~0x004U;
 
     return (x86_address_space *)directory;
 }
@@ -153,19 +136,17 @@ void x86_address_space_destroy(x86_address_space *space) {
         return;
 
     x86_page_table *directory = (x86_page_table *)space;
-    for (u32 i = 0; i < 1024; ++i) {
+    for (u32 i = 0; i < X86_KERNEL_PDE_BASE; ++i) {
         u32 entry = directory->entries[i];
         if (!(entry & X86_PAGE_PRESENT) || (entry & X86_PAGE_LARGE))
             continue;
 
         void *table_physical = (void *)(uintptr_t)(entry & X86_PAGE_MASK);
         x86_page_table *table = (x86_page_table *)phys_to_virt(table_physical);
-        if (i < X86_KERNEL_PDE_BASE) {
-            for (u32 j = 0; j < 1024; ++j) {
-                u32 page = table->entries[j];
-                if (page & X86_PAGE_PRESENT)
-                    phys_page_free((void *)(uintptr_t)(page & X86_PAGE_MASK));
-            }
+        for (u32 j = 0; j < 1024; ++j) {
+            u32 page = table->entries[j];
+            if (page & X86_PAGE_PRESENT)
+                phys_page_free((void *)(uintptr_t)(page & X86_PAGE_MASK));
         }
         phys_page_free(table_physical);
     }
