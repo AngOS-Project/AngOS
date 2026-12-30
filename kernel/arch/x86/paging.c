@@ -235,7 +235,7 @@ static void discard_page_directory(void) {
     if (!page_directory || paging_active)
         return;
 
-    for (u32 i = X86_KERNEL_PDE_BASE; i < 1024; ++i) {
+    for (u32 i = 0; i < 1024; ++i) {
         u32 entry = page_directory[i];
         if ((entry & X86_PAGE_PRESENT) && !(entry & X86_PAGE_LARGE))
             phys_page_free((void *)(uintptr_t)(entry & X86_PAGE_MASK));
@@ -375,6 +375,11 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
             virtual_address >= X86_PHYSICAL_LIMIT ||
             length > X86_PHYSICAL_LIMIT - physical ||
             length > X86_PHYSICAL_LIMIT - virtual_address) {
+            discard_page_directory();
+            return false;
+        }
+        if (virtual_address < X86_PHYSICAL_LIMIT &&
+            virtual_address + length > X86_DIRECT_MAP_BASE) {
             discard_page_directory();
             return false;
         }
