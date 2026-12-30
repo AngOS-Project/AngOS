@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-image=\${1:-build/AngOS-bios.img}
+image=${1:-build/AngOS-bios.img}
 command -v qemu-system-x86_64 >/dev/null 2>&1
 command -v timeout >/dev/null 2>&1
 
