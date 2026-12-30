@@ -350,7 +350,7 @@ test-syscall:
 	$(BUILD)/syscall_test.exe
 
 
-.PHONY: bios-bootloader bios-image run-bios x86-16-bootloader x86-16-check
+.PHONY: bios-bootloader bios-image bios-smoke run-bios x86-16-bootloader x86-16-check
 
 x86-16-bootloader: bios-bootloader
 
@@ -366,6 +366,11 @@ bios-bootloader:
 bios-image: bios-bootloader
 	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2.bin $(BUILD)/AngOS-bios.img
 	@echo "BIOS test disk created: $(BUILD)/AngOS-bios.img"
+
+bios-smoke: x86-16-check
+	$(MAKE) -C bootloader/bios BUILD=../../$(BUILD)/bios stage2-smoke
+	python tools/make_bios_test_disk.py $(BUILD)/bios/stage1.bin $(BUILD)/bios/stage2-smoke.bin $(BUILD)/AngOS-bios-smoke.img
+	sh tools/bios-smoke.sh $(BUILD)/AngOS-bios-smoke.img
 
 run-bios: bios-image
 	/mingw64/bin/qemu-system-x86_64.exe \
