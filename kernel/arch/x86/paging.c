@@ -26,6 +26,7 @@ typedef struct {
 } x86_page_table;
 
 static u32 *page_directory;
+static u32 *active_directory;
 static bool paging_ready;
 static bool paging_active;
 
@@ -74,8 +75,8 @@ static x86_page_table *allocate_table(void) {
     return (x86_page_table *)page;
 }
 
-static x86_page_table *split_large_page(u32 directory_index) {
-    u32 entry = page_directory[directory_index];
+static x86_page_table *split_directory_large_page(u32 *directory, u32 directory_index) {
+    u32 entry = directory[directory_index];
     if (!(entry & X86_PAGE_PRESENT))
         return 0;
     if (!(entry & X86_PAGE_LARGE))
@@ -92,15 +93,18 @@ static x86_page_table *split_large_page(u32 directory_index) {
     for (u32 i = 0; i < 1024; ++i)
         table->entries[i] = (base + i * X86_PAGE_SIZE) | flags;
 
-    page_directory[directory_index] =
+    directory[directory_index] =
         (u32)(uintptr_t)table | (entry & 0x007U);
-    if (paging_active) {
+    if (paging_active && directory == active_directory) {
         void *address = (void *)(uintptr_t)(directory_index << 22);
         __asm__ volatile("invlpg (%0)" :: "r"(address) : "memory");
     }
     return table;
 }
 
+static x86_page_table *split_large_page(u32 directory_index) {
+    return split_directory_large_page(page_directory, directory_index);
+}
 
 x86_address_space *x86_address_space_create(void) {
     if (!paging_ready)
@@ -139,7 +143,8 @@ x86_address_space *x86_address_space_create(void) {
 }
 
 void x86_address_space_destroy(x86_address_space *space) {
-    if (!space || (void *)space == (void *)page_directory)
+    if (!space || (void *)space == (void *)page_directory ||
+        (void *)space == (void *)active_directory)
         return;
 
     x86_page_table *directory = (x86_page_table *)space;
@@ -149,6 +154,54 @@ void x86_address_space_destroy(x86_address_space *space) {
             phys_page_free((void *)(uintptr_t)(entry & X86_PAGE_MASK));
     }
     phys_page_free(directory);
+}
+
+
+bool x86_address_space_activate(x86_address_space *space) {
+    if (!paging_ready || !space)
+        return false;
+    u32 *directory = (u32 *)space;
+    if (!x86_load_page_directory(directory))
+        return false;
+    active_directory = directory;
+    return true;
+}
+
+bool x86_address_space_map_user_page(x86_address_space *space,
+                                     void *physical,
+                                     void *virtual_address) {
+    if (!paging_ready || !space || !physical || !virtual_address)
+        return false;
+    u64 physical_address = (u64)(uintptr_t)physical;
+    u64 virtual_page = (u64)(uintptr_t)virtual_address;
+    if (!address_valid(physical_address) || !address_valid(virtual_page) ||
+        physical_address == 0 || virtual_page < 0x10000U ||
+        virtual_page >= 0xC0000000U ||
+        (physical_address & (X86_PAGE_SIZE - 1U)) ||
+        (virtual_page & (X86_PAGE_SIZE - 1U)))
+        return false;
+
+    u32 *directory = (u32 *)space;
+    u32 directory_index = (u32)(virtual_page >> 22);
+    u32 table_index = (u32)((virtual_page >> 12) & 0x3FFU);
+    x86_page_table *table =
+        split_directory_large_page(directory, directory_index);
+    if (!table && !(directory[directory_index] & X86_PAGE_PRESENT)) {
+        table = allocate_table();
+        if (!table)
+            return false;
+        directory[directory_index] = (u32)(uintptr_t)table |
+                                     X86_PAGE_PRESENT | X86_PAGE_WRITE;
+    }
+    if (!table || (table->entries[table_index] & X86_PAGE_PRESENT))
+        return false;
+
+    directory[directory_index] |= 0x004U;
+    table->entries[table_index] = (u32)physical_address |
+                                  X86_PAGE_PRESENT | X86_PAGE_WRITE | 0x004U;
+    if (paging_active && directory == active_directory)
+        __asm__ volatile("invlpg (%0)" :: "r"(virtual_address) : "memory");
+    return true;
 }
 
 static void discard_page_directory(void) {
@@ -329,6 +382,7 @@ bool x86_paging_init(const tosaithe_loader_data *loader_data) {
     }
 
     paging_active = true;
+    active_directory = page_directory;
     return true;
 }
 
