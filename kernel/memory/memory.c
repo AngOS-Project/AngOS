@@ -233,6 +233,36 @@ void free(void *addr) {
 
 #endif
 
+#if defined(__i386__)
+static bool phys_direct_map_enabled;
+#endif
+
+void phys_memory_set_direct_map(bool enabled) {
+#if defined(__i386__)
+        phys_direct_map_enabled = enabled;
+#else
+        (void)enabled;
+#endif
+}
+
+void *phys_to_virt(void *physical) {
+#if defined(__i386__)
+        u64 address = (u64)(uintptr_t)physical;
+        if (phys_direct_map_enabled && address < PHYS_DIRECT_MAP_LIMIT)
+                return (void *)(uintptr_t)(PHYS_DIRECT_MAP_BASE + address);
+#endif
+        return physical;
+}
+
+void *virt_to_phys(void *virtual_address) {
+#if defined(__i386__)
+        u64 address = (u64)(uintptr_t)virtual_address;
+        if (phys_direct_map_enabled && address >= PHYS_DIRECT_MAP_BASE)
+                return (void *)(uintptr_t)(address - PHYS_DIRECT_MAP_BASE);
+#endif
+        return virtual_address;
+}
+
 #define MAX_PHYS_REGIONS 512
 
 typedef struct {
@@ -374,6 +404,9 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
         free_region_count = 0;
         phys_total_pages = 0;
         phys_free_pages_count = 0;
+#if defined(__i386__)
+        phys_direct_map_enabled = false;
+#endif
 
         if (!loader_data || !loader_data->memmap)
                 return;
@@ -398,6 +431,12 @@ void phys_memory_init(const tosaithe_loader_data *loader_data) {
                 }
 
                 u64 end = begin + length;
+#if defined(__i386__)
+                if (begin >= PHYS_DIRECT_MAP_LIMIT)
+                        continue;
+                if (end > PHYS_DIRECT_MAP_LIMIT)
+                        end = PHYS_DIRECT_MAP_LIMIT;
+#endif
 
                 begin = (begin + PAGE_SIZE - 1) & ~(u64)(PAGE_SIZE - 1);
                 end &= ~(u64)(PAGE_SIZE - 1);
@@ -483,6 +522,10 @@ map_overflow:
 void *phys_page_alloc_below(u64 address_limit) {
         if (address_limit < PAGE_SIZE)
                 return 0;
+#if defined(__i386__)
+        if (address_limit > PHYS_DIRECT_MAP_LIMIT)
+                address_limit = PHYS_DIRECT_MAP_LIMIT;
+#endif
 
         for (size_t i = 0; i < free_region_count; ++i) {
                 phys_region_t *region = &free_regions[i];
