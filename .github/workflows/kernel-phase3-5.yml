@@ -65,13 +65,13 @@ jobs:
         run: make x86-16-check
       - name: Boot x86-16 BIOS loader in QEMU
         run: make bios-smoke
-      - name: Link IA-32 kernel foundation
-        run: make ia32-kernel
+      - name: Build IA-32 kernel through architecture selector
+        run: make ARCH=ia32 kernel
       - name: Test IA-32 ELF validation
         run: make test-ia32-elf
-      - name: Build IA-32 UEFI loader
+      - name: Build IA-32 UEFI loader through architecture selector
         run: |
-          make ia32-uefi-loader
+          make ARCH=ia32 uefi
           objdump -f build/BOOTIA32.EFI | grep -q 'pei-i386'
       - name: Build IA-32 OVMF firmware
         shell: bash
