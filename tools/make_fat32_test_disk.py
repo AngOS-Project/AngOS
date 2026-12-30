@@ -36,10 +36,11 @@ def directory(entries):
     return b.ljust(S, b"\0")
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         raise SystemExit("Usage: python tools/make_fat32_test_disk.py OUTPUT EFI KERNEL")
 
-    out, efi, kernel = map(Path, sys.argv[1:])
+    out, efi, kernel = map(Path, sys.argv[1:4])
+    apps = Path(sys.argv[4]) if len(sys.argv) == 5 else None
     if not efi.is_file() or not kernel.is_file():
         raise SystemExit("Build AngOS.efi and AngOS.elf first")
 
@@ -52,9 +53,9 @@ def main():
     if CLUSTERS < 65525 or CLUSTERS + 2 > FATSECTORS * (S // 4):
         raise SystemExit("Invalid FAT32 geometry")
 
-    fat_entries = {0: 0x0FFFFFF8, 1: 0xFFFFFFFF, 2: EOC, 3: EOC, 4: EOC, 5: EOC}
+    fat_entries = {0: 0x0FFFFFF8, 1: 0xFFFFFFFF, 2: EOC, 3: EOC, 4: EOC, 5: EOC, 6: EOC}
     clusters = {}
-    nxt = 6
+    nxt = 7
 
     def allocate(data):
         nonlocal nxt
@@ -80,7 +81,8 @@ def main():
         ent("TESTDIR", "", 0x10, 5),
         ent("RUNTIME", "TXT", 0x20, test_cluster, len(test_data)),
         ent("EMPTY", "TXT", 0x20, 0, 0),
-        ent("ANGOS", "ELF", 0x20, kernel_cluster, len(kernel_data))
+        ent("ANGOS", "ELF", 0x20, kernel_cluster, len(kernel_data)),
+        ent("APPS", "", 0x10, 6)
     ])
     clusters[3] = directory([
         ent(".", "", 0x10, 3),
@@ -97,6 +99,15 @@ def main():
         ent("..", "", 0x10, 2),
         ent("NESTED", "TXT", 0x20, nested_cluster, len(nested_data))
     ])
+
+    app_entries = [ent(".", "", 0x10, 6), ent("..", "", 0x10, 2)]
+    if apps is not None:
+        for name in ("HELLO.ELF", "ARGS.ELF", "EXITCODE.ELF", "INPUT.ELF", "FILES.ELF", "PKG.ELF", "HELLO.PKG"):
+            data = (apps / name).read_bytes()
+            cluster = allocate(data)
+            stem, ext = name.split(".")
+            app_entries.append(ent(stem, ext, 0x20, cluster, len(data)))
+    clusters[6] = directory(app_entries)
 
     mbr = bytearray(S)
     e = 446

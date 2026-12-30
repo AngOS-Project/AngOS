@@ -51,20 +51,25 @@ u64 process_current_id(void) {
     return task_current_id();
 }
 
+bool process_get_record(u32 index, process_info *info) {
+    if (index >= PROCESS_RECORD_COUNT || !info ||
+        !process_records[index].used)
+        return false;
+    *info = process_records[index].info;
+    task_info task;
+    if (info->state == PROCESS_RUNNING && task_get_info(info->id, &task)) {
+        info->switches = task.switches;
+        info->stack_size = task.stack_size;
+    }
+    return true;
+}
+
 bool process_get_info(u64 id, process_info *info) {
     if (!id || !info)
         return false;
-
     for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
-        if (process_records[i].used && process_records[i].info.id == id) {
-            *info = process_records[i].info;
-            task_info task;
-            if (info->state == PROCESS_RUNNING && task_get_info(id, &task)) {
-                info->switches = task.switches;
-                info->stack_size = task.stack_size;
-            }
-            return true;
-        }
+        if (process_records[i].used && process_records[i].info.id == id)
+            return process_get_record(i, info);
     }
     return false;
 }
@@ -161,6 +166,7 @@ static process_context *process_context_acquire(void) {
     return 0;
 }
 
+#ifndef ANGOS_PROCESS_TEST
 static void process_enter(void *argument) {
     process_context *context = argument;
     u64 entry = context->entry;
@@ -425,6 +431,26 @@ u64 process_create_vfs_args(
         process_id = process_create_elf_internal(
             image, loaded, argument_count, arguments);
 
+    if (process_id) {
+        const char *name = path;
+        for (const char *p = path; *p; ++p) {
+            if (*p == '/' || *p == '\\')
+                name = p + 1;
+        }
+        for (u32 i = 0; i < PROCESS_RECORD_COUNT; ++i) {
+            if (process_records[i].used &&
+                process_records[i].info.id == process_id) {
+                u32 n = 0;
+                while (name[n] && n + 1 < PROCESS_NAME_LENGTH) {
+                    process_records[i].info.name[n] = name[n];
+                    ++n;
+                }
+                process_records[i].info.name[n] = '\0';
+                break;
+            }
+        }
+    }
+
     free(image);
     return process_id;
 }
@@ -432,6 +458,8 @@ u64 process_create_vfs_args(
 u64 process_create_vfs(const char *path) {
     return process_create_vfs_args(path, 0, 0);
 }
+
+#endif
 
 #ifdef ANGOS_PROCESS_TEST
 bool process_test_reserve_context(u64 id) {

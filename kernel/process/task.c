@@ -36,8 +36,10 @@ static void task_reap_finished(void) {
         if (i == current_task || task->state != TASK_FINISHED)
             continue;
 
-        if (task->address_space && task->address_space != paging_kernel_address_space())
-            paging_destroy_address_space(task->address_space);
+        if (task->address_space &&
+            task->address_space != paging_kernel_address_space() &&
+            !paging_destroy_address_space(task->address_space))
+            continue;
         if (task->stack_allocation)
             free(task->stack_allocation);
 
@@ -86,6 +88,7 @@ static bool task_switch(bool requeue_current) {
     next_task->state = TASK_RUNNING;
     ++next_task->switches;
     current_task = next;
+    syscall_task_context_switch(previous, next);
 
     arch_context_switch(&old_task->stack_pointer, next_task->stack_pointer);
     task_reap_finished();

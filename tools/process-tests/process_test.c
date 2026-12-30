@@ -212,6 +212,33 @@ static void test_unstarted_context_reclamation(void) {
     process_task_terminated(3000);
 }
 
+
+static void test_repeated_completion_and_termination(void) {
+    for (u64 id = 400; id < 500; ++id) {
+        int status = 0;
+        process_info info;
+        assert(process_test_register(id, 10, PROCESS_RUNNING, 0) == id);
+        if (id & 1) {
+            assert(process_terminate(id));
+            assert(!process_terminate(id));
+            process_task_finished(id, 17);
+            assert(process_get_info(id, &info));
+            assert(info.state == PROCESS_TERMINATED);
+            assert(process_wait(id, &status));
+            assert(status == -1);
+        } else {
+            process_task_finished(id, 17);
+            process_task_terminated(id);
+            assert(!process_terminate(id));
+            assert(process_get_info(id, &info));
+            assert(info.state == PROCESS_EXITED);
+            assert(process_wait(id, &status));
+            assert(status == 17);
+        }
+        assert(!process_wait(id, &status));
+    }
+}
+
 int main(void) {
     test_exit_code_and_single_wait();
     test_parent_ownership();
@@ -224,5 +251,6 @@ int main(void) {
     test_completed_record_reuse();
     test_invalid_waits_and_duplicate_finish();
     test_unstarted_context_reclamation();
+    test_repeated_completion_and_termination();
     return 0;
 }

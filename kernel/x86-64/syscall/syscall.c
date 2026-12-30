@@ -8,6 +8,7 @@
 #include <terminal.h>
 #include <vfs.h>
 #include <process.h>
+#include <keyboard.h>
 
 #define EFER 0xC0000080
 #define STAR 0xC0000081
@@ -28,10 +29,14 @@ typedef struct {
     } handle;
 } syscall_handle;
 
-static u8 syscall_stack[16384] __attribute__((aligned(16), used));
+static u8 syscall_stacks[TASK_MAX_COUNT][16384] __attribute__((aligned(16), used));
+static u64 syscall_user_rsp_slots[TASK_MAX_COUNT];
 u64 syscall_user_rsp;
+static u64 syscall_stack_top;
 static bool syscall_ready;
 static bool console_write_seen;
+static u64 console_input_owner;
+void syscall_console_set_input_owner(u64 owner) { console_input_owner = owner; }
 static syscall_handle syscall_handles[SYSCALL_HANDLE_MAX];
 
 static bool syscall_user_range(u64 address, u64 length, bool writable) {
@@ -169,6 +174,14 @@ static u64 syscall_open_directory(u64 owner, const char *path) {
     return (u64)descriptor;
 }
 
+void syscall_task_context_switch(u32 previous, u32 next) {
+    if (previous >= TASK_MAX_COUNT || next >= TASK_MAX_COUNT || previous == next)
+        return;
+    syscall_user_rsp_slots[previous] = syscall_user_rsp;
+    syscall_user_rsp = syscall_user_rsp_slots[next];
+    syscall_stack_top = (u64)&syscall_stacks[next][sizeof(syscall_stacks[next])];
+}
+
 void syscall_task_cleanup(u64 owner) {
     if (!owner)
         return;
@@ -203,6 +216,14 @@ u64 syscall_dispatch(u64 number, u64 arg1, u64 arg2, u64 arg3) {
         terminal_write(message);
         console_write_seen = true;
         return arg2;
+    }
+    case ANGOS_SYSCALL_CONSOLE_READ: {
+        if (!owner || owner != console_input_owner || !arg2 || arg2 > 128 ||
+            !syscall_user_range(arg1, arg2, true)) return (u64)-1;
+        char input[128];
+        size_t count = 0;
+        while (count < arg2 && keyboard_has_char()) input[count++] = keyboard_getchar();
+        return !count || syscall_copy_to_user(arg1, input, count) ? count : (u64)-1;
     }
     case ANGOS_SYSCALL_OPEN: {
         char path[VFS_PATH_MAX];
@@ -366,7 +387,7 @@ __asm__(
     ".global sys_handler\n"
     "sys_handler:\n"
     "mov %rsp, syscall_user_rsp(%rip)\n"
-    "lea syscall_stack+16384(%rip), %rsp\n"
+    "mov syscall_stack_top(%rip), %rsp\n"
     "pushq $0x23\n"
     "push syscall_user_rsp(%rip)\n"
     "and $0x8D5, %r11\n"
@@ -410,7 +431,11 @@ __asm__(
 bool init_syscall(void) {
     syscall_ready = false;
     console_write_seen = false;
+    console_input_owner = 0;
     memset(syscall_handles, 0, sizeof(syscall_handles));
+    memset(syscall_user_rsp_slots, 0, sizeof(syscall_user_rsp_slots));
+    syscall_user_rsp = 0;
+    syscall_stack_top = (u64)&syscall_stacks[0][sizeof(syscall_stacks[0])];
     if (!paging_enable_nx())
         return false;
     wrmsr(SFMASK, (1ULL << 8) | (1ULL << 9) | (1ULL << 10) | (1ULL << 14) | (1ULL << 18));

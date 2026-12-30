@@ -66,6 +66,30 @@ int main(void) {
         !equal(stats.allocated_pages, 4))
         return 6;
 
+    phys_memory_init(&loader);
+    if (!phys_memory_get_stats(&stats))
+        return 8;
+    u64 baseline_free = stats.free_pages;
+    u64 baseline_allocated = stats.allocated_pages;
+    for (u32 round = 0; round < 100; ++round) {
+        void *pages[5];
+        for (u32 i = 0; i < 5; ++i) {
+            pages[i] = phys_page_alloc();
+            if (!pages[i])
+                return 9;
+        }
+        if (!phys_memory_get_stats(&stats) ||
+            stats.free_pages != baseline_free - 5 ||
+            stats.allocated_pages != baseline_allocated + 5)
+            return 10;
+        for (u32 i = 5; i > 0; --i)
+            phys_page_free(pages[i - 1]);
+        if (!phys_memory_get_stats(&stats) ||
+            stats.free_pages != baseline_free ||
+            stats.allocated_pages != baseline_allocated)
+            return 11;
+    }
+
     phys_memory_init(0);
     if (!phys_memory_get_stats(&stats) ||
         !equal(stats.total_pages, 0) ||

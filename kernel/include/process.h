@@ -3,6 +3,7 @@
 
 #include <types.h>
 
+#define PROCESS_NAME_LENGTH 32U
 #define PROCESS_ARGUMENT_MAX 16U
 #define PROCESS_ARGUMENT_LENGTH 128U
 
@@ -19,10 +20,12 @@ typedef struct {
     size_t stack_size;
     process_state state;
     int exit_code;
+    char name[PROCESS_NAME_LENGTH];
 } process_info;
 
 u64 process_current_id(void);
 bool process_get_info(u64 id, process_info *info);
+bool process_get_record(u32 index, process_info *info);
 bool process_terminate(u64 id);
 bool process_wait(u64 id, int *exit_code);
 void process_task_finished(u64 id, int exit_code);

@@ -13,6 +13,9 @@ static u32 directory_closes;
 static char written_data[32];
 static char terminal_data[160];
 static int requested_exit_code;
+static const char *keys;
+bool keyboard_has_char(void) { return keys && *keys; }
+char keyboard_getchar(void) { return *keys++; }
 
 bool process_get_info(u64 id, process_info *info) {
     if (id != 77 || !info)
@@ -176,6 +179,15 @@ int vfs_rename(const char *path, const char *new_name) {
 }
 
 int main(void) {
+    assert(syscall_dispatch(ANGOS_SYSCALL_CONSOLE_READ,(u64)user_memory,1,0)==(u64)-1);
+    syscall_console_set_input_owner(42);
+    assert(syscall_dispatch(ANGOS_SYSCALL_CONSOLE_READ,0x2000,1,0)==(u64)-1);
+    keys="abc";
+    assert(syscall_dispatch(ANGOS_SYSCALL_CONSOLE_READ,(u64)user_memory,2,0)==2);
+    assert(memcmp(user_memory,"ab",2)==0);
+    assert(syscall_dispatch(ANGOS_SYSCALL_CONSOLE_READ,(u64)user_memory,2,0)==1);
+    assert(syscall_dispatch(ANGOS_SYSCALL_CONSOLE_READ,(u64)user_memory,2,0)==0);
+    syscall_console_set_input_owner(0);
     strcpy((char *)user_memory, "/vol/A/sample.txt");
     strcpy((char *)user_memory + 256, "/vol/A");
     memcpy(user_memory + 512, "xyz", 3);
@@ -230,6 +242,26 @@ int main(void) {
     assert(file == 3);
     syscall_task_cleanup(current_task);
     assert(file_closes == 2);
+
+    u32 files_before = file_closes;
+    u32 dirs_before = directory_closes;
+    u64 owned_file = syscall_dispatch(ANGOS_SYSCALL_OPEN, (u64)user_memory,
+        VFS_OPEN_READ | VFS_OPEN_WRITE, 0);
+    u64 owned_dir = syscall_dispatch(ANGOS_SYSCALL_OPENDIR,
+        (u64)(user_memory + 256), 0, 0);
+    current_task = 43;
+    u64 other_file = syscall_dispatch(ANGOS_SYSCALL_OPEN, (u64)user_memory,
+        VFS_OPEN_READ | VFS_OPEN_WRITE, 0);
+    assert(syscall_dispatch(ANGOS_SYSCALL_CLOSE, owned_file, 0, 0) == (u64)-1);
+    syscall_task_cleanup(42);
+    assert(file_closes == files_before + 1);
+    assert(directory_closes == dirs_before + 1);
+    syscall_task_cleanup(42);
+    assert(file_closes == files_before + 1);
+    assert(directory_closes == dirs_before + 1);
+    assert(syscall_dispatch(ANGOS_SYSCALL_CLOSE, other_file, 0, 0) == 0);
+    current_task = 42;
+    assert(syscall_dispatch(ANGOS_SYSCALL_CLOSE, owned_dir, 0, 0) == (u64)-1);
 
     assert(syscall_dispatch(ANGOS_SYSCALL_WRITE,
                             (u64)user_memory, 3, 0) == 3);
