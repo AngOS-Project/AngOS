@@ -43,7 +43,8 @@ IA32_KERNEL_ASM := \
     kernel/arch/x86/boot.asm \
     kernel/arch/x86/gdt.asm \
     kernel/arch/x86/context.asm \
-    kernel/arch/x86/paging.asm
+    kernel/arch/x86/paging.asm \
+    kernel/arch/x86/user_mode.asm
 IA32_KERNEL_OBJS := $(patsubst kernel/%.c,$(BUILD)/ia32/%.o,$(IA32_KERNEL_C)) \
     $(patsubst kernel/%.asm,$(BUILD)/ia32/%_asm.o,$(IA32_KERNEL_ASM))
 
