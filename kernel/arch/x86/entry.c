@@ -8,13 +8,7 @@
 #include <elf32.h>
 #include <memory.h>
 #include <string.h>
-#include "paging.h"
-
-extern void x86_enter_user_mode(void *entry, void *user_stack);
-extern void x86_user_kernel_return(void);
-
-static volatile bool user_exit_seen;
-static volatile int user_exit_code;
+#include <arch/x86/user_process.h>
 
 static void serial_init(void)
 {
@@ -71,87 +65,101 @@ void x86_user_syscall_dispatch(u32 *frame)
     frame[9] = 0x08U;
 }
 
-static bool x86_elf32_address_space_test(void)
+static bool x86_user_process_scheduler_test(void)
 {
-    static const u8 user_program[] = {
-        0xB8, 0x01, 0x00, 0x00, 0x00, /* mov eax, 1: exit */
-        0xBB, 0x2A, 0x00, 0x00, 0x00, /* mov ebx, 42: exit status */
-        0xCD, 0x80,                   /* int 0x80 */
-        0x0F, 0x0B                    /* ud2 if exit ever returns to user */
+    static const u8 program_a[79] = {
+        0xB8, 0x02, 0x00, 0x00, 0x00, /* write */
+        0xBB, 0x40, 0x00, 0x01, 0x00, /* message at 0x10040 */
+        0xB9, 0x0F, 0x00, 0x00, 0x00, /* 15 bytes */
+        0xCD, 0x80,
+        0xB8, 0x00, 0x00, 0x00, 0x00, /* get task id */
+        0xCD, 0x80,
+        0xB8, 0x10, 0x00, 0x00, 0x00, /* yield */
+        0xCD, 0x80,
+        0xB8, 0x01, 0x00, 0x00, 0x00, /* exit */
+        0xBB, 0x0B, 0x00, 0x00, 0x00, /* status 11 */
+        0xCD, 0x80,
+        0x0F, 0x0B,
+        [64] = 'U', [65] = 'S', [66] = 'E', [67] = 'R', [68] = ' ',
+        [69] = 'P', [70] = 'R', [71] = 'O', [72] = 'C', [73] = 'E',
+        [74] = 'S', [75] = 'S', [76] = ' ', [77] = 'A', [78] = '\n'
     };
-    u8 elf[84 + sizeof(user_program)] = {0};
-    elf[0] = 0x7F;
-    elf[1] = 'E';
-    elf[2] = 'L';
-    elf[3] = 'F';
-    elf[4] = 1;
-    elf[5] = 1;
-    elf[6] = 1;
-    elf_test_put16(elf + 16, 2);
-    elf_test_put16(elf + 18, 3);
-    elf_test_put32(elf + 20, 1);
-    elf_test_put32(elf + 24, 0x10000);
-    elf_test_put32(elf + 28, 52);
-    elf_test_put16(elf + 40, 52);
-    elf_test_put16(elf + 42, 32);
-    elf_test_put16(elf + 44, 1);
+    static const u8 program_b[] = {
+        0xB8, 0x10, 0x00, 0x00, 0x00, /* yield */
+        0xCD, 0x80,
+        0xB8, 0x01, 0x00, 0x00, 0x00, /* exit */
+        0xBB, 0x16, 0x00, 0x00, 0x00, /* status 22 */
+        0xCD, 0x80,
+        0x0F, 0x0B
+    };
+    u8 elf_a[192], elf_b[128];
+    size_t elf_a_length = 84U + sizeof(program_a);
+    size_t elf_b_length = 84U + sizeof(program_b);
 
-    elf_test_put32(elf + 52, 1);
-    elf_test_put32(elf + 56, 84);
-    elf_test_put32(elf + 60, 0x10000);
-    elf_test_put32(elf + 68, sizeof(user_program));
-    elf_test_put32(elf + 72, sizeof(user_program) + 4U);
-    elf_test_put32(elf + 76, ELF32_SEGMENT_READ | ELF32_SEGMENT_EXECUTE);
-    elf_test_put32(elf + 80, 1);
-    memcpy(elf + 84, user_program, sizeof(user_program));
+    memset(elf_a, 0, sizeof(elf_a));
+    elf_a[0] = 0x7F;
+    elf_a[1] = 'E';
+    elf_a[2] = 'L';
+    elf_a[3] = 'F';
+    elf_a[4] = 1;
+    elf_a[5] = 1;
+    elf_a[6] = 1;
+    elf_test_put16(elf_a + 16, 2);
+    elf_test_put16(elf_a + 18, 3);
+    elf_test_put32(elf_a + 20, 1);
+    elf_test_put32(elf_a + 24, 0x10000);
+    elf_test_put32(elf_a + 28, 52);
+    elf_test_put16(elf_a + 40, 52);
+    elf_test_put16(elf_a + 42, 32);
+    elf_test_put16(elf_a + 44, 1);
+    elf_test_put32(elf_a + 52, 1);
+    elf_test_put32(elf_a + 56, 84);
+    elf_test_put32(elf_a + 60, 0x10000);
+    elf_test_put32(elf_a + 68, sizeof(program_a));
+    elf_test_put32(elf_a + 72, sizeof(program_a) + 8U);
+    elf_test_put32(elf_a + 76, ELF32_SEGMENT_READ | ELF32_SEGMENT_EXECUTE);
+    elf_test_put32(elf_a + 80, 1);
+    memcpy(elf_a + 84, program_a, sizeof(program_a));
 
-    x86_address_space *space = x86_address_space_create();
-    if (!space)
+    memset(elf_b, 0, sizeof(elf_b));
+    elf_b[0] = 0x7F;
+    elf_b[1] = 'E';
+    elf_b[2] = 'L';
+    elf_b[3] = 'F';
+    elf_b[4] = 1;
+    elf_b[5] = 1;
+    elf_b[6] = 1;
+    elf_test_put16(elf_b + 16, 2);
+    elf_test_put16(elf_b + 18, 3);
+    elf_test_put32(elf_b + 20, 1);
+    elf_test_put32(elf_b + 24, 0x20000);
+    elf_test_put32(elf_b + 28, 52);
+    elf_test_put16(elf_b + 40, 52);
+    elf_test_put16(elf_b + 42, 32);
+    elf_test_put16(elf_b + 44, 1);
+    elf_test_put32(elf_b + 52, 1);
+    elf_test_put32(elf_b + 56, 84);
+    elf_test_put32(elf_b + 60, 0x20000);
+    elf_test_put32(elf_b + 68, sizeof(program_b));
+    elf_test_put32(elf_b + 72, sizeof(program_b) + 8U);
+    elf_test_put32(elf_b + 76, ELF32_SEGMENT_READ | ELF32_SEGMENT_EXECUTE);
+    elf_test_put32(elf_b + 80, 1);
+    memcpy(elf_b + 84, program_b, sizeof(program_b));
+
+    u32 first = x86_user_process_create_elf(elf_a, elf_a_length);
+    u32 second = x86_user_process_create_elf(elf_b, elf_b_length);
+    if (!first || !second || first == second ||
+        x86_user_process_count() != 2U)
         return false;
 
-    elf32_image image;
-    if (!elf32_load_image(elf, sizeof(elf), space, &image)) {
-        x86_address_space_destroy(space);
-        return false;
-    }
-
-    void *stack_physical = phys_page_alloc_below(PHYS_DIRECT_MAP_LIMIT);
-    if (!stack_physical) {
-        x86_address_space_destroy(space);
-        return false;
-    }
-    memset(phys_to_virt(stack_physical), 0, PAGE_SIZE);
-    if (!x86_address_space_map_user_page_flags(
-            space, stack_physical, (void *)(uintptr_t)0xBFFFE000U, true)) {
-        phys_page_free(stack_physical);
-        x86_address_space_destroy(space);
-        return false;
-    }
-
-    if (!x86_address_space_activate(space)) {
-        x86_address_space_destroy(space);
-        return false;
-    }
-
-    volatile const u8 *loaded = (volatile const u8 *)(uintptr_t)image.entry;
-    bool image_valid = loaded[0] == 0xB8 && loaded[5] == 0xBB &&
-                       loaded[10] == 0xCD && loaded[11] == 0x80;
-    for (u32 i = sizeof(user_program); i < sizeof(user_program) + 4U; ++i)
-        image_valid = image_valid && loaded[i] == 0;
-
-    user_exit_seen = false;
-    user_exit_code = -999;
-    if (image_valid)
-        x86_enter_user_mode((void *)(uintptr_t)image.entry,
-                            (void *)(uintptr_t)0xBFFFF000U);
-
-    bool switched_back = x86_address_space_activate(0);
-    if (!switched_back)
+    if (!x86_user_process_run())
         return false;
 
-    bool exited = user_exit_seen && user_exit_code == 42;
-    x86_address_space_destroy(space);
-    return image_valid && exited;
+    int first_exit = -1, second_exit = -1;
+    return x86_user_process_count() == 0U &&
+           x86_user_process_get_exit_code(first, &first_exit) &&
+           x86_user_process_get_exit_code(second, &second_exit) &&
+           first_exit == 11 && second_exit == 22;
 }
 
 void angos_x86_main(const tosaithe_loader_data *loader_data)
@@ -164,11 +172,11 @@ void angos_x86_main(const tosaithe_loader_data *loader_data)
     }
 
     serial_write("ANGOS X86 FOUNDATION PASS\r\n");
-    if (!x86_elf32_address_space_test()) {
-        serial_write("ANGOS X86 RING 3 PROGRAM FAIL\r\n");
+    if (!x86_user_process_scheduler_test()) {
+        serial_write("ANGOS X86 USER PROCESS SCHEDULER FAIL\r\n");
         return;
     }
-    serial_write("ANGOS X86 RING 3 PROGRAM PASS\r\n");
+    serial_write("ANGOS X86 USER PROCESS SCHEDULER PASS\r\n");
     __asm__ volatile("sti" ::: "memory");
     u64 start = arch_timer_ticks();
     unsigned int remaining = 10000000;
