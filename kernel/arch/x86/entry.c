@@ -47,24 +47,6 @@ static void elf_test_put32(u8 *p, u32 value)
     p[3] = (u8)(value >> 24);
 }
 
-void x86_user_syscall_dispatch(u32 *frame)
-{
-    if (!frame)
-        for (;;)
-            __asm__ volatile("cli; hlt" ::: "memory");
-
-    /* pushad frame: EDI, ESI, EBP, ESP, EBX, EDX, ECX, EAX, then iret frame. */
-    if (frame[9] != 0x1BU || frame[12] != 0x23U || frame[7] != 1U) {
-        user_exit_code = -1;
-    } else {
-        user_exit_code = (int)frame[4];
-    }
-    user_exit_seen = true;
-
-    frame[8] = (u32)(uintptr_t)x86_user_kernel_return;
-    frame[9] = 0x08U;
-}
-
 static bool x86_user_process_scheduler_test(void)
 {
     static const u8 program_a[79] = {
