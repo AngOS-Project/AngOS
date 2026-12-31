@@ -9,6 +9,12 @@
 #include <memory.h>
 #include "paging.h"
 
+extern void x86_enter_user_mode(void *entry, void *user_stack);
+extern void x86_user_kernel_return(void);
+
+static volatile bool user_exit_seen;
+static volatile int user_exit_code;
+
 static void serial_init(void)
 {
     outb(0x3F9, 0);
@@ -46,9 +52,33 @@ static void elf_test_put32(u8 *p, u32 value)
     p[3] = (u8)(value >> 24);
 }
 
+void x86_user_syscall_dispatch(u32 *frame)
+{
+    if (!frame)
+        for (;;)
+            __asm__ volatile("cli; hlt" ::: "memory");
+
+    /* pushad frame: EDI, ESI, EBP, ESP, EBX, EDX, ECX, EAX, then iret frame. */
+    if (frame[9] != 0x1BU || frame[12] != 0x23U || frame[7] != 1U) {
+        user_exit_code = -1;
+    } else {
+        user_exit_code = (int)frame[4];
+    }
+    user_exit_seen = true;
+
+    frame[8] = (u32)(uintptr_t)x86_user_kernel_return;
+    frame[9] = 0x08U;
+}
+
 static bool x86_elf32_address_space_test(void)
 {
-    u8 elf[88] = {0};
+    static const u8 user_program[] = {
+        0xB8, 0x01, 0x00, 0x00, 0x00, /* mov eax, 1: exit */
+        0xBB, 0x2A, 0x00, 0x00, 0x00, /* mov ebx, 42: exit status */
+        0xCD, 0x80,                   /* int 0x80 */
+        0x0F, 0x0B                    /* ud2 if exit ever returns to user */
+    };
+    u8 elf[84 + sizeof(user_program)] = {0};
     elf[0] = 0x7F;
     elf[1] = 'E';
     elf[2] = 'L';
@@ -68,14 +98,11 @@ static bool x86_elf32_address_space_test(void)
     elf_test_put32(elf + 52, 1);
     elf_test_put32(elf + 56, 84);
     elf_test_put32(elf + 60, 0x10000);
-    elf_test_put32(elf + 68, 4);
-    elf_test_put32(elf + 72, 8);
+    elf_test_put32(elf + 68, sizeof(user_program));
+    elf_test_put32(elf + 72, sizeof(user_program) + 4U);
     elf_test_put32(elf + 76, ELF32_SEGMENT_READ | ELF32_SEGMENT_EXECUTE);
-    elf_test_put32(elf + 80, 4);
-    elf[84] = 0xA1;
-    elf[85] = 0xB2;
-    elf[86] = 0xC3;
-    elf[87] = 0xD4;
+    elf_test_put32(elf + 80, 1);
+    memcpy(elf + 84, user_program, sizeof(user_program));
 
     x86_address_space *space = x86_address_space_create();
     if (!space)
@@ -87,22 +114,43 @@ static bool x86_elf32_address_space_test(void)
         return false;
     }
 
+    void *stack_physical = phys_page_alloc_below(PHYS_DIRECT_MAP_LIMIT);
+    if (!stack_physical) {
+        x86_address_space_destroy(space);
+        return false;
+    }
+    memset(phys_to_virt(stack_physical), 0, PAGE_SIZE);
+    if (!x86_address_space_map_user_page_flags(
+            space, stack_physical, (void *)(uintptr_t)0xBFFFE000U, true)) {
+        phys_page_free(stack_physical);
+        x86_address_space_destroy(space);
+        return false;
+    }
+
     if (!x86_address_space_activate(space)) {
         x86_address_space_destroy(space);
         return false;
     }
 
     volatile const u8 *loaded = (volatile const u8 *)(uintptr_t)image.entry;
-    bool valid = loaded[0] == 0xA1 && loaded[1] == 0xB2 &&
-                 loaded[2] == 0xC3 && loaded[3] == 0xD4 &&
-                 loaded[4] == 0 && loaded[5] == 0 &&
-                 loaded[6] == 0 && loaded[7] == 0;
+    bool image_valid = loaded[0] == 0xB8 && loaded[5] == 0xBB &&
+                       loaded[10] == 0xCD && loaded[11] == 0x80;
+    for (u32 i = sizeof(user_program); i < sizeof(user_program) + 4U; ++i)
+        image_valid = image_valid && loaded[i] == 0;
 
-    if (!x86_address_space_activate(0))
+    user_exit_seen = false;
+    user_exit_code = -999;
+    if (image_valid)
+        x86_enter_user_mode((void *)(uintptr_t)image.entry,
+                            (void *)(uintptr_t)0xBFFFF000U);
+
+    bool switched_back = x86_address_space_activate(0);
+    if (!switched_back)
         return false;
 
+    bool exited = user_exit_seen && user_exit_code == 42;
     x86_address_space_destroy(space);
-    return valid;
+    return image_valid && exited;
 }
 
 void angos_x86_main(const tosaithe_loader_data *loader_data)
