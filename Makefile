@@ -37,6 +37,7 @@ IA32_KERNEL_C := \
     kernel/arch/x86/common/irq.c \
     kernel/time/timer.c \
     kernel/process/elf32.c \
+    kernel/process/user_process32.c \
     kernel/memory/memory.c \
     kernel/libc/mem.c
 IA32_KERNEL_ASM := \
