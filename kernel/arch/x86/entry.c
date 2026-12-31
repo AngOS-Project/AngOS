@@ -7,6 +7,7 @@
 #include <arch/timer.h>
 #include <elf32.h>
 #include <memory.h>
+#include <string.h>
 #include "paging.h"
 
 extern void x86_enter_user_mode(void *entry, void *user_stack);
@@ -164,10 +165,10 @@ void angos_x86_main(const tosaithe_loader_data *loader_data)
 
     serial_write("ANGOS X86 FOUNDATION PASS\r\n");
     if (!x86_elf32_address_space_test()) {
-        serial_write("ANGOS X86 ELF32 ADDRESS SPACE FAIL\r\n");
+        serial_write("ANGOS X86 RING 3 PROGRAM FAIL\r\n");
         return;
     }
-    serial_write("ANGOS X86 ELF32 ADDRESS SPACE PASS\r\n");
+    serial_write("ANGOS X86 RING 3 PROGRAM PASS\r\n");
     __asm__ volatile("sti" ::: "memory");
     u64 start = arch_timer_ticks();
     unsigned int remaining = 10000000;
