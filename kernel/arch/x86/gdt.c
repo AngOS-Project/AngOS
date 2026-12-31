@@ -85,8 +85,8 @@ static void set_tss_descriptor(void)
 
 void x86_tss_set_kernel_stack(u32 stack_top)
 {
-    if (stack_top)
-        tss.esp0 = stack_top;
+    tss.esp0 = stack_top ? stack_top :
+        (u32)(uintptr_t)(ring0_stack + sizeof(ring0_stack));
 }
 
 void x86_gdt_init(void)
