@@ -10,7 +10,7 @@
 #include <arch/x86/gdt.h>
 #include <arch/x86/io.h>
 #include <arch/x86/user_process.h>
-#include "paging.h"
+#include "../arch/x86/paging.h"
 
 #define USER_STACK_TOP 0xBFFFF000U
 #define USER_STACK_PAGES 4U
