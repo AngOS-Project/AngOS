@@ -50,7 +50,8 @@ def main():
     output = serial_log.read_text(encoding="ascii", errors="replace") if serial_log.exists() else ""
     required = [
         "ANGOS X86 FOUNDATION PASS",
-        "ANGOS X86 RING 3 PROGRAM PASS",
+        "USER PROCESS A",
+        "ANGOS X86 USER PROCESS SCHEDULER PASS",
         "ANGOS X86 TIMER PASS",
     ]
     missing = [marker for marker in required if marker not in output]
