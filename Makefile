@@ -156,6 +156,7 @@ arch-x86-check:
 	nasm -f elf32 kernel/arch/x86/gdt.asm -o $(BUILD)/arch-check/x86/gdt_asm.o
 	nasm -f elf32 kernel/arch/x86/context.asm -o $(BUILD)/arch-check/x86/context_asm.o
 	nasm -f elf32 kernel/arch/x86/paging.asm -o $(BUILD)/arch-check/x86/paging_asm.o
+	nasm -f elf32 kernel/arch/x86/user_mode.asm -o $(BUILD)/arch-check/x86/user_mode_asm.o
 
 arch-x86-64-check:
 	@mkdir -p $(BUILD)/arch-check/x86-64
