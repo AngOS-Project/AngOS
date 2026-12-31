@@ -24,7 +24,7 @@ CFLAGS := --target=$(TARGET) -m64 -mcmodel=kernel -mno-red-zone \
 ASFLAGS := --target=$(TARGET) -m64
 
 BUILD := build
-QEMU ?= /mingw64/bin/qemu-system-x86_64.exe
+QEMU ?= qemu-system-x86_64
 KERNEL := $(BUILD)/AngOS.elf
 UEFI := $(BUILD)/AngOS.efi
 
