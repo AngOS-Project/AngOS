@@ -1,15 +1,16 @@
 BITS 32
 
-global x86_enter_user_mode
+global x86_user_process_start
 global x86_user_syscall_entry
 global x86_user_kernel_return
 extern x86_user_syscall_dispatch
 
 section .text
 
-; void x86_enter_user_mode(void *entry, void *user_stack)
-; Returns only after the user task invokes the exit syscall.
-x86_enter_user_mode:
+; void x86_user_process_start(void *initial_frame)
+; Save the kernel caller's callee-saved context, then restore the first user
+; frame. The final process exit returns through x86_user_kernel_return.
+x86_user_process_start:
     push ebp
     push ebx
     push esi
@@ -17,27 +18,18 @@ x86_enter_user_mode:
     mov [x86_user_kernel_esp], esp
 
     mov eax, [esp + 20]
-    mov edx, [esp + 24]
-
-    push dword 0x23
-    push edx
-    pushfd
-    pop ecx
-    and ecx, 0xFFFD8FFF       ; clear IOPL, NT and VM
-    or ecx, 0x00000200        ; enable interrupts in Ring 3
-    push ecx
-    push dword 0x1B
-    push eax
-
-    mov cx, 0x23
-    mov ds, cx
-    mov es, cx
-    mov fs, cx
-    mov gs, cx
+    mov esp, eax
+    mov ax, 0x23
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+    popad
     iretd
 
-; DPL3 interrupt gate target. The C dispatcher edits the saved return frame
-; so a successful exit syscall returns to x86_user_kernel_return in Ring 0.
+; The IDT DPL3 gate enters here on the current process's TSS kernel stack.
+; The dispatcher returns the frame to resume (possibly another process).
+; A zero return means all processes exited and the kernel caller should resume.
 x86_user_syscall_entry:
     pushad
     mov ax, 0x10
@@ -49,6 +41,9 @@ x86_user_syscall_entry:
     push esp
     call x86_user_syscall_dispatch
     add esp, 4
+    test eax, eax
+    jz x86_user_kernel_return
+    mov esp, eax
     popad
     iretd
 
