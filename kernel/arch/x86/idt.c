@@ -10,6 +10,7 @@
 
 #define IDT_ENTRIES 256
 #define IRQ_BASE 0x20
+#define X86_USER_SYSCALL_VECTOR 0x80
 
 typedef struct {
     u16 limit;
@@ -29,6 +30,8 @@ _Static_assert(sizeof(idt_entry) == 8, "Invalid x86 IDT entry size");
 
 static idt_entry idt[IDT_ENTRIES];
 static idt_pointer idtr;
+
+extern void x86_user_syscall_entry(void);
 
 typedef struct {
     u32 eip;
@@ -324,6 +327,9 @@ void x86_idt_init(void)
 
     for (u32 irq = 0; irq < 16; ++irq)
         x86_idt_set_gate((u8)(IRQ_BASE + irq), (void (*)(void))irq_handlers[irq], 0x8E);
+
+    /* Present 32-bit interrupt gate callable from Ring 3. */
+    x86_idt_set_gate(X86_USER_SYSCALL_VECTOR, x86_user_syscall_entry, 0xEE);
 
     remappic(IRQ_BASE, IRQ_BASE + 8);
     for (u8 irq = 0; irq < 16; ++irq)
